@@ -298,3 +298,7 @@ Fix: door() crops to the tile's dark middle (.3-.7); lid reaches 1 px into a hig
 ### L-105 Cave door notch through the cliff
 Cause: Gen3Blocks.lowerArches dropped the doorway cell to the threshold height, so the opening became a slot through the whole cliff; darkHole missed openings with a grey foot line (Route 111 tile 0x091)
 Fix: Doorway cell keeps wall height (c.doorArch): south face = own tile (opening) one course, tile above (arch top) next course, rock above; floor-level doorways raised to the rock behind; darkHole also tests rows 8-10. M.DOOR_RECESS=true restores the old notch. Petya 2026-11-19: 'een tegel opening met daarboven een soort boogje'
+
+### L-106 trailer.sh records old code unless EM_FILES names the changed lib files
+Cause: tools/trailer.sh runs qa_tryp.sh, whose QA copy takes mods/ from main QA and only adds the lib files you name
+Fix: EM_FILES="Gen3FlyOver.lua Gen3FlyPath.lua" tools/trailer.sh ... (2026-11-28: the Fly landing fix looked unchanged)
