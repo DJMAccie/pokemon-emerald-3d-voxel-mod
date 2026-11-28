@@ -285,6 +285,10 @@ local function tilesetsReady(req)
  return ready
 end
 M.NEAR=14
+M.SIGHT_MIN_ARM=40 -- overworld: the camera arm never pulls in closer than this
+M.SIGHT_NEAR=46 -- overworld: geometry this close to the lens dissolves
+M.SIGHT_RADIUS=14 -- overworld view opening around the player (world units at the player)
+M.SIGHT_LIFT_DEG=6 -- overworld: extra down-tilt at the shortest arm, so a closer player stays fully in frame
 local CROWN={edges=.45}
 M.NEAR_NORTH=8
 M.NEAR_STREAM=.005
@@ -2505,6 +2509,7 @@ function M.draw(game,vw,vh,cam)
  local S=V.require('VoxelState')
  S.level=cam.level;S.angle=math.rad(S.ANGLES_DEG[cam.level+1] or 35)
  R.canopyFacing=cam.battle or cam.level>=6
+ local sight
  if cam.level>=6 then
   local dist=cam.level==6 and 0 or 75
   local dx,dz=math.sin(cam.yaw),-math.cos(cam.yaw)
@@ -2520,12 +2525,31 @@ function M.draw(game,vw,vh,cam)
    local ok,height=pcall(ride.currentAltitude)
    if ok and type(height)=='number' then ey=ey+math.max(0,math.min(512,height))end
   end
-  if dist>0 and not cam.battle and not cam.replay and not flying and cache.solid then
+  -- While the Pokemon arrives for Fly the player still stands on the ground: keep the walking camera
+  -- (short arm, view line), so the camera does not jump back behind a roof when Fly starts.
+  local mounting=flying and Fly.state() and Fly.state().phase=='mount'
+  if dist>0 and not cam.battle and not cam.replay and cache.solid then
    local Clear=V.require('Gen3CamClear')
-   dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey,dist),love.timer.getDelta(),90,cache)
+   if not flying or mounting then
+    dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey,dist),love.timer.getDelta(),90,cache)
+   else dist=Clear.ease(camArm,dist,love.timer.getDelta(),90,cache) end -- in the air: grow back smoothly
   end
   local focusDistance=cam.level==6 and 24 or 70
-  R.camera={eye={cx-dx*dist,ey,cz-dz*dist},focus={cx+dx*focusDistance,ey-focusDistance*math.tan(cam.pitch),cz+dz*focusDistance},fov=math.rad(62)}
+  if cam.level==7 and dist>0 and not cam.battle and not cam.replay and (not flying or mounting) then
+   sight={cx,ground+12,mounting and cz or cz-camBack+8,ground}
+   -- The view line and lens openings see through what is behind; a short arm would look straight down.
+   dist=math.max(dist,M.SIGHT_MIN_ARM)
+  end
+  local fx,fy,fz=cx+dx*focusDistance,ey-focusDistance*math.tan(cam.pitch),cz+dz*focusDistance
+  if sight and dist<75 then
+   -- A shortened arm tilts down so the player's feet keep the screen height the full arm gives them,
+   -- lifted a little (a closer sprite is taller and would otherwise leave the frame at the bottom).
+   local h=math.max(1,ey-ground)
+   local look=math.atan((ey-fy)/(focusDistance+75))+math.atan(h/math.max(1,dist+8*dz))-math.atan(h/(75+8*dz))
+     +math.rad(M.SIGHT_LIFT_DEG)*(75-dist)/(75-M.SIGHT_MIN_ARM)
+   fy=ey-(focusDistance+dist)*math.tan(math.min(1.3,look))
+  end
+  R.camera={eye={cx-dx*dist,ey,cz-dz*dist},focus={fx,fy,fz},fov=math.rad(62)}
   if cam.battle then
    local bc={dist=80,height=24,look=36,lookY=-8,fov=38,pitchUnits=40}
    local dist=cam.dist or bc.dist
@@ -2567,6 +2591,7 @@ function M.draw(game,vw,vh,cam)
  R.glassMask=nil
  if not R.beginScene(renderWidth,renderHeight,cx,cz,vw,vh,background,'firered') then M.restore();return false end
  R.battleOcclusion(nil)
+ if sight then R.sightCut({sight[1],sight[2],sight[3]},M.SIGHT_RADIUS,sight[4],M.SIGHT_NEAR)end
  if plate then
   if plate.image then R.backdrop(plate.image,plate.offset)end
  else
@@ -2592,7 +2617,12 @@ function M.draw(game,vw,vh,cam)
   end
   if built then actors(game,cam,R.draw)end
   if not cam.replay and built then rideDust(game,cam);fieldEffects(R.draw,cam)end
-  if flying then Fly.drawRider(R.draw,cam)end
+  if flying then
+   -- The rider and the Pokemon stand upright (actors lean back, out of the view line): draw them
+   -- without the view-line opening, or it cuts a hole in them. The lens cut stays.
+   R.battleOcclusion(nil);Fly.drawRider(R.draw,cam)
+   if sight then R.sightCut({sight[1],sight[2],sight[3]},M.SIGHT_RADIUS,sight[4],M.SIGHT_NEAR)end
+  end
   if not indoor and built then V.require('Gen3Lamp').draw(cache,R,V.require('DayNight').windowLight()) end
  end
  R.battleOcclusion(nil)

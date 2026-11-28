@@ -388,7 +388,14 @@ local function computePose(s)
  if s.phase=='mount' then
   local u=s.t/Path.MOUNT
   local k=Path.smooth(u/.6)
-  local fx,fy,fz=a[1]-s.dir[1]*150,a[2]+120,a[3]-s.dir[2]*150
+  -- The Pokemon swoops in from the sky in front of the camera, towards it. (Before: it came from
+  -- behind the flight direction, which is often behind the camera, and crossed the lens.)
+  local arrive=s.arrive
+  if not arrive then
+   if s.view then arrive={math.sin(s.view.yaw),-math.cos(s.view.yaw)};s.arrive=arrive
+   else arrive={s.dir[1],s.dir[2]} end
+  end
+  local fx,fy,fz=a[1]+arrive[1]*150,a[2]+120,a[3]+arrive[2]*150
   mon={fx+(a[1]-fx)*k,fy+(a[2]+hov-fy)*k+18*math.sin(math.pi*k),fz+(a[3]-fz)*k}
   if u<.6 then ply={a[1],a[2],a[3]};riding=false
   else local hu=Path.smooth((u-.6)/.4);ply={a[1],a[2]+(hov+seat)*hu+10*math.sin(math.pi*hu),a[3]};riding=true end

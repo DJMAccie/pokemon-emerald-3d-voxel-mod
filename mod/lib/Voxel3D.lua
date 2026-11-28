@@ -237,6 +237,7 @@ local SHADER = [[
   uniform float effectSurface; // scoped translucent VFX; zero for normal world
   uniform float surfaceDetail; // optional native scenery grain, never UI/actors
   uniform float nearCut;       // first person: tree crowns open within this radius of the eye (0 = off)
+  uniform float lensCut;       // third person: any world surface this close to the lens dissolves (0 = off)
   uniform float lightOn;      // 1 = scene lighting, 0 = texture true-colour
   uniform float weatherHaze;
   uniform vec3 weatherHazeColor;
@@ -321,6 +322,10 @@ local SHADER = [[
     if (nearCut > 0.5 && vFoliageRay.y > -6.0) {
       float nd = length(vFoliageRay);
       if (nd < nearCut && smoothstep(nearCut * 0.85, nearCut, nd) < foliageThreshold(sc)) discard;
+    }
+    if (lensCut > 0.5) {
+      float ld = length(vFoliageRay);
+      if (ld < lensCut && smoothstep(lensCut * 0.7, lensCut, ld) < foliageThreshold(sc)) discard;
     }
 
     // Enterable overworld buildings carry their south/front skin as a
@@ -997,6 +1002,7 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
   sceneShader = sh
   activeShader = sh
   battleCutScope=nil
+  Voxel3D.sceneNearCut=nil
   pcall(sh.send, sh, "battleCutOn", 0)
   pcall(sh.send, sh, "foliageCutOn", 0)
   active = true
@@ -1166,6 +1172,7 @@ function Voxel3D.draw(mesh, texture, model, pull, sunModel)
   if not sh then return end
   drawUniforms.send(sh,"surfaceDetail",Voxel3D.surfaceDetail and 1 or 0)
   drawUniforms.send(sh,"nearCut",Voxel3D.nearCut or 0)
+  drawUniforms.send(sh,"lensCut",Voxel3D.sceneNearCut or 0)
   drawUniforms.send(sh,"canopyFacing",Voxel3D.canopyFacing and 1 or 0)
   drawUniforms.send(sh,"battleCutOn",battleCutScope and 1 or 0)
   if battleCutScope then
@@ -1183,6 +1190,16 @@ end
 
 function Voxel3D.battleOcclusion(arena,ground,textures)
   battleCutScope=V.require("BattleOcclusion").build(Voxel3D.eye,arena,ground,textures)
+end
+
+-- Overworld: `near` also dissolves anything within that radius of the lens (a wall beside the arm).
+-- Overworld: open the view line from the eye to the player through roofs, walls and canopies.
+function Voxel3D.sightCut(target,radius,floorY,near)
+  local eye=Voxel3D.eye
+  Voxel3D.sceneNearCut=near
+  if not (eye and target) then battleCutScope=nil return end
+  battleCutScope={floor=(floorY or target[2])+.25-eye[2],
+    {target[1]-eye[1],target[2]-eye[2],target[3]-eye[3],radius or 12},{0,0,0,0}}
 end
 
 
