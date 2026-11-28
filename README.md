@@ -13,6 +13,7 @@ Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github
 | ![Fortree City from above with sprite-stacked trees](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-sprite-stack-trees.webp) | ![Wild Pokémon in the tall grass of Route 120](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-wild-pokemon.webp) |
 | ![Walking up to a cave entrance on Route 116](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-cave-door.webp) | ![Inside Rusturf Tunnel](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-cave-inside.webp) |
 | ![Fly over the 3D world](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-fly.webp) | ![A 3D battle drawn in game pixels](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-battle-pixels.webp) |
+| ![Littleroot Town in 3D, with the follower and wild Pokémon](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-littleroot.webp) | ![Dewford Town at sunset](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-sunset.webp) |
 
 ## What it does
 
