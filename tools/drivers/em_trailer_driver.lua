@@ -225,6 +225,75 @@ return function(game)
   if key then table.insert(game.input.pressQueue,key);game.input.state[key]=true end
  end
 
+ -- route={{x,y},...}: waypoints in cells. The driver plans the path over walkable cells (Collision.canEnter,
+ -- turns cost extra so it walks straight lines) and steers by the cell the player is heading to, so it never
+ -- walks into a wall; run=true holds B. A held key with no progress for 24 frames is logged as a bump.
+ local Collision=require('src.core.game3.collision')
+ local DX={up=0,down=0,left=-1,right=1};local DY={up=-1,down=1,left=0,right=0}
+ local function planPath(x0,y0,x1,y1)
+  local L=Map.currentDef() and Map.currentDef().midLayout or {}
+  local W,H=L.width or 64,L.height or 64
+  local key=function(x,y,d) return ((y*W+x)*4)+d end
+  local best,prev,buckets={},{},{}
+  local function push(c,x,y,d,from) local k=key(x,y,d);if best[k] and best[k]<=c then return end;best[k]=c;prev[k]=from;buckets[c]=buckets[c] or {};table.insert(buckets[c],{x,y,d}) end
+  push(0,x0,y0,0,nil)
+  local goal,near
+  for c=0,W*H*4 do
+   local b=buckets[c]
+   if b then
+    for _,n in ipairs(b) do
+     local x,y,d=n[1],n[2],n[3]
+     if best[key(x,y,d)]==c then
+      if x==x1 and y==y1 then goal={x,y,d};break end
+      local md=math.abs(x-x1)+math.abs(y-y1)
+      if not near or md<near[4] then near={x,y,d,md} end
+      local elev=Collision.elevationAt and Collision.elevationAt(x,y) or 3
+      for di,dn in ipairs(dirs) do
+       local tx,ty=x+DX[dn],y+DY[dn]
+       if tx>=0 and ty>=0 and tx<W and ty<H then
+        local ok=Collision.canEnter(game,tx,ty,{fromX=x,fromY=y,dir=dn,elevation=elev})
+        if ok then push(c+1+((d~=0 and d~=di) and 3 or 0),tx,ty,di,key(x,y,d)) end
+       end
+      end
+     end
+    end
+    buckets[c]=nil
+    if goal then break end
+   end
+  end
+  if not goal and near and near[4]<=4 then print(string.format('[trailer] route: %d,%d not reachable, using %d,%d',x1,y1,near[1],near[2]));goal=near end
+  if not goal then return nil end
+  local cells,k={},key(goal[1],goal[2],goal[3])
+  while k do local d=k%4;local xy=(k-d)/4;table.insert(cells,1,{xy%W,math.floor(xy/W)});k=prev[k] end
+  return cells
+ end
+ local function planRoute(shot)
+  local cells={}
+  local x,y=Player.cellX,Player.cellY
+  for _,wp in ipairs(shot.route) do
+   local part=planPath(x,y,wp[1],wp[2])
+   if not part then print(string.format('[trailer] route: NO PATH %d,%d -> %d,%d',x,y,wp[1],wp[2]));break end
+   for j=2,#part do cells[#cells+1]=part[j] end
+   x,y=part[#part][1],part[#part][2]
+  end
+  print(string.format('[trailer] route %s: %d cells',shot.name,#cells))
+  return {cells=cells,i=1,still=0,bumps=0}
+ end
+ local function routeStep(r,run)
+  local px,py=Player.cellX,Player.cellY
+  local hx,hy=px,py
+  if Player.moving then hx,hy=Player.targetX,Player.targetY end
+  while r.cells[r.i] and r.cells[r.i][1]==hx and r.cells[r.i][2]==hy do r.i=r.i+1 end
+  local c=r.cells[r.i]
+  if not c then hold(nil);game.input.state.b=false;return end
+  local d=(c[1]>hx and 'right') or (c[1]<hx and 'left') or (c[2]>hy and 'down') or 'up'
+  if r.lx==px and r.ly==py and not Player.moving then r.still=r.still+1 else r.still=0 end
+  if r.still==24 then r.bumps=r.bumps+1;print(string.format('[trailer] BUMP %d at %d,%d heading %s to %d,%d',r.bumps,px,py,d,c[1],c[2])) end
+  r.lx,r.ly=px,py
+  hold(keyFor(d))
+  game.input.state.b=run and true or false
+ end
+
  local function step()
   Options.update(1/60)
   if Fly.active() then
@@ -294,6 +363,7 @@ return function(game)
    end
    if not shot.stillOnly then record(shot.name) end
    local walk,wi,wleft=shot.walk or {},1,nil
+   local route=shot.route and planRoute(shot)
    local stills={}
    for _,s in ipairs(shot.stills or {.5}) do stills[math.max(1,math.floor(s*frames))]=true end
    local taps={}
@@ -310,7 +380,8 @@ return function(game)
      local e=ease(u);local f,t=shot.look.from,shot.look.to or shot.look.from
      C.yaw=mix(f,t,e,'yaw',0)%(math.pi*2);C.pitch=mix(f,t,e,'pitch',.16)
     end
-    if walk[wi] then
+    if route then routeStep(route,shot.run)
+    elseif walk[wi] then
      wleft=wleft or walk[wi][2]
      hold(walk[wi][1]~='wait' and keyFor(walk[wi][1]) or nil)
      wleft=wleft-1
@@ -328,7 +399,8 @@ return function(game)
     if shot.fly and flyStarted and not Fly.active() and not flyDone then flyDone=i;print('[trailer] fly ended at frame',i) end
     if flyDone and i>flyDone+(shot.flyTail or 120) then break end
    end
-   hold(nil)
+   hold(nil);game.input.state.b=false
+   if route then print(string.format('[trailer] route %s done: %d/%d cells, %d bumps',shot.name,route.i-1,#route.cells,route.bumps)) end
    stop()
    print(string.format('[trailer] recorded %s: %d frames in %.1f s, map %s, cell %s,%s',shot.name,used,realGet()-tr,tostring(Map.current),tostring(Player.cellX),tostring(Player.cellY)))
    cine=nil
