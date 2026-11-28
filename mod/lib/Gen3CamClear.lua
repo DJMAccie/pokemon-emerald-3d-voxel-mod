@@ -67,6 +67,34 @@ function M.arm(g,cx,cz,dx,dz,ey,dist)
  if M.topAt(g,cx-dx*dist,cz-dz*dist)>need then return math.max(0,dist-M.BACK)end
  return dist
 end
+-- Eye height that sees the target point (tx,ty,tz) from (ex,ez) over every top between them, never
+-- below `ey`, never above `cap`. Tops within M.NEAR_SKIP of the target are the player's own tile.
+-- A sloped roof marks its mean height, so the line keeps M.SLACK over every top.
+M.NEAR_SKIP=6
+M.SLACK=8
+function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
+ if not g or g.n==0 then return ey end
+ local vx,vz=ex-tx,ez-tz
+ local L=math.sqrt(vx*vx+vz*vz)
+ if L<1 then return ey end
+ local need=ey
+ local t=M.NEAR_SKIP
+ while t<L do
+  local u=t/L
+  local top=M.topAt(g,tx+vx*u,tz+vz*u)+M.SLACK
+  if top>ty then need=math.max(need,ty+(top-ty)/u)end
+  t=t+M.STEP
+ end
+ need=math.max(need,M.topAt(g,ex,ez)+M.CLEAR)
+ return math.min(need,cap or need)
+end
+-- The rise above the normal eye: goes up fast (`up` per second), comes down slowly (`down`).
+function M.lift(state,want,dt,up,down,key)
+ if state.key~=key or not state.y then state.key=key;state.y=want;return want end
+ if want>state.y then state.y=math.min(want,state.y+up*(dt or 0))
+ else state.y=math.max(want,state.y-down*(dt or 0))end
+ return state.y
+end
 -- Shorter arm applies at once (never inside a wall); longer grows back at `rate`.
 function M.ease(state,want,dt,rate,key)
  if state.key~=key or not state.arm then state.key=key;state.arm=want;return want end

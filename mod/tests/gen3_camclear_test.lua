@@ -39,4 +39,18 @@ eq(C.ease(st,75,.016,90,'a'),75,'first value')
 eq(C.ease(st,20,.016,90,'a'),20,'shorter at once')
 assert(math.abs(C.ease(st,75,.1,90,'a')-29)<1e-9,'grows 9 units in .1 s')
 eq(C.ease(st,60,.016,90,'b'),60,'a new scene starts at the wanted arm')
+-- rise: a 40-high roof between the eye and the player lifts the eye until the line clears it
+local g4=C.new();C.mark(g4,0,16,40,48,10)   -- a low fence at z 40..48, under the target point
+eq(C.rise(g4,8,100,8,16,0,48,150),48,'a low fence: the normal eye')
+eq(C.rise(C.new(),8,100,8,16,0,48,150),48,'an empty grid keeps the eye')
+local g5=C.new();C.mark(g5,0,16,56,64,40)
+y=C.rise(g5,8,100,8,16,0,48,150)   -- first roof sample at z=58 (u=.58): 16+(40+SLACK-16)/.58
+assert(math.abs(y-(16+(40+C.SLACK-16)/.58))<1e-6,'eye rises to see over the roof: '..y)
+eq(C.rise(g5,8,100,8,16,0,48,60),60,'the cap holds')
+-- lift: up fast, down slowly, a new key resets
+local ls={}
+eq(C.lift(ls,0,.016,240,60,'a'),0,'first value')
+assert(math.abs(C.lift(ls,50,.1,240,60,'a')-24)<1e-9,'rises 24 in .1 s')
+assert(math.abs(C.lift(ls,0,.1,240,60,'a')-18)<1e-9,'drops 6 in .1 s')
+eq(C.lift(ls,30,.016,240,60,'b'),30,'a new scene starts at the wanted rise')
 print('gen3_camclear_test ok')
