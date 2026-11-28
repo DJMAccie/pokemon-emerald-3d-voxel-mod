@@ -6,6 +6,14 @@ with a camera you can turn. A mod for gen1recomp, the Gen 1-3 native recompilati
 **Status: alpha 0.2.0.** Nearly the whole of Hoenn is voxelized, every Gen 1-3 Pokémon walks the overworld, and 3D battles work.
 Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod>
 
+**Trailer:** <https://petyabouianov.com/emerald-voxel#trailer> (gameplay, recorded in the game)
+
+| | |
+|---|---|
+| ![Fortree City from above with sprite-stacked trees](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-sprite-stack-trees.webp) | ![Wild Pokémon in the tall grass of Route 120](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-wild-pokemon.webp) |
+| ![Walking up to a cave entrance on Route 116](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-cave-door.webp) | ![Inside Rusturf Tunnel](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-cave-inside.webp) |
+| ![Fly over the 3D world](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-fly.webp) | ![A 3D battle drawn in game pixels](https://petyabouianov.com/images/projects/emerald-voxel-shots/v4-battle-pixels.webp) |
+
 ## What it does
 
 - **Voxel overworld.** Routes, towns, buildings, caves and interiors are built from Emerald's own tiles, block by block.

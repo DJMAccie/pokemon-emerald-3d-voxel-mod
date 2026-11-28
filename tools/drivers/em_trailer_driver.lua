@@ -154,6 +154,9 @@ return function(game)
  if opts.distance then lib.require('RenderDistance').setting:setIndex(opts.distance,game);Scene.invalidate() end
  if opts.water then lib.require('Water').setting:setIndex(opts.water,game);Scene.invalidate() end
  if opts.battleCamera then lib.require('BattleShots').setting:setIndex(opts.battleCamera,game) end
+ if opts.props then lib.require('TreePresentation').props:setIndex(opts.props,game);Scene.invalidate() end -- 3 = SPRITE STACK (main QA's options.lua may hold another style)
+ if opts.battlePixels then Options.battlePixels:setIndex(opts.battlePixels,game) end -- 2 = GAME PIXELS
+ print('[trailer] props',lib.require('TreePresentation').props:get(),'battlePixels',Options.battlePixels:get())
  if opts.tour then Options.tour:setIndex(2,game);lib.require('TourMode').overlay=function() end end -- tour builds whole neighbours and lights the windows; its debug label stays off
  for k,v in pairs(opts.raw or {}) do setOpt(k,v) end
 
