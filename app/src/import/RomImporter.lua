@@ -9,10 +9,12 @@ local RequiredImports = require("src.mods.RequiredImports")
 local RomArchive = require("src.import.RomArchive")
 local RomSources = require("src.import.RomSources")
 local MOD = "mods/emerald_3d_voxel_mod"
+local Colosseum = require("mods.emerald_3d_voxel_mod.models.hoenn.job")
 local MB = 1024 * 1024
 local KINDS = {
   emerald = { label = "Pokemon Emerald", exts = { "gba", "zip", "7z" }, tempName = "e3d_pick" },
   stadium = { label = "Pokemon Stadium 2", exts = { "z64", "n64", "v64", "zip", "7z" }, tempName = "e3d_pick" },
+  colosseum = { label = "Pokemon Colosseum", exts = Colosseum.EXTENSIONS, tempName = "e3d_pick" },
 }
 local Importer = {}
 Importer.__index = Importer
@@ -31,7 +33,10 @@ function Importer.new(onDone, opts)
     if n > 0 then print("[old save] " .. n .. " files") end
   end
   self:look()
-  if self.opts.launcher and not self.ready then self:again() end
+  if self.opts.launcher then
+    if not self.ready then self:again() end
+    Colosseum.start()                       -- goes on with a disc that was not finished
+  end
   return self
 end
 
@@ -69,7 +74,8 @@ end
 -- Which ROM is this? The header tells it, so a file may be dropped anywhere.
 local function kindOf(head, size)
   local b = { head:byte(1, 4) }
-  if head:sub(29, 32) == "\194\51\159\61" then return "colosseum" end
+  local disc = head:sub(1, 4)               -- a disc, or one that Dolphin packed (ciso, rvz, gcz)
+  if head:sub(29, 32) == "\194\51\159\61" or disc == "CISO" or disc == "RVZ\1" or disc == "\1\192\11\177" then return "colosseum" end
   local n64 = b[1] == 0x80 or b[1] == 0x37 or b[1] == 0x40
   if n64 and size >= 4 * MB then return "stadium" end
   if #head >= 0xB0 and size <= 32 * MB and head:byte(0xB3) == 0x96 then return "emerald" end
@@ -84,17 +90,16 @@ end
 
 -- One way in for a chosen, dropped or scripted file. `want` = the row the player used, nil for a drop.
 -- All ROMs may be dropped at once: Emerald unpacks in its thread while Stadium 2 is checked here.
-function Importer:take(name, size, read, want)
+function Importer:take(name, size, read, want, file)
   local now = love.timer.getTime()
   if now - (self.taken or -9) > .5 then self.wrong = {} end      -- files of one drop keep each other's message
   self.taken = now
   local row = want or ((self.ready or self.jobs.emerald) and "stadium" or "emerald")
-  if size > 80 * MB then
-    local gamecube = kindOf(read(64), size) == "colosseum"
-    return self:fail(gamecube and "colosseum" or row, gamecube and "Not possible yet." or "This is a different file.", name)
-  end
-  local data = read(size)
+  local data = read(512)
   if not data or #data < 512 then return self:fail(row, "This file could not be read.", name) end
+  if kindOf(data, size) == "colosseum" then return self:startColosseum(name, file) end
+  if size > 80 * MB then return self:fail(row, "This is a different file.", name) end
+  data = data .. (read(size - 512) or "")
   if RomArchive.kind(data) then
     local inside, why = RomArchive.unwrap(data, name, {
       isRomName = function(n) n = n:lower(); return n:match("%.gba$") or n:match("%.[znv]64$") end,
@@ -119,7 +124,7 @@ end
 
 function Importer:filedropped(file)
   if not file:open("r") then return end
-  self:take(file:getFilename(), file:getSize(), function(n) return (file:read(n)) end)
+  self:take(file:getFilename(), file:getSize(), function(n) return (file:read(n)) end, nil, file)
   file:close()
 end
 
@@ -130,6 +135,12 @@ function Importer:startStadium(data)
     if not ok then return self:fail("stadium", "This is not Stadium 2 (USA or Europe).", err) end
     self:look()
   end }
+end
+
+-- The models are made in a thread that goes on when the game starts. That thread opens the disc by itself, so first let go of it.
+function Importer:startColosseum(path, file)
+  self.wrong.colosseum = nil
+  self.disc = not Colosseum.progress() and function() return Colosseum.start(path, file) end
 end
 
 function Importer:startData(data, kept)
@@ -159,6 +170,14 @@ function Importer:update(dt)
     stadium.wait = stadium.wait - 1
     if stadium.wait < 0 then stadium.run() end
   end
+  if self.disc and self.disc() then self.disc = nil end
+  local models = Colosseum.state()
+  if models ~= self.models then
+    self.models = models
+    self:look()
+    local err = models and models:match("^error: (.*)")
+    if err then self:fail("colosseum", err) end
+  end
   if not job then return end
   local m = job.progress:pop()
   while m do self.progress = m.progress / m.total; m = job.progress:pop() end
@@ -175,7 +194,7 @@ function Importer:update(dt)
 end
 
 function Importer:draw()
-  local busy = self.jobs
+  local busy, models = self.jobs, Colosseum.progress()
   local function state(id, have) return busy[id] and "busy" or have and "ready" or "missing" end
   local rows = {
     { id = "emerald", name = "Pokemon Emerald", needed = not self.ready, state = state("emerald", self.ready),
@@ -183,11 +202,12 @@ function Importer:draw()
       hint = busy.emerald and (busy.emerald.again and "Getting ready for this version." or "This is needed only once.") or "USA/Europe version. You need this one." },
     { id = "stadium", name = "Pokemon Stadium 2", state = state("stadium", self.stadium),
       status = busy.stadium and "Checking" or "Ready", hint = "Optional: 3D models for Kanto and Johto." },
-    { id = "colosseum", name = "Pokemon Colosseum", state = self.hoenn > 0 and "ready" or "later",
-      status = self.hoenn > 0 and "Ready" or "Later", hint = "Optional: 3D models for Hoenn." },
+    { id = "colosseum", name = "Pokemon Colosseum", state = models and "busy" or self.hoenn > 0 and not self.wrong.colosseum and "ready" or "missing",
+      status = models and ("%d%%"):format(models * 100) or "Ready",
+      hint = models and "You can play while this goes on." or "Optional: 3D models for Hoenn." },
   }
   for _, row in ipairs(rows) do row.wrong = self.wrong[row.id] end
-  self.screen:draw(rows, self.ready and 1 or busy.emerald and self.progress or 0, self.ready and not next(busy), self.ready and self.stadium)
+  self.screen:draw(rows, self.ready and 1 or busy.emerald and self.progress or 0, self.ready and not next(busy), self.ready and self.stadium and (models or self.hoenn > 0))
 end
 
 function Importer:press(id)

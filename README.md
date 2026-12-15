@@ -44,11 +44,10 @@ Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github
 Battles work out of the box with 2D sprites. For 3D models:
 
 1. **Pokémon #1-251:** when the game asks, give it your own **Pokémon Stadium 2 (USA)** ROM.
-2. **Pokémon #252-386 (Hoenn):** make them from your own **Pokémon Colosseum (USA)** disc image
-   (`.iso`, `.gcm` or Dolphin `.ciso`; for `.rvz`/`.nkit` use Dolphin's *Convert File* to an ISO first).
-   Run `mods/emerald_3d_voxel_mod/models/hoenn/Make Hoenn models.command` (needs Python 3), or
-   `python3 make_hoenn_models.py "<disc image>"` in that folder. It takes about two minutes and needs no extra downloads.
-   Start the game again afterwards.
+2. **Pokémon #252-386 (Hoenn):** put your own **Pokémon Colosseum** disc image (`.iso`, `.gcm` or Dolphin `.ciso`;
+   for `.rvz`/`.nkit` use Dolphin's *Convert File* to an ISO first) in `mods/emerald_3d_voxel_mod/baseroms/` and start
+   the game. The mod makes the models while you play, the Pokémon of the first routes first. You can remove the disc
+   image when all the models are there.
 
 **No ROMs, game data or Nintendo models are included or ever will be.** The models and maps come from files you supply.
 This is an independent fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
@@ -66,7 +65,7 @@ Based on the Pokemon Gen 1 Recompilation Project by BOIS CLUB GAMES, LLC (https:
 
 The code in this repository is released under the [MIT licence](LICENSE). The overworld sprite art in `mod/wilds/assets/`
 is third-party art and stays under its own terms. Other third-party notes are in `mod/THIRD_PARTY_NOTICES.md`,
-`mod/wilds/THIRD_PARTY_NOTICES.md` and `mod/models/hoenn/addon/`.
+`mod/wilds/THIRD_PARTY_NOTICES.md` and `mod/models/hoenn/` (the Colosseum converter there is GPL-3.0-or-later).
 
 ## Repository layout
 

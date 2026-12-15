@@ -158,6 +158,16 @@ function ExportPool.new(data, count, writePack, writeSpecial, options)
     return true
   end
 
+  -- A worker waits for an answer for ever, and a thread that still runs when the game closes
+  -- stops it from starting again ("Failed to initialize filesystem").
+  function job:stop()
+    for _, channel in ipairs(commands) do channel:push({ cancel = true }) end
+    for _, channel in ipairs(acks) do channel:push(false) end
+    for _, thread in ipairs(workers) do thread:wait() end
+  end
+  local found, Lifecycle = pcall(require, "src.core.SessionLifecycle")
+  if found then Lifecycle.registerProcessShutdown(function() job:stop() end) end
+
   function job:progress()
     return math.min(1, self.done / math.max(1, self.total))
   end

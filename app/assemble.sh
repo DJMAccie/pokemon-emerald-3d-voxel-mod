@@ -16,5 +16,5 @@ patch() { grep -qF -- "$2" "$OUT/$1" || { echo "$1: the engine changed, not foun
 patch conf.lua 'or "pokemon-love2d"' 'or "emerald-3d"'                                        # our own save folder
 patch src/core/Version.lua 'base = base or "gen1recomp"' 'do return "Emerald 3D" end'         # our own window title
 rsync -a --exclude /tests --exclude /tools --exclude /docs --exclude __pycache__ --exclude .DS_Store --include '*NOTICE*.md' --exclude '*.md' \
-  --exclude 'Make*' "$E/mod/" "$OUT/mods/emerald_3d_voxel_mod/"
+  --exclude 'Make*' --exclude '/models/hoenn/*.py' --exclude /models/hoenn/addon "$E/mod/" "$OUT/mods/emerald_3d_voxel_mod/"
 echo "$OUT: engine $TAG, $(du -sh "$OUT" | cut -f1)"

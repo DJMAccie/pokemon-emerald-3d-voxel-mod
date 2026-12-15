@@ -136,7 +136,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 ### Other
 - `CommunityVisuals` 21: Native-map checks and cache invalidation shared by the atmosphere modules
 - `Gen3DryDock` 146: Slateport's dry-dock boat: the 3x2 metatiles beside the shipyard stood up as a hull on two props
-- `Gen3TrainerBody` 53: The player's back picture ends at the waist. Draws it on the 3D picture (not cut at the old 240 pixels) with t
+- `Gen3TrainerBody` 56: The player's back picture ends at the waist. Draws it on the 3D picture (not cut at the old 240 pixels) with t
 - `Generation` 42: Which cart is running, asked once and answered the same way everywhere
 - `ModSetting` 91: One of this mod's own settings
 - `PixelCanvas` 12: 
@@ -150,10 +150,10 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `arena_lighting` 155: Stadium 2 field modules mostly store their lighting as vertex RGB. They do not contain a field-local Lights st
 - `build` 509: 
 - `cache` 642: Sandboxed, playthrough-scoped Stadium model cache. Metadata is stored as data-only records. Independently comp
-- `colosseum` 71: Pokemon Colosseum models for #252-386, pre-converted to DSM5 packs by hoenn/make_hoenn_models.py (from the use
+- `colosseum` 75: Pokemon Colosseum models for #252-386. hoenn/job.lua makes them from the player's own Colosseum disc, also whi
 - `discovery` 56: Stadium ROM discovery under the engine mod sandbox. Only files packaged inside this mod may be named; external
 - `effect_renderer` 71: 
-- `export_pool` 168: 
+- `export_pool` 178: 
 - `extract` 1141: 
   - u16be@24 s16be@30 u32be@37 clamp@41 fragmentParser@47 normalPaletteForDex@52 palettePairForDex@73 rareVariation@85 findRootPair@92 fragmentInfo@111 fragmentSpecies@133 fallbackTexture@139 fxCallbacks@159 normaliseDrawableModel@173 genericAnimationTable@237 decompressedFragment@265 inspectModelFragment@275 nextArchive@288 recordBytes@315 decodedPayload@324 applyDedicatedRareTextures@333 archivesInPayload@407 inspectDecodedMotion@428 collectPosePayload@466 poseSourcesForRecord@521 runtimeModelFragment@534 appendSource@550 sourceLabel@556 decodeAnimationSources@562 unownLetter@614 packVariants@622 newBuildJob@634 configure@1085 newJob@1115
 - `firefly_lighting` 20: Four tiny local sources, no shadow maps or additional render passes.

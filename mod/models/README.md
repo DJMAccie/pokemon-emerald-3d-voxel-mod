@@ -7,8 +7,9 @@ rendered here; there is no separate battle scene.
 - ROM: the game asks once for your own **Pokemon Stadium 2 (USA)** ROM (MD5 `1561c75d11cedf356a8ddb1a4a5f9d5d`) and keeps it in
   the game's `mods/emerald_3d_voxel_mod/baseroms/`. No ROM or disc data ever goes in git.
 - Colosseum models: `colosseum/<normal|shiny>/<dex>.dsm` in the game's mod folder (made from your own Colosseum disc;
-  `lib/colosseum.lua`), not in git. Players make them with `hoenn/make_hoenn_models.py` (see its docstring and the top README);
-  `hoenn/addon/` is a trimmed GPL-3 add-on it reads the disc with (licence and notice inside).
+  `lib/colosseum.lua`), not in git. `hoenn/job.lua` makes them in a thread (`worker.lua`) while the game runs: `disc.lua` reads
+  the disc, `hsd.lua` a model on it, `colo2dsm.lua` writes the pack. These are a Lua port of GPL-3 code (`hoenn/NOTICE.md`).
+  `hoenn/make_hoenn_models.py` with `hoenn/addon/` is the Python version it was made from; it gives the same bytes.
 - Code: `main.lua`, `lib/` (ROM reading, packs, renderer), `workers/`.
 - Tests: `tools/run_tests.sh` (engine at `../../../gen1recomp`, ROM from the game folder); every red test is a failure.
 

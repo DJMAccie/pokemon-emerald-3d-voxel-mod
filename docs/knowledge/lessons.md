@@ -338,3 +338,15 @@ Fix: Take a picture every 20 frames of the battle start (tools/drivers/em_review
 ### L-115 QA_ENGINE: first run on a fresh copy tests an old mod
 Cause: A fresh p5-p8 copy is cloned from the engine's base profile, which holds old mods; only an existing copy was synced from main QA.
 Fix: tools/qa_tryp.sh syncs the mods after every clone with QA_ENGINE. If a test shows old behaviour, compare the mod files in the copy first.
+
+### L-116 Python sum() is not a plain sum
+Cause: Since Python 3.12 sum() of floats corrects rounding errors (Neumaier), so a Lua port with a+b+c differs in the last bit.
+Fix: Port it with the same correction (sum3/sum4 in mod/models/hoenn/hsd.lua), and compare the output byte for byte.
+
+### L-117 A thread that still runs breaks the way back to the launcher
+Cause: Closing the game restarts LOVE; a running or waiting thread keeps love.filesystem alive: 'Failed to initialize filesystem: already initialized', exit 1.
+Fix: Every long thread gets a stop: registerProcessShutdown in src.core.SessionLifecycle (0.4.0 and 0.4.13) that tells the thread to stop and calls thread:wait().
+
+### L-118 love.filesystem in the mod is not the real one
+Cause: The mod sandbox gives a shim: writes go to a private store, io is absent. A love.thread has the real love.filesystem and io.
+Fix: Do real file work of the mod in the thread (mod/models/hoenn/worker.lua); the mod reads the result with mod:list and mod:read.

@@ -43,7 +43,7 @@ function Screen:button(id, label, right, y, strong, w)
   if strong and self.focus == id then color(t.button); love.graphics.rectangle("line", x - 2.5, y - 2.5, w + 5, h + 5) end
 end
 
--- rows: { id, name, hint, state = "missing"|"busy"|"ready"|"later", status, wrong }; play: may the game start?; complete: no more ROMs to ask for.
+-- rows: { id, name, hint, state = "missing"|"busy"|"ready", status, wrong }; play: may the game start?; complete: no more ROMs to ask for.
 function Screen:draw(rows, fill, play, complete)
   local W, H = love.graphics.getDimensions()
   local s = math.max(1, math.floor(math.min(W / 480, H / 340)))
@@ -66,7 +66,7 @@ function Screen:draw(rows, fill, play, complete)
   local y = top + 38
   for _, row in ipairs(rows) do
     color(t.line); love.graphics.rectangle("fill", left, y, column, 1)
-    self:text(row.name, left, y + 11, row.state == "later" and t.soft or t.ink)
+    self:text(row.name, left, y + 11, t.ink)
     if row.state == "missing" then self:button(row.id, "Choose", right, y + 15, row.needed)
     else self:text(row.status, right - self.font:getWidth(row.status), y + 11, row.state == "ready" and t.ink or t.soft) end
     self:text(row.wrong or row.hint, left, y + 29, row.wrong and t.wrong or t.soft)

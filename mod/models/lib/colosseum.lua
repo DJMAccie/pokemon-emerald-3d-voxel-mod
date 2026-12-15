@@ -1,17 +1,20 @@
--- Pokemon Colosseum models for #252-386, pre-converted to DSM5 packs by
--- hoenn/make_hoenn_models.py (from the user's own Colosseum disc) into
+-- Pokemon Colosseum models for #252-386. hoenn/job.lua makes them from the
+-- player's own Colosseum disc, also while the game already runs, as DSM5 packs in
 -- this mod folder: colosseum/<variant>/<dex>.dsm. They flow through the
 -- same Pack.parse -> Renderer path as the Stadium 2 packs, so the
 -- Gen 3 stage draws Hoenn Pokemon with no further special casing.
+local Job = require("mods.emerald_3d_voxel_mod.models.hoenn.job")
 local Colosseum = {}
 local modRef
 local cache = {}
 local present
+local made -- the state of the job when `present` was read
 Colosseum.FIRST, Colosseum.LAST = 252, 386
 
 function Colosseum.bind(mod)
   modRef = mod
   cache, present = {}, nil
+  if love and love.filesystem then Job.start() end
   return Colosseum
 end
 
@@ -23,8 +26,9 @@ local function readOwn(path)
 end
 
 local function scan()
-  if present ~= nil then return present end
-  present = {}
+  local state = love and Job.state()
+  if present ~= nil and state == made then return present end
+  present, cache, made = {}, {}, state
   local ok, names = pcall(function() return modRef and modRef.list and modRef:list("colosseum/normal") end)
   if ok and type(names) == "table" then
     for _, name in ipairs(names) do
