@@ -290,6 +290,7 @@ M.RISE_TARGET=4 -- overworld: the camera rises until it sees this point of the p
 M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the ground
 M.RISE_UP,M.RISE_DOWN=240,60 -- overworld: rise speed up / down (units per second)
 M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, so a closer player stays in frame
+M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
 local CROWN={edges=.45}
 M.NEAR_NORTH=8
 M.NEAR_STREAM=.005
@@ -2569,6 +2570,7 @@ function M.draw(game,vw,vh,cam)
    local function feet(d)local ex,ez=cx-dx*d,cz-dz*d;return math.max(1,math.sqrt((cx-ex)^2+(tz-ez)^2))end
    local look=math.atan((ey-fy)/(focusDistance+75))+math.atan((ey+rise-ground)/feet(dist))
      -math.atan(math.max(1,ey-ground)/feet(75))+math.rad(M.SHORT_ARM_LIFT_DEG)*math.max(0,math.min(1,(75-dist)/35))
+     +math.rad(M.RISE_LIFT_DEG)*math.min(1,rise/90)
    fy=ey+rise-(focusDistance+dist)*math.tan(math.min(1.3,look))
   end
   R.camera={eye={cx-dx*dist,ey+rise,cz-dz*dist},focus={fx,fy,fz},fov=math.rad(62)}
