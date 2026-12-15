@@ -16,7 +16,9 @@ return function(game)
  for _,n in ipairs{'SYS_POKEDEX_GET','SYS_POKEMON_GET','SYS_POKENAV_GET'} do print('[MENU] flag',n,ids[n],ids[n] and pcall(Flags.setFlag,Space.store,nil,ids[n],true)) end
  local Pk=require('src.core.game3.pokemon');local Party=require('src.core.game3.party')
  for _,n in ipairs{252,25,384} do Party.giveMonToPlayer(game.session,Pk.speciesFromNational(n),20) end
+ local balls=tonumber(os.getenv('EM_BALLS')) or 0;if balls>0 then require('src.core.game3.bag').add(game.session.bag,4,balls) end
  for _=1,900 do if C.active then break end;U.wait(1) end;U.wait(60)
+ U.shot(game,dir..'/walk.png')
  local function open() for _=1,6 do if Menu.isOpen() then return true end;U.tap(game,'start');U.wait(25) end;return Menu.isOpen() end
  if not open() then print('[MENU fail] start menu does not open') end
  U.shot(game,dir..'/menu.png')

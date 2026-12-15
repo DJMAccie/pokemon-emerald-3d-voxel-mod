@@ -187,7 +187,8 @@ return function(mod,S,Actors,busy)
  mod.hooks:wrap('render.hud',function(nextFn,game,viewport)
   nextFn(game,viewport)
   local size=tonumber(mod.options:get('catch_hud_size'))or 5
-  if size<=0 or not mod.options:get('overworld_catching')or game.phase~='field'then return end
+  if size<=0 or not mod.options:get('overworld_catching')or game.phase~='field'or busy()then return end
+  if count(game,C.ball)<=0 and not C.projectile and C.cooldown<=0 then return end
   local scale=(viewport.scale or 1)*(.35+size*.08)
   love.graphics.push('all');love.graphics.translate((viewport.gameX or 0)+6,(viewport.gameY or 0)+(viewport.gameHeight or viewport.height or 160)-30*scale)
   love.graphics.scale(scale,scale);love.graphics.setColor(0,0,0,.75);love.graphics.rectangle('fill',0,0,235,28)
