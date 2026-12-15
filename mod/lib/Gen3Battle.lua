@@ -267,7 +267,6 @@ local function wash(draw,lo,hi)
  G.rectangle=rect
  if not ok then error(err,0) end
 end
-M.TRAINER_DROP=48 -- the back sprite is cut at the waist: rest it on the screen edge
 function M.install()
  setting:read()
  local Anim=require('src.core.game3.battle.anim')
@@ -364,12 +363,10 @@ function M.install()
   local restoreNative=Models.hideNative()
   local vm,stageNow=Anim._vm,Anim.stage and Anim.stage()
   local trainer=stageNow and stageNow.trainer and stageNow.trainer.player
-  if trainer and trainer.fronts then trainer=nil end
-  local bgId,bgFade,oy=vm and vm._animBgId,vm and vm._bgFade,trainer and trainer.oy
+  local bgId,bgFade=vm and vm._animBgId,vm and vm._bgFade
   if camera.sheet then vm._animBgId,vm._bgFade=nil,nil end
-  if trainer then trainer.oy=(oy or 0)+M.TRAINER_DROP end
-  local drawn,err=pcall(original,game,w,h)
-  if trainer then trainer.oy=oy end
+  local vw,vh=Renderer:worldViewSize()
+  local drawn,err=V.require('Gen3TrainerBody').draw(trainer,Renderer.worldOverride or Renderer.worldCanvas,vw,vh,original,game,w,h)
   if camera.sheet then vm._animBgId,vm._bgFade=bgId,bgFade end
   restoreNative()
   drawing=false;Models.drawing=false;Hud.drawing=false
