@@ -400,6 +400,7 @@ local function build(req,cache,previous)
  M.distance={radius=req.radius,full=not req.budget,regions=#regions,bounds={x0,z0,x1,z1}}
  M.fadeExtent=req.budget or math.max(math.abs(x0*16-req.px),math.abs(x1*16-req.px),math.abs(z0*16-req.pz),math.abs(z1*16-req.pz))
  local cells,groups,signature={}, {}, {replay and replay.scene.map or Map.current,x0,z0,x1,z1}
+ cache.tilesets=groups
  M.fillCounts={forest=0,water=0,mountain=0,ground=0}
  for cy=z0,z1 do for cx=x0,x1 do
   Budget.tick()
@@ -1990,6 +1991,15 @@ local function warmAhead(game,cam)
   end
  end
 end
+-- The engine evicts tilesets it does not draw itself: hold those of the shown scene and of a running build.
+local function pinTilesets()
+ local pins=Map.pinnedPairs;if not pins then return end
+ local now=love.timer.getTime()
+ local function hold(scene)for pair in pairs(scene and scene.tilesets or {})do pins[pair]=now end end
+ hold(stream.active)
+ hold(stream.pending and stream.pending.value)
+ hold(stream.warming and stream.warming.value)
+end
 local SCENE_FIELDS={'sceneDef','distance','fadeExtent','fillCounts','forestTrees','stairCount','propCount','cliffCount','objectCount'}
 local function prepare(game,vw,vh,cam)
  Budget.collect()
@@ -2034,6 +2044,7 @@ local function prepare(game,vw,vh,cam)
     end)
   end
  end
+ pinTilesets()
  if Tiles._pairs[req.def.midLayout.pair]then Tiles.get(req.def.midLayout.pair)end
  M.prepares=stream.stats.started;M.builds=stream.stats.completed;M.cacheHits=stream.stats.hits
  if not scene then

@@ -322,3 +322,11 @@ Fix: QA_ENGINE=gen1recomp-0.4.13 tools/qa_tryp.sh; compare shots at the same tim
 ### L-111 Lua memory grows 0.9 MB per map load
 Cause: a __mode='k' cache whose value refers to its own key (cells, layout) is never freed: LuaJIT has no ephemeron tables
 Fix: never store the key in the value (closures count too) or keep a small fixed number of entries; check with EM_GC=1 and the same maps in a loop
+
+### L-112 Hitches while a scene streams
+Cause: LuaJIT garbage debt, not one slow function: all allocation since the last step is paid at once by the engine's per-frame collectgarbage('step',1), 50-100 ms.
+Fix: BuildBudget.collect() stops the collector and does small steps each frame. Measure hitches with ONE game running: a second game gave false spikes of 120-430 ms.
+
+### L-113 Battle camera and giant Pokemon
+Cause: Moving the camera back for Kyogre or Rayquaza puts it inside trees; every stage candidate then fails the sight test.
+Fix: Widen the field of view (Gen3Battle.fit returns fov), keep the distance.
