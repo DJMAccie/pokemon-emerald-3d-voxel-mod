@@ -330,3 +330,7 @@ Fix: BuildBudget.collect() stops the collector and does small steps each frame. 
 ### L-113 Battle camera and giant Pokemon
 Cause: Moving the camera back for Kyogre or Rayquaza puts it inside trees; every stage candidate then fails the sight test.
 Fix: Widen the field of view (Gen3Battle.fit returns fov), keep the distance.
+
+### L-114 Judge a battle picture at the moment the text is on screen
+Cause: The trainer on the bottom edge looked right in one frame, but the text ran through the face and the cut showed while the trainer walked out.
+Fix: Take a picture every 20 frames of the battle start (tools/drivers/em_review_trainer_driver.lua), in a narrow and a wide window.
