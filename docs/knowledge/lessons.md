@@ -358,3 +358,7 @@ Fix: hsd.lua/colo2dsm.lua use shapeScale; pack.lua repairs old packs while readi
 ### L-120 A driver sees no Stadium 2 model (model pack unavailable)
 Cause: qa_tryp.sh restores the mods at every start: made sprites and hand-placed packs are gone, the Stadium 2 models unpack again
 Fix: Wait in the driver for ex.status().state=='ready'; copy extra packs at the start of the driver
+
+### L-121 Menu icons as overworld sprites lost their size (Charizard = Charmander)
+Cause: The icons were scaled by whole pixels of the 2 px per unit copy, so only three sizes were possible
+Fix: Draw the icon's own pixels and give the copy its own scale: spr.hd.unit = world units per pixel (presentation.lua pair, Gen3Scene actor)
