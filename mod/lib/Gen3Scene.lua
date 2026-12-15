@@ -1845,6 +1845,8 @@ local function build(req,cache,previous)
    Budget.check()
   end
   CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.check)
+  CamClear.addQuads(cache.solid,b.rv,b.ri,nil,Budget.check)
+  CamClear.addQuads(cache.solid,b.cv,b.ci,nil,Budget.check)
   if #b.underSkip>0 then
    local skip={};for _,base in ipairs(b.underSkip)do skip[base]=true end
    local keep={}
@@ -1891,6 +1893,7 @@ local function build(req,cache,previous)
  end
  mark('geometry')
  cache.treeInstances={}
+ CamClear.addTrees(cache.solid,treeGroups,Budget.check)
  V.require('NativeTreeArt').buildInstances(treeGroups,leaf,li,cache.treeInstances)
  Budget.check();cache.leaves=R.newMesh(leaf,li)
  V.require('Gen3Lamp').finish(cache,lampNight)

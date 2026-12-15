@@ -8,12 +8,12 @@ M.STEP=4 -- sampling step along the arm
 local CELL,OFF,STRIDE=M.CELL,4096,8192
 local floor,ceil=math.floor,math.ceil
 local function key(i,j)return (i+OFF)*STRIDE+(j+OFF)end
-function M.new()return {top={},n=0}end
-local function mark(g,x0,x1,z0,z1,y)
+function M.new()return {top={},crown={},n=0}end
+local function mark(g,x0,x1,z0,z1,y,crown)
  local i0,i1,j0,j1=floor(x0/CELL),ceil(x1/CELL)-1,floor(z0/CELL),ceil(z1/CELL)-1
  if i1<i0 then i1=i0 end
  if j1<j0 then j1=j0 end
- local top=g.top
+ local top=crown and g.crown or g.top
  for i=i0,i1 do for j=j0,j1 do
   local k=key(i,j);local t=top[k]
   if not t then g.n=g.n+1;top[k]=y elseif y>t then top[k]=y end
@@ -51,8 +51,20 @@ function M.addModel(g,quads,ox,oy,oz,tick)
   if tick and i%3000==1 then tick()end
  end
 end
+-- A crown is round: its full height counts only over the middle
+M.CROWN=.3
+function M.addTrees(g,groups,tick)
+ for _,group in pairs(groups)do
+  local c=group.card;local r,h=c.w*M.CROWN,c.h-(c.bottom or 0)
+  for _,p in ipairs(group.positions)do mark(g,p[1]-r,p[1]+r,p[3]-r,p[3]+r,p[2]+h,true)end
+  if tick then tick()end
+ end
+end
 function M.topAt(g,x,z)
  return g.top[key(floor(x/CELL),floor(z/CELL))] or 0
+end
+local function crownAt(g,x,z)
+ return g.crown[key(floor(x/CELL),floor(z/CELL))] or 0
 end
 function M.arm(g,cx,cz,dx,dz,ey,dist)
  if not g or g.n==0 or dist<=0 then return dist end
@@ -72,6 +84,8 @@ end
 -- A sloped roof marks its mean height, so the line keeps M.SLACK over every top.
 M.NEAR_SKIP=6
 M.SLACK=8
+M.LOW=4 -- a ledge this far over the target hides nothing
+M.HEAD=14 -- over a crown only the head has to show, or the camera bobs all through a forest
 function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
  if not g or g.n==0 then return ey end
  local vx,vz=ex-tx,ez-tz
@@ -81,11 +95,13 @@ function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
  local t=M.NEAR_SKIP
  while t<L do
   local u=t/L
-  local top=M.topAt(g,tx+vx*u,tz+vz*u)+M.SLACK
-  if top>ty then need=math.max(need,ty+(top-ty)/u)end
+  local x,z=tx+vx*u,tz+vz*u
+  local top,crown=M.topAt(g,x,z),crownAt(g,x,z)
+  if top>ty+M.LOW then need=math.max(need,ty+(top+M.SLACK-ty)/u)end
+  if crown>ty+M.HEAD then need=math.max(need,ty+M.HEAD+(crown-ty-M.HEAD)/u)end
   t=t+M.STEP
  end
- need=math.max(need,M.topAt(g,ex,ez)+M.CLEAR)
+ need=math.max(need,math.max(M.topAt(g,ex,ez),crownAt(g,ex,ez))+M.CLEAR)
  return math.min(need,cap or need)
 end
 -- The rise above the normal eye: goes up fast (`up` per second), comes down slowly (`down`).
