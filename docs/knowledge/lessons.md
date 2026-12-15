@@ -318,3 +318,7 @@ Fix: time doors and crossings by walking with the key held, one game at a time, 
 ### L-110 QA_ENGINE is needed to test another engine
 Cause: /Applications/gen1recomp.app always runs the payload in <profile>/updates (0.4.0); on 0.4.13 a minimised window draws nothing
 Fix: QA_ENGINE=gen1recomp-0.4.13 tools/qa_tryp.sh; compare shots at the same time of day, the light follows the real clock
+
+### L-111 Lua memory grows 0.9 MB per map load
+Cause: a __mode='k' cache whose value refers to its own key (cells, layout) is never freed: LuaJIT has no ephemeron tables
+Fix: never store the key in the value (closures count too) or keep a small fixed number of entries; check with EM_GC=1 and the same maps in a loop

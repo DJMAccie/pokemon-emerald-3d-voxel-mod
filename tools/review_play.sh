@@ -19,6 +19,7 @@ has wild && job wild em_wildcensus_driver.lua - 4 "EM_MAPS=EM_ROUTE101 EM_ROUTE1
 has caves && WAIT=40 job caves em_views_driver.lua "{'EM_EVER_GRANDE_CITY',18,38},{'EM_EVER_GRANDE_CITY',18,24},{'EM_LILYCOVE_CITY',70,8},{'EM_ROUTE103',45,3},{'EM_ROUTE105',9,17},{'EM_ROUTE106',48,13},{'EM_ROUTE111',29,84},{'EM_ROUTE111',19,55},{'EM_ROUTE112',11,33},{'EM_ROUTE112',22,7},{'EM_ROUTE114',8,60},{'EM_ROUTE115',27,34},{'EM_ROUTE116',47,5},{'EM_ROUTE116',65,7},{'EM_ROUTE120',7,52},{'EM_ROUTE125',22,16},{'EM_ROUTE131',36,3},{'EM_SKY_PILLAR_OUTSIDE',17,10},{'EM_SKY_PILLAR_OUTSIDE',14,8},{'EM_SOOTOPOLIS_CITY',31,13},{'EM_VERDANTURF_TOWN',8,4}" 4 EM_INDEXED=1
 wait
 for f in "$OUT"/*/run.log; do n=$(basename "$(dirname "$f")"); [ -f "$OUT/$n.txt" ] || continue
+ # em_battle_driver prints no 'done': its last line is t=900
  done=ok; grep -qE '\[[^]]*\] done|\[BT\] t=900' "$f" || done='NOT FINISHED'; echo "== $n: $done; $(cat "$OUT/$n.txt" | tail -1)"
  grep -E 'crossed=false|flat=[1-9]|\[CRS (error|stop)|SUMMARY|MISSING	|NAMEMISMATCH|\[MENU|\[error\]|fallback:|FAIL' "$f" | cut -c1-260
 done

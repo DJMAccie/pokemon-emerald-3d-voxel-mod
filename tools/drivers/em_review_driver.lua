@@ -59,6 +59,7 @@ return function(game)
      U.wait(tonumber(os.getenv('EM_SETTLE')) or n==1 and 50 or 25);native=Scene.nativeRequired(game)
      local dt={};cpu={};for _=1,30 do U.wait(1);dt[#dt+1]=love.timer.getDelta()*1000 end
      local s=love.graphics.getStats()
+     if os.getenv('EM_GC') then collectgarbage();collectgarbage() end -- lua= is then what is really kept, for a leak check
      local active=C.active;local shot=U.shot(game,string.format('%s/%s-%s-%d.png',dir,id,v[1],level))
      print(string.format('[REV] %s %s %d %d %d active=%s native=%s ready=%d dt=%.1f/%.1f draw=%.1f lua=%d tex=%d img=%d shot=%s',id,v[1],level,x,y,
       tostring(active),tostring(native),ready,med(dt),med(dt,.95),med(cpu),collectgarbage('count')/1024,s.texturememory/1048576,s.images,tostring(shot==true)))
