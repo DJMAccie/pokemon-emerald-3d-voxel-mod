@@ -2,6 +2,7 @@
 local V=...
 local Levels=V.require('TerrainLevels')
 local Pairs=V.require('Gen3Tilesets')
+local Budget=V.require('BuildBudget')
 local cache,recent={},{}
 local KEEP=64 -- fields kept; the engine holds every visited layout for good, so weak keys free nothing
 local function keep(l,f)
@@ -102,7 +103,7 @@ function M.field(def)
   local f={width=l.width,height=l.height,cells={},groups={},flights={},conflicts={},classes={},signature=signature}
   local dirs={N={0,-1},S={0,1},E={1,0},W={-1,0}}
   local byMap=V.require('Gen3ShapesByMap').shapes[def.id]
-  for y=0,l.height-1 do for x=0,l.width-1 do
+  for y=0,l.height-1 do Budget.check();for x=0,l.width-1 do
    local raw=l:cellAt(x,y);local k=math.min(x,drawn.w-1)..':'..math.min(y,drawn.h-1)
    local zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k]
    local h=zi and drawn[zi][3]*M.PIN_PX or a and (a.lo+a.hi)*M.PIN_PX/2 or 0
@@ -335,7 +336,7 @@ function M.field(def)
  end,function(a,b,d)
   local layer=a.layer==b.layer and a.zone==b.zone
   return layer and (a.kind=='water')==(b.kind=='water') and not blocked[d][a.behavior] and not blocked[opposite[d]][b.behavior]
- end,6,V.require('BuildBudget').tick)
+ end,6,Budget.tick)
  if pins then
   local seen={}
   for y=0,l.height-1 do for x=0,l.width-1 do
@@ -461,10 +462,11 @@ function M.bind(cells,regions)
  end
  for i,region in ipairs(regions)do
   local reach=i==1 or (region.x<=bx1+1 and region.x+region.w>=bx0-1 and region.y<=by1+1 and region.y+region.h>=by0-1)
-  region.floorField=reach and M.field(region.def) or nil
+  region.floorField=reach and M.field(region.def) or nil;Budget.check()
  end
- Levels.align(regions)
+ Levels.align(regions);Budget.check()
  for _,c in pairs(cells)do
+  Budget.tick()
   for _,r in ipairs(regions)do local x,y=c.cx-r.x,c.cy-r.y
    if x>=0 and y>=0 and x<r.w and y<r.h then
     local floor=r.floorField and r.floorField.cells[Levels.key(x,y)]
@@ -511,7 +513,7 @@ function M.bind(cells,regions)
    c.base=donor or 0
   end
  end
- M.supportFill(cells,regions)
+ Budget.check();M.supportFill(cells,regions);Budget.check()
  -- Iterate in map order: pairs() order varies per run (Route 110 gatehouse stood at 0 or 4).
  local bound={}
  for _,c in pairs(cells)do bound[c]=c.base end

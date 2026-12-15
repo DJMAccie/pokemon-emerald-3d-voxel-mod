@@ -173,7 +173,7 @@ function M.stack(vol,A)
   L.cells[#L.cells+1]={a,b,colour}
  end
  for k,colour in pairs(vol.vox)do
-  local zz=k%nz;local r=(k-zz)/nz;local xx=r%nx;local yy=(r-xx)/nx
+  Budget.tick();local zz=k%nz;local r=(k-zz)/nz;local xx=r%nx;local yy=(r-xx)/nx
   if (yy+1)*step-bottom>0 then
    add(planes[1],yy,xx,zz,colour)
    if M.STACK_AXES>1 then add(planes[2],xx,zz,ny-1-yy,colour);add(planes[3],zz,xx,ny-1-yy,colour)end
@@ -184,7 +184,7 @@ function M.stack(vol,A)
  local Z=function(a)return a*step-nz*step/2 end
  local quads={}
  for yy=0,ny-1 do local L=planes[1][yy];if L then
-  Budget.tick()
+  Budget.check()
   for _,c in ipairs(L.cells)do c[1]=c[1]-L.a0;c[2]=c[2]-L.b0 end
   local u0,u1,v0,v1=bake(L.cells,L.a1-L.a0+1,L.b1-L.b0+1,A)
   if not u0 then return end
@@ -199,7 +199,7 @@ function M.stack(vol,A)
  for axis=2,3 do
   local count=axis==2 and nx or nz
   for p=0,count-1 do local L=(p%M.STACK_STRIDE==math.floor(M.STACK_STRIDE/2)) and planes[axis][p];if L then
-   Budget.tick()
+   Budget.check()
    for _,c in ipairs(L.cells)do c[1]=c[1]-L.a0;c[2]=c[2]-L.b0 end
    local u0,u1,v0,v1=bake(L.cells,L.a1-L.a0+1,L.b1-L.b0+1,A)
    if not u0 then return end

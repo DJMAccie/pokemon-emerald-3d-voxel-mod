@@ -38,17 +38,23 @@ function M.mesh(f,n)
  if n==0 then return nil end
  if R.probe then return tables(f,n) end
  Budget.check()
- local parts={}
- for s=1,n,CHUNK do
-  local e=math.min(n,s+CHUNK-1)
-  parts[#parts+1]=love.data.pack('string',e-s+1==CHUNK and FMT or string.rep('f',e-s+1),unpack(f,s,e))
- end
  local ok,mesh=pcall(love.graphics.newMesh,R.FORMAT,n/6,'triangles','static')
  if not ok then return nil,tostring(mesh) end
- local data=love.data.newByteData(table.concat(parts))
- local view=vertexMap(n/24)
- local ok2,err=pcall(function()mesh:setVertices(data,1);mesh:setVertexMap(view,'uint32')end)
- data:release();view:release()
+ local ok2,err=true,nil
+ for s=1,n,CHUNK do
+  local e=math.min(n,s+CHUNK-1)
+  -- Straight to the card: one long string here makes the garbage collector stall a frame.
+  local part=love.data.pack('data',e-s+1==CHUNK and FMT or string.rep('f',e-s+1),unpack(f,s,e))
+  ok2,err=pcall(mesh.setVertices,mesh,part,(s-1)/6+1)
+  part:release()
+  if not ok2 then break end
+  Budget.check()
+ end
+ if ok2 then
+  local view=vertexMap(n/24)
+  ok2,err=pcall(mesh.setVertexMap,mesh,view,'uint32')
+  view:release()
+ end
  if not ok2 then mesh:release();return nil,tostring(err) end
  return mesh
 end

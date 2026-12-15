@@ -1,5 +1,6 @@
 -- Emerald's native metatiles, scoped to their PRIMARY/SECONDARY tileset pair
 local V=...
+local Budget=V and V.require('BuildBudget') or {tick=function()end,check=function()end}
 local M={}
 local profiles=V and V.require('Gen3EmeraldInteriors') or dofile((os.getenv('DS_MOD_PATH') or '.')..'/lib/Gen3EmeraldInteriors.lua')
 
@@ -235,8 +236,9 @@ local function adoptTops(cells)
  M.adopted=#add
 end
 function M.layout(cells)
- adoptTops(cells)
+ adoptTops(cells);Budget.check()
  for key,c in pairs(cells)do
+  Budget.tick()
   local col=M.column(cells,key)
   c.column=col
   if col and col.indoor then
@@ -244,6 +246,6 @@ function M.layout(cells)
    col.height=col.tall or 32;col.front=(col.last+1)*16;col.back=col.front-4
   end
  end
- emeraldBuildings(cells)
+ Budget.check();emeraldBuildings(cells)
 end
 return M

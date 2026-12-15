@@ -395,7 +395,7 @@ local function build(req,cache,previous)
  local M=cache -- Publish geometry and its metadata together, never halfway.
  local marks={};cache.buildTimes=marks
  local CamClear=V.require('Gen3CamClear');cache.solid=CamClear.new() -- (solid tops for the camera arm, see Gen3CamClear)
- local function mark(name)marks[#marks+1]=name..' '..math.floor(stream.stats.buildMs or 0)end
+ local function mark(name)marks[#marks+1]=name..' '..math.floor(stream.stats.buildMs or 0);Budget.check()end
  M.sceneDef=def
  M.distance={radius=req.radius,full=not req.budget,regions=#regions,bounds={x0,z0,x1,z1}}
  M.fadeExtent=req.budget or math.max(math.abs(x0*16-req.px),math.abs(x1*16-req.px),math.abs(z0*16-req.pz),math.abs(z1*16-req.pz))
@@ -467,13 +467,13 @@ local function build(req,cache,previous)
  local sig=SceneCache.key(regions,x0,z0,x1,z1,Tiles._pairs,cam) or table.concat(signature,';')
  if firstArea then sig=sig..';first' end
  if previous and previous.signature==sig then return previous end
- Reef.join(cells)
+ Budget.check();Reef.join(cells)
  cache.signature=sig;cache.parts={};cache.cells=cells
  local treeGroups={}
  mark('cells')
  if CROWN.edges then
   local leafy={}
-  for _,c in pairs(cells)do
+  for _,c in pairs(cells)do Budget.tick()
    local sh=c.shape
    if sh and (c.collision or 0)~=0 and (sh.kind=='flat' or sh.kind=='wall') and not sh.reviewedSurface and not (c.prop or c.bldModel or c.civic) and c.ts and c.ts.imageData then
     local ts=c.ts;local t=leafy[ts];if not t then t={};leafy[ts]=t end
@@ -491,7 +491,7 @@ local function build(req,cache,previous)
        if ts.overImageData then local r2,g2,b2,a2=ts.overImageData:getPixel(px,py);if a2>.5 then rr,gg,bb=r2,g2,b2 end end
        if gg>rr*1.1 and gg>bb*1.05 and not ground[math.floor(rr*255)*65536+math.floor(gg*255)*256+math.floor(bb*255)] then n=n+1 end
       end end
-      r=n>=CROWN.edges*256
+      r=n>=CROWN.edges*256;Budget.check()
      end
      t[c.mid]=r
     end
@@ -507,13 +507,13 @@ local function build(req,cache,previous)
  end
  local bldModels=BuildingModels.prepare(cells,def,regions);M.buildingCount=#bldModels
  mark('buildings')
- M.forestTrees=Forest.prepare(cells)
+ M.forestTrees=Forest.prepare(cells);Budget.check()
  Elevation.daisPrepare(cells,def)
- Decks.prepare(cells,def)
+ Decks.prepare(cells,def);Budget.check()
  local setBack=Decks.MAPS[def.id or ''] and true or false
  M.stairCount=Stairs.prepare(cells)
  Stairs.flatten(cells)
- local props=Furniture.extract(cells)
+ local props=Furniture.extract(cells);Budget.check()
  cache.openings={}
  for _,p in ipairs(props)do if p.recipe.noGround and p.recipe.down then
   cache.openings[#cache.openings+1]={p.cx*16,p.cy*16,(p.cx*16)+p.w,(p.cy*16)+p.d}
@@ -521,9 +521,9 @@ local function build(req,cache,previous)
  for _,c in pairs(cells)do if c.stairs and c.stairs.owner==c and c.stairs.r.down then
   local s=c.stairs;cache.openings[#cache.openings+1]={s.cx*16,s.cy*16,(s.cx+s.width)*16,(s.cy+#s.r.rows)*16}
  end end
- Shapes.layout(cells)
+ Shapes.layout(cells);Budget.check()
  Interior.fitWall(def,cells)
- Interior.paintWall(def,cells)
+ Interior.paintWall(def,cells);Budget.check()
  do -- wall pieces (cabinet, fridge, counter...) learn where the wall behind them is, so Gen3PixelFurniture can seat them against it
   local ip=Interior.forMap(def);local shellZ=ip and ip.bounds and ip.bounds[2]+.12
   for _,p in ipairs(props)do if p.recipe.wallPiece then
@@ -537,15 +537,15 @@ local function build(req,cache,previous)
    p.wallZ=wz
   end end
  end
- Outdoor.groundProps(cells)
- M.bankCount=Standing.bank(cells,Pairs.outdoor(def))
- M.rockJoined=Standing.joinRock(cells,Pairs.outdoor(def))
+ Outdoor.groundProps(cells);Budget.check()
+ M.bankCount=Standing.bank(cells,Pairs.outdoor(def));Budget.check()
+ M.rockJoined=Standing.joinRock(cells,Pairs.outdoor(def));Budget.check()
  mark('prepares')
- M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def))
- V.require('Gen3TreeStamps').claim(cells)
- Elevation.bind(cells,regions)
+ M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
+ V.require('Gen3TreeStamps').claim(cells);Budget.check()
+ Elevation.bind(cells,regions);Budget.check()
  -- PLATEAU RULE: on hand-drawn maps Gen3Blocks builds the rock; hill/rock/mass builders skip it.
- M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def)
+ M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def);Budget.check()
  for _,c in pairs(cells)do if c.shape and c.shape.level and c.base~=c.shape.level then c.base=c.shape.level;c.floorHigh=nil end end
  if def and SEA_LEVEL_MAPS[def.id] then
   local w,h=def.midLayout.width,def.midLayout.height
@@ -591,13 +591,13 @@ local function build(req,cache,previous)
     if n and n.shape and n.shape.underWater then n.riverLevel=low end
    end end
   end end
-  for _=1,4 do for _,c in pairs(cells)do if c.shape and c.shape.underWater and not c.riverLevel then
+  for _=1,4 do Budget.check();for _,c in pairs(cells)do if c.shape and c.shape.underWater and not c.riverLevel then
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
     if n and n.riverLevel then c.riverLevel=n.riverLevel;break end end
   end end end
  end
  do
-  local fix={}
+  local fix={};Budget.check()
   for _,c in pairs(cells)do if c.shape and c.shape.kind=='water' and not c.shape.river and (c.collision or 0)~=0 and (c.base or 0)>0 then
    local low
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
@@ -609,7 +609,7 @@ local function build(req,cache,previous)
   for c,h in pairs(fix)do c.base=h;c.floorHigh=nil end
  end
  do
-  local fix={}
+  local fix={};Budget.check()
   for _,c in pairs(cells)do if c.shape and c.shape.seaRock and (c.base or 0)>0 then
    local low
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}})do
@@ -639,10 +639,10 @@ local function build(req,cache,previous)
   for _,c in pairs(cells)do local o=c.object or c.objectTop
    if o and low[o] and c.shape and c.shape.seaRock then c.base=low[o];c.floorHigh=nil end end
  end
- V.require('Gen3CyclingRoad').settle(cells)
- Elevation.daisSettle(cells,def)
- Decks.settle(cells,def)
- for _=1,256 do local moved=false
+ V.require('Gen3CyclingRoad').settle(cells);Budget.check()
+ Budget.check();Elevation.daisSettle(cells,def)
+ Decks.settle(cells,def);Budget.check()
+ for _=1,256 do local moved=false;Budget.check()
   for _,c in pairs(cells)do
    if c.shape and c.shape.kind=='water' and (c.collision or 0)~=0 and (c.base or 0)>0 then
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
@@ -653,8 +653,8 @@ local function build(req,cache,previous)
   end
   if not moved then break end
  end
- V.require('Gen3Rock').mapId=def and def.id
- V.require('Gen3Rock').cave(def)
+ Budget.check();V.require('Gen3Rock').mapId=def and def.id
+ V.require('Gen3Rock').cave(def);Budget.check()
  if V.require('Gen3Rock').CAVES[def.id or ''] then
   for _,c in pairs(cells)do
    local k=c.shape and c.shape.kind
@@ -679,8 +679,8 @@ local function build(req,cache,previous)
   V.require('Gen3Cave').settle(def,cells)
  end
  mark('settle')
- local bedPlanter=V.require('Gen3Planter').prepare(cells,def)
- M.massCount=#Mass.prepare(cells,Pairs.outdoor(def))
+ local bedPlanter=V.require('Gen3Planter').prepare(cells,def);Budget.check()
+ M.massCount=#Mass.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3Planter').restore(bedPlanter)
  if Decks.MAPS[def.id or ''] then for _,c in pairs(cells)do c.mass=nil end end
  if def and (tonumber(def.mapType)==4 or tonumber(def.mapType)==9) and V.require('Gen3Blocks').pinned(def) then for _,c in pairs(cells)do if c.mass and not c.blocks and not c.looseStone then c.mass.blocksOwned=true end end end
@@ -753,7 +753,7 @@ local function build(req,cache,previous)
   end
  end
  mark('mass')
- V.require('Gen3Blocks').restoreHeights(cells)
+ V.require('Gen3Blocks').restoreHeights(cells);Budget.check()
  M.propCount=#props
  for _,p in ipairs(props)do p.stageHidden=BattleClear.hits(cam,p.cx*16,p.cy*16,p.cx*16+p.w,p.cy*16+p.d)end
  for _,c in pairs(cells)do
@@ -1827,7 +1827,7 @@ local function build(req,cache,previous)
  cache.buildingModels={}
  for _,bld in ipairs(bldModels or {})do
   local m=BuildingModels.mesh(bld,cells)
-  if m and bld.voxels then CamClear.addModel(cache.solid,bld.voxels.quads,bld.cx*16,bld.groundHeight or 0,(bld.cy+bld.depth)*16,Budget.tick)end
+  if m and bld.voxels then CamClear.addModel(cache.solid,bld.voxels.quads,bld.cx*16,bld.groundHeight or 0,(bld.cy+bld.depth)*16,Budget.check)end
   if m and not firstArea then m.panes=V.require('GlassMask').building(m,cells,bld)end
   if m then cache.buildingModels[#cache.buildingModels+1]=m end
   Budget.check()
@@ -1843,13 +1843,14 @@ local function build(req,cache,previous)
    part[name]=mesh
    Budget.check()
   end
-  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.tick)
+  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.check)
   if #b.underSkip>0 then
    local skip={};for _,base in ipairs(b.underSkip)do skip[base]=true end
    local keep={}
    for k=1,#b.i,6 do
     local first=math.min(b.i[k],b.i[k+1],b.i[k+2],b.i[k+3],b.i[k+4],b.i[k+5])-1
     if not skip[first] then for j=0,5 do keep[#keep+1]=b.i[k+j] end end
+    if k%3000==1 then Budget.check() end
    end
    upload('under',b.v,keep);part.underIdx=keep
   else upload('under',b.v,b.i);part.underIdx=b.i end
@@ -1864,6 +1865,7 @@ local function build(req,cache,previous)
    for k=1,n,6 do
     local first=math.min(b.i[k],b.i[k+1],b.i[k+2],b.i[k+3],b.i[k+4],b.i[k+5])-1
     if not skip[first] then for j=0,5 do keep[#keep+1]=b.i[k+j] end end
+    if k%3000==1 then Budget.check() end
    end
    upload('over',b.v,keep);part.overIdx=keep
   end
@@ -1990,6 +1992,7 @@ local function warmAhead(game,cam)
 end
 local SCENE_FIELDS={'sceneDef','distance','fadeExtent','fillCounts','forestTrees','stairCount','propCount','cliffCount','objectCount'}
 local function prepare(game,vw,vh,cam)
+ Budget.collect()
  local req=request(game,cam);if not req then return false end
  local debugWalk=walkGate(cam)
  stream.capacity=debugWalk and 3 or 4
@@ -2011,7 +2014,7 @@ local function prepare(game,vw,vh,cam)
   if ready then tileWait=0 end
   local Fade=require('src.ui.game3.fade')
   local cold=M.flySlice or debugWalk and M.DEBUG_COLD or near and .120 or (Fade.active and (Fade.t or 0)>=8) and .060 or .040
-  if not same and not M.flySlice and M.lastFieldCanvas and directNeighbours()[M.lastFieldMap] then cold=M.STREAM end
+  if not same and not M.flySlice and M.lastFieldCanvas and directNeighbours()[M.lastFieldMap] then cold=.040 end
   if M.flySlice and same and stream.active then
    scene=stream.active
   else
@@ -2021,7 +2024,7 @@ local function prepare(game,vw,vh,cam)
     local margin=math.min(req.px/16-bounds[1],bounds[3]-req.px/16,req.pz/16-bounds[2],bounds[4]-req.pz/16)
     if margin<10 and req.key~=stream.key then
      stream:cancelWarm()
-     slice=.040
+     slice=margin<4 and .040 or .012
     end
    end
    scene=stream:update(req.key,req.context,function(candidate,previous)return build(req,candidate,previous)end,slice,cold,
@@ -2608,6 +2611,7 @@ function M.draw(game,vw,vh,cam)
  local water=not plate and built and waterMeshes()or {}
  if cam.battle then
   for _,d in ipairs(water)do R.draw(d[1],d[2])end
+  if cam.sheet then R.backdrop(cam.sheet,0,true) end
   V.require('Gen3StadiumModels').draw(game,cam,cx,cz,M.groundAt)
  else
   local waterLevels={}

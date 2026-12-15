@@ -9,7 +9,7 @@ for secondary,p in pairs(profiles)do for _,prop in ipairs(p.props)do
 end end
 local Pixel=V and V.require('Gen3PixelFurniture') or dofile((os.getenv('DS_MOD_PATH') or '.')..'/lib/Gen3PixelFurniture.lua')
 for _,r in ipairs(Pixel.recipes)do recipes[#recipes+1]=r end
-local Budget=V and V.require('BuildBudget') or {tick=function()end}
+local Budget=V and V.require('BuildBudget') or {tick=function()end,check=function()end}
  table.sort(recipes,function(a,b)
   local aa,bb=#a.rows*#a.rows[1],#b.rows*#b.rows[1]
   if aa~=bb then return aa>bb end

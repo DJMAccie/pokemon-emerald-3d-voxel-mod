@@ -1,5 +1,6 @@
 -- Gen3Blocks
 local V=...
+local Budget=V.require('BuildBudget')
 local M={enabled=true,LEAN=.05,FILLET=4,FILLET_CUTS={.5,1,1.5,2,3,4},SEAM=.25}
 M.UP_FACES=true
 M.LID_REACH=3
@@ -26,7 +27,7 @@ function M.prepare(cells,regions,def)
  local on=M.pinned(def)
  for _,c in pairs(cells)do c.blocks=nil end
  if not on then return 0 end
- M.looseStones(cells)
+ M.looseStones(cells);Budget.check()
  for _,c in pairs(cells)do
   local s=c.shape
   if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock') and (c.collision==nil or c.collision==7) and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object) and not c.bedPlanter and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
@@ -52,11 +53,11 @@ function M.prepare(cells,regions,def)
    end
   end
  end
- M.liftSpots(cells)
- M.arrowRamps(cells,regions)
- if M.RAMPS then M.buildRamps(cells) end
+ Budget.check();M.liftSpots(cells);Budget.check()
+ M.arrowRamps(cells,regions);Budget.check()
+ if M.RAMPS then M.buildRamps(cells);Budget.check() end
  V.require('Gen3Parapet').shoulders(cells) -- the shoulders beside Sootopolis' stair flights slope down with them
- if M.SLOPES then M.buildSlopes(cells) end
+ if M.SLOPES then M.buildSlopes(cells);Budget.check() end
  M.lowerArches(cells)
  return M.count
 end
@@ -134,7 +135,7 @@ function M.arrowRamps(cells,regions)
   local p=r.def and M.pinned(r.def) and PinData.MAPS[r.def.id]
   if p and p.arrows then
    local off=r.floorOffset or 0
-   for ly=0,r.h-1 do for lx=0,r.w-1 do
+   for ly=0,r.h-1 do Budget.check();for lx=0,r.w-1 do
     local c=cells[key(r.x+lx,r.y+ly)]
     if c then
      c.hmap=true

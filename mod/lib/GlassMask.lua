@@ -1,6 +1,7 @@
 -- Voxel world mode
 
 local V = ...
+local Budget = V.require('BuildBudget')
 
 
 local GlassMask = {}
@@ -101,6 +102,7 @@ local function detectOnce(w, h, px0, inF, shine)
   for idx in pairs(inF) do order[#order + 1] = idx end
   table.sort(order)
   for _, idx in ipairs(order) do
+    Budget.tick()
     if not seen[idx] and isGlass(idx) then
       seen[idx] = true
       local sr, sg, sb = px(idx)
@@ -163,6 +165,7 @@ end
 local function detect(w, h, px0, inF)
   local plain, stats = detectOnce(w, h, px0, inF, false)
   if not GlassMask.SHINE then return plain, stats end
+  Budget.check()
   local joined = detectOnce(w, h, px0, inF, true)
   local covered = {}
   for _, c in ipairs(joined) do for _, p in ipairs(c.pixels) do covered[p] = true end end
@@ -232,6 +235,7 @@ local function bake(key, w, h, px0, inF, tag, ov, pic, extra)
   if hit ~= nil then return hit or nil end
   local list, comps, stats = collect(w, h, px0, inF, ov)
   if extra then for _, p in ipairs(extra) do list[#list + 1] = p end end
+  Budget.check()
   local texture = pixelTexture(list, w, h)
   imageCache[key] = texture
   if GlassMask.dump then

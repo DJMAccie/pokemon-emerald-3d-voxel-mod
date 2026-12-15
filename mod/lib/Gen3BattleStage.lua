@@ -90,7 +90,7 @@ function M.choose(spec)
    local gh=Scene.groundAt(a.x,a.z)
    if math.abs(gh-playerG)>M.HEIGHT_TOL then return false,string.format('height %.0f vs %.0f',gh,playerG) end
   end
-  local dist=spec.fit(cam)
+  local dist=spec.dist
   local dx,dz=math.sin(h),-math.cos(h)
   local eye={cx-dx*dist,Scene.groundAt(cx,cz)+spec.height,cz-dz*dist}
   for _,a in ipairs(acts) do

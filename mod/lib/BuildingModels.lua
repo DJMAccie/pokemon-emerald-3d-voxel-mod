@@ -755,6 +755,7 @@ end
 function M.mesh(bld, cells)
  local data, img = M.compose(cells, bld)
  if not data or not img then return nil end
+ V.require('BuildBudget').check()
  if bld.voxels and bld.claimed then
   local votes, best, bn = {}, nil, 0
   for _, c in ipairs(bld.claimed) do
