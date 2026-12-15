@@ -2273,11 +2273,14 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  end
  local solid=Landmarks.mesh(gid,spr) or RockSprites.mesh(gid,spr)
  local mesh,texture=solid,spr.image
+ local grow=solid and Landmarks.SCALE[tonumber(gid) or 0]
  if not solid then
   facing=V.require('Gen3Integration').worldDirection(facing,-(cam.level>=6 and cam.yaw or 0))
   local frame,mirror=Sprites.pose(spr,facing,phase,flip,opts)
   local stacked=opts.mon and V.require('NativeTreeArt').stacked() and stackMesh(spr,frame,mirror)
   if stacked then mesh,texture=stacked,monStackImage()
+  elseif spr.hd then mesh,texture,grow=cardMesh(spr.hd,frame,mirror),spr.hd.image,.5 -- two pixels per unit (wilds/lib/gen3/sheets.lua)
+   if not mesh then return end
   else mesh=cardMesh(spr,frame,mirror);if not mesh then return end end
  end
  local yaw=solid and 0 or (cam.level>=6 and -cam.yaw or 0)
@@ -2294,7 +2297,6 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  local lean=((opts.upright or solid) and 0 or M.ACTOR_LEAN)*viewAngle
  local pose=lean~=0 and Mat.mul(Mat.rotateY(yaw),Mat.rotateX(-lean)) or Mat.rotateY(yaw)
  local base=Mat.mul(Mat.translate(x+8,height,z+16+setBack+(opts.depthOffset or 0)),pose)
- local grow=solid and Landmarks.SCALE[tonumber(gid) or 0]
  if grow then pose=Mat.mul(pose,Mat.scale(grow,grow,grow));base=Mat.mul(base,Mat.scale(grow,grow,grow)) end
  local caster=Shadow.snug(base)
  if reflectPlane then height=2*reflectPlane-height+V.require('Water').CAST_RAISE end

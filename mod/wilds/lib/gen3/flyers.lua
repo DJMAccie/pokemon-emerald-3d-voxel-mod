@@ -86,9 +86,9 @@ return function(mod,Actors,Presentation,get)
  end
  local function add(seed)
   local nat=pick();local sp=nat and Pokemon.speciesFromNational(nat)
-  local gid=sp and Presentation.sprite(sp,nil,false);if not gid then return end
+  local gid=sp and Presentation.sprite(sp,nil,false,true);if not gid then return end
   local slot=#F.list+1
-  local f={row=Actors.add(BASE+slot,Map.current,0,0,gid),nat=nat,slot=slot,
+  local f={row=Actors.add(BASE+slot,Map.current,0,0,gid),nat=nat,species=sp,slot=slot,
    v=24+rnd()*16,w0=.25+rnd()*.25,wf=.15+rnd()*.2,wp=rnd()*6.28,alt=48+rnd()*28,bp=rnd()*6.28,
    flap=rnd()<.5,flapT=1+rnd()*2}
   for _=1,8 do -- never start inside the lens zone
@@ -146,6 +146,7 @@ return function(mod,Actors,Presentation,get)
   row.raiseY=-(f.alt+3*math.sin(F.clock*1.7+f.bp))
   row.moving=f.flap;if f.flap then row.animClock=(row.animClock or 0)+dt*60 end
   row.visible=true
+  row.graphicsId=Presentation.sprite(f.species,nil,false,true)or row.graphicsId -- its sprite may still have been on its way
  end
  function F.update(game,dt,blocked)
   F.clock=F.clock+dt

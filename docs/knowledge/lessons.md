@@ -350,3 +350,11 @@ Fix: Every long thread gets a stop: registerProcessShutdown in src.core.SessionL
 ### L-118 love.filesystem in the mod is not the real one
 Cause: The mod sandbox gives a shim: writes go to a private store, io is absent. A love.thread has the real love.filesystem and io.
 Fix: Do real file work of the mod in the thread (mod/models/hoenn/worker.lua); the mod reads the result with mod:list and mod:read.
+
+### L-119 Torkoal invisible in battle, veils of triangles at Swellow and Deoxys
+Cause: Colosseum packs made before 2026-12-16 placed a mesh with a rescued bone scale but divided by the near-zero one: corners saturate at +-32767 and the Torkoal header height is 1031033
+Fix: hsd.lua/colo2dsm.lua use shapeScale; pack.lua repairs old packs while reading. Check a converter change with the header height AND a battle picture
+
+### L-120 A driver sees no Stadium 2 model (model pack unavailable)
+Cause: qa_tryp.sh restores the mods at every start: made sprites and hand-placed packs are gone, the Stadium 2 models unpack again
+Fix: Wait in the driver for ex.status().state=='ready'; copy extra packs at the start of the driver

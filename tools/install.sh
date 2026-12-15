@@ -17,9 +17,9 @@ legacy(){ for d in "$1"/mods/*/; do
   grep -Eq "$LEGACY_RE" "$d/manifest.json" 2>/dev/null || continue
   printf "%s\n" "$d"
 done; }
-# baseroms/ en colosseum/ zijn lokale ROM-gegevens in de spelmap: nooit kopieren of wissen.
+# baseroms/, colosseum/ en sprites/ zijn lokale ROM-gegevens in de spelmap: nooit kopieren of wissen.
 OPTS=(-a --delete --exclude .gitignore --exclude .modkitignore --exclude /docs --exclude /tests --exclude /tools
-      --exclude /baseroms --exclude /colosseum --exclude __pycache__ --exclude .DS_Store
+      --exclude /baseroms --exclude /colosseum --exclude /sprites --exclude __pycache__ --exclude .DS_Store
       --include '*/THIRD_PARTY_NOTICES.md' --include '*/NOTICE.md' --exclude '*.md')
 if [ "${1:-}" = "--check" ]; then
   bad=0
@@ -39,7 +39,7 @@ if pgrep -f "MacOS/love" >/dev/null; then echo "Het spel (of een testrun) draait
 for t in "${TARGETS[@]}"; do
   mkdir -p "$t/mods/$ID"
   legacy "$t" | while IFS= read -r old; do
-    for keep in baseroms colosseum; do
+    for keep in baseroms colosseum sprites; do
       if [ -d "$old/$keep" ] && [ ! -d "$t/mods/$ID/$keep" ]; then mv "$old/$keep" "$t/mods/$ID/$keep"; fi
     done
     rm -rf "$old"

@@ -140,6 +140,8 @@ local function readHeader(r, m, moveCount)
   m.height = r:f32()
   m.floor = r:f32()
   m.radius = r:f32()
+  -- The Torkoal of those same packs also says it is a million units high: no battle showed it.
+  if m.height > 10000 then m.height, m.floor, m.radius = 28.2, 0, 30.6 end
   m.moveAnim = {}
   m.moveAux = {}
   m.context = {}
@@ -239,8 +241,28 @@ local function readPrims(r, m)
       prim.nverts, prim.idx, prim.nidx = geometry.nverts, geometry.idx, geometry.nidx
       prim.vertexSemantics = "color"
     end
-    m.prims[i] = prim
+    -- Colosseum packs made before 16 December 2026 have corners on the edge of the
+    -- number range (Swellow, Torkoal, Deoxys): those were lost in the making, and
+    -- they drew veils of thousands of units over the battle. Leave them out.
+    local lost
+    for k = 1, prim.nverts * 3 do
+      if math.abs(prim.pos[k]) >= 32767 then
+        lost = lost or {}
+        lost[math.ceil(k / 3)] = true
+      end
+    end
+    if lost then
+      local idx, kept = prim.idx, {}
+      for k = 1, #idx - 2, 3 do
+        if not (lost[idx[k]] or lost[idx[k + 1]] or lost[idx[k + 2]]) then
+          kept[#kept + 1], kept[#kept + 2], kept[#kept + 3] = idx[k], idx[k + 1], idx[k + 2]
+        end
+      end
+      prim.idx, prim.nidx = kept, #kept
+    end
+    if prim.nidx > 0 then m.prims[#m.prims + 1] = prim end
   end
+  m.primCount = #m.prims
 end
 
 local function readTextures(r, m)

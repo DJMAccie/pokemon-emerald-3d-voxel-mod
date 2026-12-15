@@ -56,6 +56,16 @@ return function(game)
   end
   local ok,err=pcall(S.update,1/60)
   if not ok then fail('presentation pass raised',err) end
+  -- the sprites made from the 3D models (wilds/lib/gen3/sheets.lua): wait for all of them
+  local sheets=0
+  for _=1,24000 do
+   if ex.sheets.waiting()==0 then break end
+   for _,r in ipairs(rows) do r.nextMove=1e9 end
+   U.wait(1)
+  end
+  for n=1,386 do if ex.sheets.get(n,false) then sheets=sheets+1 end end
+  print('[ext] sheets from models',sheets)
+  if sheets~=386 then fail('sheets from models',sheets) end
   for _,r in ipairs(rows) do
    local spr=ex.gen3Actors.sprites[r.graphicsId]
    if not spr or spr.frameCount~=9 then short[#short+1]=tostring(r.species) end

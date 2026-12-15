@@ -51,6 +51,10 @@ return function(game)
  local code,mon=Party.giveMonToPlayer(game.session,sp,30)
  print('[fly dbg] flight',name,'from',from[1],from[2],from[3],'to',destSec,'level',level,'mon',code,mon and mon.species)
  U.wait(120)   -- the start town builds
+ do -- the Stadium 2 models unpack in a new profile: without them the mount is the old flat sheet
+  local ex=game.mods.exports.emerald_3d_voxel_mod
+  for _=1,240 do local st=ex.status and ex.status();if not st or st.state=='ready'or st.state=='failed'then break end U.wait(30)end
+ end
  local scene=lib.require('Gen3Scene')
  local ex=game.mods.exports.emerald_3d_voxel_mod
  print('[fly dbg] follower mod export',ex and 'yes' or 'NO','resolveGen3Sprite',ex and type(ex.resolveGen3Sprite) or '-')

@@ -157,14 +157,56 @@ local function bakedSprite(nat,shiny)
  if not ok then note('flight sheet %s failed: %s',name,tostring(spr));return nil end
  return {spr=spr,sheet=entry,nat=nat,shiny=shiny}
 end
+-- Pokedex height (dm) of everything that learns Fly: the mount's wings are drawn as wide as this says.
+local HEIGHT={[6]=17,[16]=3,[17]=11,[18]=15,[21]=3,[22]=12,[83]=8,[84]=14,[85]=18,[142]=18,[144]=17,[145]=16,[146]=20,
+ [149]=22,[151]=4,[163]=7,[164]=16,[169]=18,[176]=6,[178]=15,[198]=5,[225]=9,[227]=17,[249]=52,[250]=38,[276]=3,[277]=7,
+ [278]=6,[279]=12,[329]=11,[330]=20,[333]=4,[334]=11,[357]=20,[373]=15,[380]=14,[381]=20,[384]=70}
+-- The sheet made from the 3D model (wilds/lib/gen3/sheets.lua), laid out as a flight sheet: four rows of
+-- wings up, out, down, out. Second value: it is still being made.
+local modelMounts=setmetatable({},{__mode='k'})
+local function modelSprite(nat,shiny)
+ local Sheets=V.mod and V.mod.exports and V.mod.exports.sheets
+ if not (Sheets and HEIGHT[nat]) then return nil end
+ local sheet,busy=Sheets.get(nat,shiny,nil,true)
+ if not sheet then return nil,busy end
+ if modelMounts[sheet] then return modelMounts[sheet] end
+ local img=sheet.hd;local side=img:getWidth();local iw,ih=img:getDimensions()
+ local canvas=love.graphics.newCanvas(iw,ih)
+ love.graphics.push('all');love.graphics.reset();love.graphics.setCanvas(canvas);love.graphics.setBlendMode('replace','premultiplied')
+ love.graphics.draw(img);love.graphics.pop()
+ local data=canvas:newImageData();canvas:release()
+ -- a standing row: how wide is it, and how high is the middle of its body?
+ local function measure(row)
+  local l,r,sum,n=side,0,0,0
+  for y=0,side-1 do for x=0,side-1 do
+   local _,_,_,a=data:getPixel(x,row*side+y)
+   if a>.5 then l,r,sum,n=math.min(l,x),math.max(r,x+1),sum+side-y,n+1 end
+  end end
+  return r-l,sum/math.max(1,n)
+ end
+ local down,up,left={0,3,4},{1,5,6},{2,7,8} -- out, wings up, wings down
+ local quads,seat,span={},{},1
+ for r,rows in ipairs({down,left,left,up})do
+  for c,k in ipairs({2,1,3,1})do quads[(r-1)*4+c-1]=love.graphics.newQuad(0,rows[k]*side,side,side,iw,ih)end
+  local wide,middle=measure(rows[1])
+  span,seat[r]=math.max(span,wide),middle
+ end
+ data:release()
+ local m={nat=nat,shiny=shiny,spr={image=img,quads=quads,width=side,height=side,frameCount=16,groundPadding=0},
+  sheet={fw=32,frames=4,glide={1,1,1,1},seat=seat,height=HEIGHT[nat],span=span,mirror='right'}}
+ modelMounts[sheet]=m
+ return m
+end
 local function mountSprite(game,mon)
  local Sprites=eng('src.core.game3.ow_sprites')
  if mon and mon.species then
   local shinyMon=false
   pcall(function()shinyMon=eng('src.core.game3.summary_data').isShiny(mon) and true or false end)
   local okN,nat=pcall(function()return eng('src.core.game3.pokemon').national(mon.species)end)
-  local m=bakedSprite(okN and tonumber(nat) or tonumber(mon.species),shinyMon)
-  if m then return m end
+  nat=okN and tonumber(nat) or tonumber(mon.species)
+  local m,busy=modelSprite(nat,shinyMon)
+  m=m or bakedSprite(nat,shinyMon)
+  if m then m.waiting=busy;return m end
  end
  local ex=V.mod and V.mod.exports
  if mon and mon.species and ex and type(ex.resolveGen3Sprite)=='function' then
@@ -172,7 +214,7 @@ local function mountSprite(game,mon)
   pcall(function()shiny=eng('src.core.game3.summary_data').isShiny(mon) and true or false end)
   local ok,gid=pcall(ex.resolveGen3Sprite,mon.species,nil,shiny)
   local spr=ok and gid and Sprites.getDraw(gid)
-  if spr and spr.quads and spr.quads[0] then return {spr=spr,gid=gid} end
+  if spr and spr.quads and spr.quads[0] and (ex.gen3SpriteReady==nil or ex.gen3SpriteReady(gid)) then return {spr=spr,gid=gid} end
  end
  local Fx=eng('src.core.game3.field_effects')
  local sheet=Fx.loadSheet and Fx.loadSheet('fly_bird',64,64,5)
@@ -531,6 +573,7 @@ function M.slice()
 end
 
 local function stepRider(s,dt)
+ if s.mount and s.mount.waiting then s.mount=mountSprite(s.game,s.plan.mon)end -- its own sprite may be ready now
  local e=s.mount and s.mount.sheet
  if not e then return end
  local T=s.phase=='fly' and s.T or s.phase=='mount' and Path.MOUNT or Path.DISMOUNT
@@ -761,7 +804,7 @@ function M.drawRider(draw,cam)
  if m and s.pose.monVisible then
   local spr=m.spr
   local frame,mirror=0,false
-  if sheet then frame=M.ROWS[facing]*sheet.frames+(s.col or 0)
+  if sheet then frame,mirror=M.ROWS[facing]*sheet.frames+(s.col or 0),sheet.mirror==facing
   elseif not m.bird then local ph,fl=flap(s);frame,mirror=Sprites.pose(spr,facing,ph,fl)end
   local q=spr.quads[frame] or spr.quads[0]
   local mesh=q and Scene.cardMesh(spr,frame,mirror)
@@ -769,7 +812,7 @@ function M.drawRider(draw,cam)
    local _,_,qw,qh=q:getViewport()
    local model
    if sheet then
-    local k=width/math.max(1,qw)
+    local k=width/math.max(1,sheet.span or qw)
     s.seat=(sheet.seat and sheet.seat[M.ROWS[facing]+1] or qh*.42)*k
     local side=facing=='right' and 1 or facing=='left' and -1 or 0
     local c=qh/2

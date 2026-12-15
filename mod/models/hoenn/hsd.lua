@@ -377,6 +377,7 @@ local function rescueFlatBones(bones, clips)
           local sign = b.scale[c] < 0 and -1 or 1
           scale[c] = seen[c] >= 0.001 and sign * seen[c] or sign
         end
+        b.shapeScale = scale -- the points below are placed with this one, the pose keeps `scale`
       end
       compose(b, scale, b.parent and bones[b.parent])
     end

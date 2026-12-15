@@ -27,7 +27,8 @@ return function(mod,Actors,Presentation,busy)
  end
  Sprites.playerGraphicsId=function(game)
   local mon=F.controlled(game)
-  return mon and Presentation.sprite(mon.species,nil,SummaryData.isShiny(mon))or original(game)
+  local gid=mon and Presentation.sprite(mon.species,nil,SummaryData.isShiny(mon))
+  return Presentation.ready(gid)and gid or original(game)
  end
  function F.reset()
   for id in pairs(F.rows)do Actors.rows[id]=nil end

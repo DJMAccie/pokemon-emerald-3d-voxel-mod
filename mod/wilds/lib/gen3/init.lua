@@ -30,13 +30,15 @@ return function(mod)
   if vm and vm.isRunning and vm:isRunning()then return true end
   local warp=package.loaded['src.core.game3.warp'];return warp and warp.isBusy and warp.isBusy()or false
  end
- local Presentation=loadfile('presentation')(mod,Actors)
+ local Sheets=loadfile('sheets')(mod)
+ local Presentation=loadfile('presentation')(mod,Actors,Sheets)
  local sprite=Presentation.sprite
  local Followers=loadfile('followers')(mod,Actors,Presentation,simulationBusy)
  local Flyers=loadfile('flyers')(mod,Actors,Presentation,get)
  -- Every Gen 1-3 species: rows {nat,lo,hi,weight} per map/terrain that Emerald's own tables lack (tools/wild_extras.py).
  local Extras=(function()local src=mod:read('wilds/data/wild_extras.lua');return src and assert((loadstring or load)(src,'@wilds/wild_extras'))()or{maps={},unique={}}end)()
  local Dex=require('src.core.game3.dex')
+ local SummaryData=require('src.core.game3.summary_data')
  local function extraRows(map,terrain)
   local m=get('all_species')and Extras.maps[tostring(map)]
   return m and m[terrain=='water'and'water'or'land']
@@ -340,12 +342,32 @@ return function(mod)
   for _,other in pairs(S.spawns)do if other~=row and other.cellX==x and other.cellY==y then free=false end end
   if free then row.fromX,row.fromY=row.px,row.py;row.cellX,row.cellY=x,y;row.facing=d[3];row.progress=0;row.moving=true end
  end
+ -- Have the sprites of this place ready before its Pokemon come in sight: the party first, then who lives here.
+ local FLY=19 -- the move
+ local function prefetch(g)
+  Sheets.forget();if(get('sprite_style')or'pokemmo')~='pokemmo'then return end
+  local function want(species,shiny,flying)
+   species=tonumber(species);local nat=species and Pokemon.national(species);if nat then Sheets.get(nat,shiny,true,flying)end
+  end
+  for _,mon in ipairs(g.session and g.session.party or{})do
+   local shiny=SummaryData.isShiny(mon);want(mon.species,shiny)
+   for _,move in ipairs(mon.moves or{})do if tonumber(type(move)=='table'and move.id or move)==FLY then want(mon.species,shiny,true)end end
+  end
+  Encounter.ensureLoaded();local t=Encounter.tableFor(Map.current)or{}
+  for _,kind in ipairs({'land','grass','water'})do
+   local area=(kind~='water'or get('water_spawns')~='swimming_sprites')and t[kind]or{}
+   for _,entry in ipairs(area.slots or area.mons or area)do if type(entry)=='table'then want(entry.species or entry[1])end end
+  end
+  for _,species in ipairs(get('town_pokemon')and ambientPool()or{})do want(species)end
+  for _,row in ipairs(extraRows(Map.current,'land')or{})do Sheets.get(row[1],false,true)end
+ end
  local function signature()
   local keys={'enabled','spawn_density','water_spawns','cave_spawns','town_pokemon','enable_idle','enable_wander','enable_aggressive','enable_hidden'}
   local out={};for _,k in ipairs(keys)do out[#out+1]=tostring(get(k))end;return table.concat(out,':')
  end
  function S.update(dt)
   local g=game();if not g or g.phase~='field' or not Map.current then Catching.resetInput();return end
+  Sheets.step()
   if S.map~=Map.current then
    Catching.resetInput()
    if S.shared and S.shared.role=='host'and S.map then local old,rows=Shared.snapshot();S.cache[old]=rows end
@@ -353,6 +375,7 @@ return function(mod)
    -- Every Pokemon + National Dex: the Pokedex screen lists 386 from the start (sets Emerald's own flag; never cleared)
    if get('all_species')and get('national_dex')and g.session and not Dex.nationalEnabled(g.session)then Dex.enableNational(g.session)end
    if S.shared and S.cache[S.map]then Shared.apply(S.map,S.cache[S.map])else populate(true)end
+   prefetch(g)
   end
   dt=math.min(.1,math.max(0,dt or 0));S.elapsed=S.elapsed+dt
   if S.signature~=signature()then
@@ -401,7 +424,7 @@ return function(mod)
   local lines={};for _,r in pairs(S.spawns)do lines[#lines+1]=(Pokemon.name(r.species)or tostring(r.species))..' '..(r.ambient and'town'or r.behavior or'idle')..' '..r.facing..' ['..r.cellX..','..r.cellY..']'end
   table.sort(lines);love.graphics.print(table.concat(lines,'\n'),(viewport.gameX or 0)+4,(viewport.gameY or 0)+4);love.graphics.pop()
  end)
- mod.exports.wilds=S;mod.exports.resolveGen3Sprite=sprite;mod.exports.gen3Actors=Actors
+ mod.exports.wilds=S;mod.exports.sheets=Sheets;mod.exports.resolveGen3Sprite=sprite;mod.exports.gen3SpriteReady=Presentation.ready;mod.exports.gen3Actors=Actors
  mod.exports.gen3Catching=Catching;mod.exports.gen3Followers=Followers;mod.exports.gen3Flyers=Flyers;mod.exports.optionSchema=schema
  mod.exports.getActiveFollowerMon=function(g)return Followers.leader(g or game())end
  mod.exports.supportsFeature=function(feature)return feature=='encounters'or feature=='followers'or feature=='catching'or feature=='townPokemon'end

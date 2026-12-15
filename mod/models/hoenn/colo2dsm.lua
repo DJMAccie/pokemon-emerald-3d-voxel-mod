@@ -295,7 +295,7 @@ local function convert(model, species, categories)
   local bones = {}
   for i, b in ipairs(model.bones) do
     bones[i] = {
-      parent = b.parent, r = b.rotation, s = b.scale,
+      parent = b.parent, r = b.rotation, s = b.shapeScale or b.scale,
       t = { b.position[1] * PER_METER, b.position[2] * PER_METER, b.position[3] * PER_METER },
     }
   end
@@ -307,6 +307,7 @@ local function convert(model, species, categories)
       prims[#prims + 1] = buildMesh(mesh, textureOf(mesh.material), bones, pivot, grown)
     end
   end
+  for i, b in ipairs(model.bones) do bones[i].s = b.scale end
   for i, clip in ipairs(model.clips) do clips[i] = bakeClip(clip) end
   local idle, contexts, moves = choose(model, clips, categories)
   restAtIdle(bones, clips, idle)
