@@ -8,7 +8,7 @@ mkdir -p "$1"; OUT=$(cd "$1" && pwd); E="$(cd "$(dirname "$0")/.." && pwd)"; shi
 export EM_TOUR=1 QA_LIMIT=400 EM_DEXNAMES="$E/mod/data/battle_species_dex_386.lua"
 has(){ case "$WANT" in *" $1 "*) return 0;; esac; return 1; }
 job(){ n=$1 d=$2 c=$3 l=$4; shift 4; while [ "$(jobs -rp | wc -l)" -ge "${SWEEP_PAR:-4}" ]; do sleep 1; done
- env "$@" EM_DRIVER="$D/$d" "$E/tools/qa_tryp.sh" "Gen3Scene.lua" "$OUT/$n" "$c" "$l" 0 "${WAIT:-60}" > "$OUT/$n.txt" 2>&1 & sleep 3; }
+ env "$@" EM_DRIVER="$D/$d" "$E/tools/qa_tryp.sh" "${SWEEP_FILES:-Gen3Scene.lua}" "$OUT/$n" "$c" "$l" 0 "${WAIT:-60}" > "$OUT/$n.txt" 2>&1 & sleep 3; }
 has cross && for i in 1 2 3 4; do job "cross$i" em_review_cross_driver.lua - 7 EM_PART=$i/4 EM_LEVEL=7 EM_TOUR=; done
 has models && for r in "1 130" "131 251" "252 386"; do set -- $r; job "models$1" em_modelcov_driver.lua - 4 EM_FROM=$1 EM_TO=$2; done
 has battle && for s in "4 25" "252 261" "384 383" "258 130" "94 350" "249 382"; do set -- $s; job "battle$1-$2" em_battle_driver.lua - 4 EM_PLAYER_SPECIES=$1 EM_FOE_SPECIES=$2; done
