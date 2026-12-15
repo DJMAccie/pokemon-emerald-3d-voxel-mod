@@ -44,7 +44,7 @@ Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github
 Battles work out of the box with 2D sprites. For 3D models:
 
 1. **Pokémon #1-251:** when the game asks, give it your own **Pokémon Stadium 2 (USA)** ROM.
-2. **Pokémon #252-386 (Hoenn):** put your own **Pokémon Colosseum** disc image (`.iso`, `.gcm` or Dolphin `.ciso`;
+2. **Pokémon #252-386 (Hoenn):** put your own **Pokémon Colosseum (USA)** disc image (`.iso`, `.gcm` or Dolphin `.ciso`;
    for `.rvz`/`.nkit` use Dolphin's *Convert File* to an ISO first) in `mods/emerald_3d_voxel_mod/baseroms/` and start
    the game. The mod makes the models while you play, the Pokémon of the first routes first. You can remove the disc
    image when all the models are there.
