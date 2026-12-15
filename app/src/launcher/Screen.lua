@@ -10,20 +10,14 @@ local function rgb(hex)
   local n = tonumber(hex, 16)
   return { math.floor(n / 65536) / 255, math.floor(n / 256) % 256 / 255, n % 256 / 255 }
 end
-local THEMES = {
-  light = { back = rgb("ece7d8"), ink = rgb("1d2b23"), soft = rgb("6b7468"), line = rgb("c9c5b3"), wrong = rgb("a8321f"),
-    button = rgb("1d2b23"), label = rgb("ece7d8"), off = rgb("d6d1c0"),
-    gem = { dark = rgb("0b4a34"), mid = rgb("1f9a64"), light = rgb("a6ecb9"), ghost = rgb("d8d3c2") } },
-  dark = { back = rgb("131a17"), ink = rgb("ece7d8"), soft = rgb("8c968c"), line = rgb("2d3832"), wrong = rgb("ee8a6b"),
-    button = rgb("ece7d8"), label = rgb("131a17"), off = rgb("232c27"),
-    gem = { dark = rgb("0b4a34"), mid = rgb("1f9a64"), light = rgb("a6ecb9"), ghost = rgb("25302a") } },
-}
+local THEME = { back = rgb("ece7d8"), ink = rgb("1d2b23"), soft = rgb("6b7468"), line = rgb("c9c5b3"), wrong = rgb("a8321f"),
+  button = rgb("1d2b23"), label = rgb("ece7d8"),
+  gem = { dark = rgb("0b4a34"), mid = rgb("1f9a64"), light = rgb("a6ecb9"), ghost = rgb("d8d3c2") } }
 
-function Screen.new(theme)
-  theme = theme or os.getenv("E3D_THEME")
+function Screen.new()
   local font = love.graphics.newFont("assets/fonts/plainpixel/PlainPixel-Regular.ttf", 15, "mono")   -- 15 = whole pixels
   font:setFilter("nearest", "nearest")
-  return setmetatable({ theme = THEMES[theme] or THEMES.light, font = font, yaw = .5, boxes = {}, focus = nil }, Screen)
+  return setmetatable({ theme = THEME, font = font, yaw = .5, boxes = {}, focus = nil }, Screen)
 end
 
 function Screen:update(dt) self.yaw = self.yaw + dt * .45 end

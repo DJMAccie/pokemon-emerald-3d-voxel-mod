@@ -7,6 +7,7 @@ local GameVersion = require("src.core.GameVersion")
 local FilePicker = require("src.core.FilePicker")
 local RequiredImports = require("src.mods.RequiredImports")
 local RomArchive = require("src.import.RomArchive")
+local RomSources = require("src.import.RomSources")
 local MOD = "mods/emerald_3d_voxel_mod"
 local MB = 1024 * 1024
 local KINDS = {
@@ -25,8 +26,20 @@ function Importer.new(onDone, opts)
   self.manifest.path = MOD
   love.window.setTitle("Emerald 3D")
   self.screen = require("src.launcher.Screen").new()
+  if self.opts.launcher then
+    local n = require("src.launcher.OldSave").copy()
+    if n > 0 then print("[old save] " .. n .. " files") end
+  end
   self:look()
+  if self.opts.launcher and not self.ready then self:again() end
   return self
+end
+
+-- We keep a copy of the ROM. It is unpacked again when a new version needs that, or when the last time was cut off.
+function Importer:again()
+  local path = RomSources.keptPath("emerald")
+  local data = RomSources.readKept(path)
+  if data and not self:startData(data, true) then RomSources.removeKept(path) end
 end
 
 function Importer:look()
@@ -119,10 +132,11 @@ function Importer:startStadium(data)
   end }
 end
 
-function Importer:startData(data)
+function Importer:startData(data, kept)
   local sha1 = love.data.encode("string", "hex", love.data.hash("sha1", data))
   local version = GameVersion.forSha1(sha1)
-  if version ~= "emerald" then return self:fail("emerald", emeraldError(data), sha1) end
+  if version ~= "emerald" then return not kept and self:fail("emerald", emeraldError(data), sha1) end
+  if self.opts.launcher and not kept then RomSources.keep(version, data) end
   local prefix = GameVersion.info(version).cachePrefix
   withPrefix(prefix, function()
     CacheFs.removeTree("data/generated"); CacheFs.removeTree("assets/generated")
@@ -134,7 +148,8 @@ function Importer:startData(data)
   print("[import] start " .. love.filesystem.getSaveDirectory())
   thread:start(version, prefix, data, "e3d_progress", "e3d_result", sha1)
   self.ready, self.progress = false, 0
-  self.jobs.emerald = { thread = thread, version = version, prefix = prefix, sha1 = sha1, progress = progress, result = result }
+  self.jobs.emerald = { thread = thread, version = version, prefix = prefix, sha1 = sha1, progress = progress, result = result, again = kept }
+  return true
 end
 
 function Importer:update(dt)
@@ -165,7 +180,7 @@ function Importer:draw()
   local rows = {
     { id = "emerald", name = "Pokemon Emerald", needed = not self.ready, state = state("emerald", self.ready),
       status = busy.emerald and ("Unpacking %d%%"):format(self.progress * 100) or "Ready",
-      hint = busy.emerald and "This is needed only once." or "USA/Europe version. You need this one." },
+      hint = busy.emerald and (busy.emerald.again and "Getting ready for this version." or "This is needed only once.") or "USA/Europe version. You need this one." },
     { id = "stadium", name = "Pokemon Stadium 2", state = state("stadium", self.stadium),
       status = busy.stadium and "Checking" or "Ready", hint = "Optional: 3D models for Kanto and Johto." },
     { id = "colosseum", name = "Pokemon Colosseum", state = self.hoenn > 0 and "ready" or "later",
