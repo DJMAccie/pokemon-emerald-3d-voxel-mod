@@ -1,5 +1,5 @@
 -- The start of a battle, one picture every 20 frames.
--- EM_GENDER=0|1 EM_WIN=1280x720 EM_AT=EM_ROUTE101,8,10 EM_TRAINER=318 (else wild) EM_T=last frame
+-- EM_GENDER=0|1 EM_WIN=1280x720 EM_AT=EM_ROUTE101,8,10 EM_TRAINER=318 or EM_SAFARI=1 (else wild) EM_T=last frame
 return function(game)
  local U=dofile('tests/drivers/util.lua')
  local dir=assert(os.getenv('SHOT_DIR'));assert(love.filesystem.getIdentity():match('^pokemon%-love2d%-rseqa%-p%d$'))
@@ -13,7 +13,7 @@ return function(game)
  local ex=game.mods.exports.emerald_3d_voxel_mod
  for i=1,120 do U.wait(30);local st=ex.status();if st.state=='ready' or st.state=='failed' then break end end
  if os.getenv('EM_TRAINER') then local id=tonumber(os.getenv('EM_TRAINER')) print('[TR] trainer',pcall(require('src.core.game3.battle_bridge').start,game.mods,game,require('src.core.game3.scripting.trainers').foeFromId(id),{wild=false,trainerId=id,fade=false}))
- else print('[TR] wild',pcall(require('src.core.game3.battle_bridge').startWild,game.mods,game,{species=P.speciesFromNational(263),level=3},{})) end
+ else print('[TR] wild',pcall(require('src.core.game3.battle_bridge').startWild,game.mods,game,{species=P.speciesFromNational(263),level=3},{safari=os.getenv('EM_SAFARI') and true or nil})) end
  local Anim=require('src.core.game3.battle.anim')
  local Bt=ex.lib.require('Gen3Battle')
  for t=1,(tonumber(os.getenv('EM_T')) or 560) do
