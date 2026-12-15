@@ -9,7 +9,7 @@ rendered here; there is no separate battle scene.
 - Colosseum models: `colosseum/<normal|shiny>/<dex>.dsm` in the game's mod folder (made from your own Colosseum disc;
   `lib/colosseum.lua`), not in git. `hoenn/job.lua` makes them in a thread (`worker.lua`) while the game runs: `disc.lua` reads
   the disc, `hsd.lua` a model on it, `colo2dsm.lua` writes the pack. These are a Lua port of GPL-3 code (`hoenn/NOTICE.md`).
-  `hoenn/make_hoenn_models.py` with `hoenn/addon/` is the Python version it was made from; it gives the same bytes.
+  The Python version they were made from gave the same bytes; it is in the git history (commit 66651327, `hoenn/`).
 - Code: `main.lua`, `lib/` (ROM reading, packs, renderer), `workers/`.
 - Tests: `tools/run_tests.sh` (engine at `../../../gen1recomp`, ROM from the game folder); every red test is a failure.
 
