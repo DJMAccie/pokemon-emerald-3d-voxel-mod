@@ -20,6 +20,8 @@ local M={
  LIFT=.7,
  SEA=-3.2,
  HOVER=6,
+ HOP_BACK=14, -- px the landed Pokemon sits behind the player's tile (away from the camera)
+ LAND_SETTLE=.25, LAND_HOP=.5, -- dismount shares: settle onto the ground, then the player's hop ends
  MARGIN=1100,
  BORDER=12,
  CARPET_MS=.003, -- s per frame spent laying flat ground
@@ -386,7 +388,14 @@ local function computePose(s)
  if s.phase=='mount' then
   local u=s.t/Path.MOUNT
   local k=Path.smooth(u/.6)
-  local fx,fy,fz=a[1]-s.dir[1]*150,a[2]+120,a[3]-s.dir[2]*150
+  -- The Pokemon swoops in from the sky in front of the camera, towards it. (Before: it came from
+  -- behind the flight direction, which is often behind the camera, and crossed the lens.)
+  local arrive=s.arrive
+  if not arrive then
+   if s.view then arrive={math.sin(s.view.yaw),-math.cos(s.view.yaw)};s.arrive=arrive
+   else arrive={s.dir[1],s.dir[2]} end
+  end
+  local fx,fy,fz=a[1]+arrive[1]*150,a[2]+120,a[3]+arrive[2]*150
   mon={fx+(a[1]-fx)*k,fy+(a[2]+hov-fy)*k+18*math.sin(math.pi*k),fz+(a[3]-fz)*k}
   if u<.6 then ply={a[1],a[2],a[3]};riding=false
   else local hu=Path.smooth((u-.6)/.4);ply={a[1],a[2]+(hov+seat)*hu+10*math.sin(math.pi*hu),a[3]};riding=true end
@@ -397,13 +406,26 @@ local function computePose(s)
   mon={p[1],p[2]+hov,p[3]};ply={p[1],p[2]+hov+seat,p[3]}
   riding,monVisible,s.h,s.sp=true,true,h,sp;focus={p[1],p[3]}
  else
+  -- Landing: the Pokemon settles one hop behind the landing tile (away from the camera), the player
+  -- jumps off towards the camera onto the tile, then the Pokemon takes off. (Before: the player slid
+  -- straight down through the hovering Pokemon's body.)
   local u=s.t/Path.DISMOUNT
-  if u<.4 then
-   local hu=Path.smooth(u/.4)
-   mon={b[1],b[2]+hov,b[3]};ply={b[1],b[2]+(hov+seat)*(1-hu)+10*math.sin(math.pi*hu),b[3]};riding=hu<.98
+  if not s.hop then
+   local yaw=(s.view and s.view.yaw) or 0
+   s.hop={-math.sin(yaw)*M.HOP_BACK,math.cos(yaw)*M.HOP_BACK}
+  end
+  local mx,mz=b[1]-s.hop[1],b[3]-s.hop[2]
+  if u<M.LAND_SETTLE then
+   local k=Path.smooth(u/M.LAND_SETTLE)
+   mon={b[1]-s.hop[1]*k,b[2]+hov*(1-k),b[3]-s.hop[2]*k}
+   ply={mon[1],mon[2]+hov+seat,mon[3]};riding=true
+  elseif u<M.LAND_HOP then
+   local hu=Path.smooth((u-M.LAND_SETTLE)/(M.LAND_HOP-M.LAND_SETTLE))
+   mon={mx,b[2],mz}
+   ply={mx+(b[1]-mx)*hu,b[2]+(hov+seat)*(1-hu)+14*math.sin(math.pi*hu),mz+(b[3]-mz)*hu};riding=hu<.15
   else
-   local k=(u-.4)/.6
-   mon={b[1]+s.dir[1]*220*k,b[2]+hov+170*k*k,b[3]+s.dir[2]*220*k};ply={b[1],b[2],b[3]};riding=false
+   local k=(u-M.LAND_HOP)/(1-M.LAND_HOP)
+   mon={mx+s.dir[1]*220*k,b[2]+170*k*k,mz+s.dir[2]*220*k};ply={b[1],b[2],b[3]};riding=false
   end
   monVisible=u<.97;s.h=0;focus={b[1],b[3]}
  end

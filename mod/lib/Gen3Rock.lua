@@ -1,5 +1,6 @@
 -- Terrain rock as real rock
 local V=...
+local Budget=V.require('BuildBudget')
 local M={enabled=true}
 
 M.COURSE=16 -- one drawn tile of face
@@ -215,7 +216,7 @@ local function prepare(mass,cells)
  local inMass={}
  for _,c in ipairs(mass.members)do inMass[c]=true end
  local faces,lids={}, {}
- for _,c in ipairs(mass.members)do
+ for _,c in ipairs(mass.members)do Budget.tick()
   local t=tile(c.ts,c.mid)
   local bld=c.column or c.bldModel or c.civic or c.gym
   if t and not bld and not t.foliage then if t.face then faces[c.mid]=(faces[c.mid] or 0)+1 else lids[c.mid]=(lids[c.mid] or 0)+1 end end
@@ -225,7 +226,7 @@ local function prepare(mass,cells)
  R.faceCount=faces[R.faceMid] or 0
  R.lidMid=pick(lids) or R.faceMid
  local foot
- for _,c in ipairs(mass.members)do
+ for _,c in ipairs(mass.members)do Budget.tick()
   for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
    local n=cells[key(c.cx+d[1],c.cy+d[2])]
    if n and not inMass[n] then local f=floorOf(n);foot=foot and math.min(foot,f) or f end
@@ -268,7 +269,7 @@ local function prepare(mass,cells)
   end
  end
  if M.RUNFACE[mass.mapId or ''] then
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    local top
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}})do
     local n=cells[key(c.cx+d[1],c.cy+d[2])]
@@ -280,7 +281,7 @@ local function prepare(mass,cells)
  end
  if M.RIM[mass.mapId or ''] then
   local top
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
     local n=cells[key(c.cx+d[1],c.cy+d[2])]
     if n and not inMass[n] and walk(n) then local f=floorOf(n);top=top and math.max(top,f) or f end
@@ -288,7 +289,7 @@ local function prepare(mass,cells)
   end
   if top then
    local dist,q={},{}
-   for _,c in ipairs(mass.members)do
+   for _,c in ipairs(mass.members)do Budget.tick()
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
      local n=cells[key(c.cx+d[1],c.cy+d[2])]
      if n and not inMass[n] and walk(n) and floorOf(n)==top and not dist[c] then dist[c]=1;q[#q+1]=c end
@@ -313,7 +314,7 @@ local function prepare(mass,cells)
  end
  if M.CAVES[mass.mapId or ''] then
   local near,q={},{}
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    local f
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
     local n=cells[key(c.cx+d[1],c.cy+d[2])]
@@ -331,7 +332,7 @@ local function prepare(mass,cells)
   end
   local depth={}
   do local q2,h2={},1
-   for _,c in ipairs(mass.members)do
+   for _,c in ipairs(mass.members)do Budget.tick()
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
      local n=cells[key(c.cx+d[1],c.cy+d[2])]
      if n and not inMass[n] and walk(n) then depth[c]=0;q2[#q2+1]=c;break end
@@ -344,7 +345,7 @@ local function prepare(mass,cells)
     end
    end
   end
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    if near[c] and H[c] then
     local extra=(M.CAVE_RISE>0 and depth[c] and not (c.shape and c.shape.fromBlocked and not isFace(c))) and math.min(M.CAVE_RISE*math.max(0,depth[c]-1),M.CAVE_EXTRA) or 0
     H[c]=math.min(H[c]+extra,near[c]+M.CAVE_MAXH+extra)
@@ -354,7 +355,7 @@ local function prepare(mass,cells)
   end
  end
  if M.NORTHCAP[mass.mapId or ''] then
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    for k=1,8 do
     local n=cells[key(c.cx,c.cy-k)]
     if not n then break end
@@ -366,7 +367,7 @@ local function prepare(mass,cells)
    end
   end
  end
- for _,c in ipairs(mass.members)do
+ for _,c in ipairs(mass.members)do Budget.tick()
   for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
    local n=cells[key(c.cx+d[1],c.cy+d[2])]
    if n and not inMass[n] and walk(n) then
@@ -383,7 +384,7 @@ local function prepare(mass,cells)
   if top and top>(R.foot or 0) and H[c]>top and H[c]-top<=M.COURSE then H[c]=top end
  end end
  if not mass.seaBoulders then
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    if H[c] and (c.base or 0)>H[c] and not (tile(c.ts,c.mid) or {}).lava then H[c]=c.base end
   end
  end
@@ -392,7 +393,7 @@ local function prepare(mass,cells)
   local w,h=mass.x1-mass.x0+1,mass.y1-mass.y0+1
   if #mass.members/math.max(w,h)<M.RIDGE_THIN then
    local dist,q={},{}
-   for _,c in ipairs(mass.members)do
+   for _,c in ipairs(mass.members)do Budget.tick()
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
      local n=cells[key(c.cx+d[1],c.cy+d[2])]
      if not (n and inMass[n]) then dist[c]=1;q[#q+1]=c;break end
@@ -406,14 +407,14 @@ local function prepare(mass,cells)
      if n and inMass[n] and not dist[n] then dist[n]=dist[c]+1;q[#q+1]=n end
     end
    end
-   for _,c in ipairs(mass.members)do
+   for _,c in ipairs(mass.members)do Budget.tick()
     if H[c] then H[c]=math.max(math.min(H[c],(R.foot or 0)+math.min(M.RIDGE_H,M.COURSE*(dist[c] or 1))),c.base or 0) end
    end
   end
  end
  if M.FLANKRUN[mass.mapId or ''] then
   local low={}
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    if H[c] and not isFace(c) then
     local e,w=cells[key(c.cx+1,c.cy)],cells[key(c.cx-1,c.cy)]
     if e and w and inMass[e] and inMass[w] and H[e] and H[w] and not isFace(e) and not isFace(w) and H[e]<H[c] and H[w]<H[c] then low[c]=math.max(H[e],H[w]) end
@@ -422,7 +423,7 @@ local function prepare(mass,cells)
   for c,h in pairs(low)do H[c]=math.max(h,c.base or 0) end
  end
  if M.FLANKRUN[mass.mapId or ''] then
-  for _,c in ipairs(mass.members)do
+  for _,c in ipairs(mass.members)do Budget.tick()
    if isFace(c) and H[c] then
     local occ=occupancy(mass,cells,c)
     local n=0;for k=0,15 do if occ[k] then n=n+1 end end
@@ -603,7 +604,7 @@ local function smoothPrep(mass,cells,R)
   return R.foot
  end
  local dist,flo,q,all={},{},{},{}
- for _,c in ipairs(mass.members)do for j=0,N-1 do for i=0,N-1 do
+ for _,c in ipairs(mass.members)do Budget.tick();for j=0,N-1 do for i=0,N-1 do
   local gx,gy=c.cx*N+i,c.cy*N+j
   if inside(gx,gy) then
    local k=gx..':'..gy
@@ -618,7 +619,7 @@ local function smoothPrep(mass,cells,R)
  end end end
  local qi=1
  while qi<=#q do
-  local p=q[qi];qi=qi+1
+  local p=q[qi];qi=qi+1;Budget.tick()
   for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
    local gx,gy=p[1]+d[1],p[2]+d[2];local nk=gx..':'..gy
    if dist[nk]==nil and inside(gx,gy) then dist[nk]=dist[p[3]]+1;flo[nk]=flo[p[3]];q[#q+1]={gx,gy,nk} end
@@ -648,7 +649,7 @@ local function smoothPrep(mass,cells,R)
  end
  local acc,cnt={},{}
  for _,p in ipairs(all)do
-  local gx,gy,k=p[1],p[2],p[3]
+  local gx,gy,k=p[1],p[2],p[3];Budget.tick()
   local h
   if M.SOFT then
    local sum=0

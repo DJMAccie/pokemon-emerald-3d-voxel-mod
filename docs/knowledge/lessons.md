@@ -294,3 +294,43 @@ Fix: reach 3*M.SEAM past true ends, under the foot, over the lid
 ### L-104 Grey slice and sky hairlines at cave entrances
 Cause: Gen3Mass.door drew the whole threshold tile (grey step rows) flat on the floor; lids beside a higher wall ended exactly at its plane
 Fix: door() crops to the tile's dark middle (.3-.7); lid reaches 1 px into a higher neighbour (Gen3Blocks ins)
+
+### L-105 Cave door notch through the cliff
+Cause: Gen3Blocks.lowerArches dropped the doorway cell to the threshold height, so the opening became a slot through the whole cliff; darkHole missed openings with a grey foot line (Route 111 tile 0x091)
+Fix: Doorway cell keeps wall height (c.doorArch): south face = own tile (opening) one course, tile above (arch top) next course, rock above; floor-level doorways raised to the rock behind; darkHole also tests rows 8-10. M.DOOR_RECESS=true restores the old notch. Petya 2026-11-19: 'een tegel opening met daarboven een soort boogje'
+
+### L-106 trailer.sh records old code unless EM_FILES names the changed lib files
+Cause: tools/trailer.sh runs qa_tryp.sh, whose QA copy takes mods/ from main QA and only adds the lib files you name
+Fix: EM_FILES="Gen3FlyOver.lua Gen3FlyPath.lua" tools/trailer.sh ... (2026-11-28: the Fly landing fix looked unchanged)
+
+### L-107 Overview camera shows sky on high ground (levels 1-5)
+Cause: Gen3Scene sets R.orbitGround only for its own viewProjection call; Voxel3D.begin calls viewProjection again after it is nil
+Fix: keep the ground height until begin has run; check a camera change on Ever Grande City (18,6) and Mt. Pyre Summit at level 3 and 5, not only on flat maps
+
+### L-108 active=true and fallback 0 do not prove a good picture
+Cause: the sky-only views of Ever Grande City passed every automatic check of the sweep
+Fix: look at the contact sheets of a sweep (grid of all maps) before calling it clean
+
+### L-109 Map.load in a QA driver is not a door
+Cause: a jump has no fade: 2D flashes, a held old picture and the Slateport 2D fallback (engine keeps 4 tilesets) showed up that a real door hides
+Fix: time doors and crossings by walking with the key held, one game at a time, EM_SETTLE=900
+
+### L-110 QA_ENGINE is needed to test another engine
+Cause: /Applications/gen1recomp.app always runs the payload in <profile>/updates (0.4.0); on 0.4.13 a minimised window draws nothing
+Fix: QA_ENGINE=gen1recomp-0.4.13 tools/qa_tryp.sh; compare shots at the same time of day, the light follows the real clock
+
+### L-111 Lua memory grows 0.9 MB per map load
+Cause: a __mode='k' cache whose value refers to its own key (cells, layout) is never freed: LuaJIT has no ephemeron tables
+Fix: never store the key in the value (closures count too) or keep a small fixed number of entries; check with EM_GC=1 and the same maps in a loop
+
+### L-112 Hitches while a scene streams
+Cause: LuaJIT garbage debt, not one slow function: all allocation since the last step is paid at once by the engine's per-frame collectgarbage('step',1), 50-100 ms.
+Fix: BuildBudget.collect() stops the collector and does small steps each frame. Measure hitches with ONE game running: a second game gave false spikes of 120-430 ms.
+
+### L-113 Battle camera and giant Pokemon
+Cause: Moving the camera back for Kyogre or Rayquaza puts it inside trees; every stage candidate then fails the sight test.
+Fix: Widen the field of view (Gen3Battle.fit returns fov), keep the distance.
+
+### L-114 Judge a battle picture at the moment the text is on screen
+Cause: The trainer on the bottom edge looked right in one frame, but the text ran through the face and the cut showed while the trainer walked out.
+Fix: Take a picture every 20 frames of the battle start (tools/drivers/em_review_trainer_driver.lua), in a narrow and a wide window.

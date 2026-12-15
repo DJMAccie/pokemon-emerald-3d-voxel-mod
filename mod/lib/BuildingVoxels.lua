@@ -103,7 +103,7 @@ function M.prepare(cells,def,claim)
  local mapId=def and def.id
  local indoorMap=def and tonumber(def.mapType)==8
  for _,name in ipairs(M.MODELS)do
-  local m=model(name)
+  Budget.check();local m=model(name)
   if indoorMap and not (m and m.indoor and m.map==mapId) then m=nil end
   local anchor=m and m.anchor or {}
   if m and M.FAMILY[name] then
@@ -208,7 +208,7 @@ M.PANE_LUM=55
 local function twinPanes(q,repaint,data,glass,iw,ih)
  local planes={}
  local function key(a,h)return (h+64)*8192+a+4096 end
- for i=1,#q,10 do
+ for i=1,#q,10 do Budget.tick()
   local f=q[i]
   if f~=3 and q[i+4]>q[i+3] then
    local j=repaint[i] or i
@@ -256,7 +256,7 @@ local function twinPanes(q,repaint,data,glass,iw,ih)
    end
   end
   if boxes[1] then
-   for _,r in ipairs(P.rest)do
+   for _,r in ipairs(P.rest)do Budget.tick()
     for _,b in ipairs(boxes)do
      if r[2]>=b[1] and r[3]<=b[2] and r[4]>=b[3] and r[5]<=b[4] then
       local cr,cg,cb,ca=data:getPixel(r[6],r[7])
@@ -309,7 +309,7 @@ function M.mesh(bld,data,img,glass)
   end
   if any and M.REPAINT_GROUND then
    local walls,bad={},{}
-   for i=1,#q,10 do local f=q[i]
+   for i=1,#q,10 do local f=q[i];Budget.tick()
     if f~=3 and q[i+4]>q[i+3] then
      if isGround(q[i+7],q[i+8]) then bad[#bad+1]=i else walls[#walls+1]=i end
     end
@@ -325,7 +325,7 @@ function M.mesh(bld,data,img,glass)
    end
    bad=leak
    local bucket={}
-   for _,j in ipairs(walls)do
+   for _,j in ipairs(walls)do Budget.tick()
     local fj=q[j];local sj=fj~=1 and fj~=2
     local pl=sj and q[j+1] or q[j+5]
     for h=q[j+3],q[j+4]-1 do
@@ -333,7 +333,7 @@ function M.mesh(bld,data,img,glass)
      local b=bucket[k];if not b then b={};bucket[k]=b end;b[#b+1]=j
     end
    end
-   for _,i in ipairs(bad)do
+   for _,i in ipairs(bad)do Budget.tick()
     local f,best,bd=q[i],nil,nil
     local side=f~=1 and f~=2
     local pl=side and q[i+1] or q[i+5]
@@ -377,7 +377,7 @@ function M.mesh(bld,data,img,glass)
    F[n+19],F[n+20],F[n+21],F[n+22],F[n+23],F[n+24]=X0,H1,Z0,u,v,s
   end
   nf=n+24
-  if i%600==1 then Budget.tick() end
+  if i%600==1 then Budget.check() end
  end
  local mesh=nf>0 and FlatMesh.mesh(F,nf) or nil
  pool[#pool+1]=F

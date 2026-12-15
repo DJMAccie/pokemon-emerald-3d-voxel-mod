@@ -1,5 +1,6 @@
 -- Generic standing objects for Emerald's outdoor maps
 local V=...
+local Budget=V.require('BuildBudget')
 local M={}
 
 M.MAX_CELLS=12
@@ -322,7 +323,7 @@ function M.prepare(cells,outdoor)
   local x0,y0,x1,y1=start.cx,start.cy,start.cx,start.cy
   local member={};for _,c in ipairs(list)do member[c]=true
    x0,y0,x1,y1=math.min(x0,c.cx),math.min(y0,c.cy),math.max(x1,c.cx),math.max(y1,c.cy) end
-  local votes={}
+  local votes={};Budget.check()
   for _,c in ipairs(list)do
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
     local n=cells[key(c.cx+d[1],c.cy+d[2])]

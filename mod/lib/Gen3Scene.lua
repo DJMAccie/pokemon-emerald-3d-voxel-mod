@@ -15,6 +15,7 @@ local Mass=V.require('Gen3Mass')
 local Elevation=V.require('Gen3Elevation')
 local BattleClear=V.require('Gen3BattleClear')
 local camArm={}
+local camRise={}
 local Distance=V.require('RenderDistance')
 local DebugWalk=V.require('DebugWalk')
 local Boundary=V.require('Gen3Boundary')
@@ -285,6 +286,11 @@ local function tilesetsReady(req)
  return ready
 end
 M.NEAR=14
+M.RISE_TARGET=4 -- overworld: the camera rises until it sees this point of the player (units over the feet)
+M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the ground
+M.RISE_UP,M.RISE_DOWN=240,60 -- overworld: rise speed up / down (units per second)
+M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, so a closer player stays in frame
+M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
 local CROWN={edges=.45}
 M.NEAR_NORTH=8
 M.NEAR_STREAM=.005
@@ -386,15 +392,16 @@ local function build(req,cache,previous)
  local x0,z0,x1,z1=req.x0,req.z0,req.x1,req.z1
  firstArea=M.NEAR~=nil and req.budget~=nil and req.radius==M.NEAR and not cam.battle and not replay and not req.upgrade
  cache.firstAreaBuilt=firstArea
- V.require('Gen3Objects').newBuild();V.require('Gen3Mass').newBuild();V.require('Gen3Terrain').newBuild();V.require('Gen3Planter').newBuild()
+ V.require('Gen3Objects').newBuild();V.require('Gen3Mass').newBuild();V.require('Gen3Terrain').newBuild();V.require('Gen3Planter').newBuild();V.require('Gen3ObliqueWall').newBuild()
  local M=cache -- Publish geometry and its metadata together, never halfway.
  local marks={};cache.buildTimes=marks
  local CamClear=V.require('Gen3CamClear');cache.solid=CamClear.new() -- (solid tops for the camera arm, see Gen3CamClear)
- local function mark(name)marks[#marks+1]=name..' '..math.floor(stream.stats.buildMs or 0)end
+ local function mark(name)marks[#marks+1]=name..' '..math.floor(stream.stats.buildMs or 0);Budget.check()end
  M.sceneDef=def
  M.distance={radius=req.radius,full=not req.budget,regions=#regions,bounds={x0,z0,x1,z1}}
  M.fadeExtent=req.budget or math.max(math.abs(x0*16-req.px),math.abs(x1*16-req.px),math.abs(z0*16-req.pz),math.abs(z1*16-req.pz))
  local cells,groups,signature={}, {}, {replay and replay.scene.map or Map.current,x0,z0,x1,z1}
+ cache.tilesets=groups
  M.fillCounts={forest=0,water=0,mountain=0,ground=0}
  for cy=z0,z1 do for cx=x0,x1 do
   Budget.tick()
@@ -462,13 +469,13 @@ local function build(req,cache,previous)
  local sig=SceneCache.key(regions,x0,z0,x1,z1,Tiles._pairs,cam) or table.concat(signature,';')
  if firstArea then sig=sig..';first' end
  if previous and previous.signature==sig then return previous end
- Reef.join(cells)
+ Budget.check();Reef.join(cells)
  cache.signature=sig;cache.parts={};cache.cells=cells
  local treeGroups={}
  mark('cells')
  if CROWN.edges then
   local leafy={}
-  for _,c in pairs(cells)do
+  for _,c in pairs(cells)do Budget.tick()
    local sh=c.shape
    if sh and (c.collision or 0)~=0 and (sh.kind=='flat' or sh.kind=='wall') and not sh.reviewedSurface and not (c.prop or c.bldModel or c.civic) and c.ts and c.ts.imageData then
     local ts=c.ts;local t=leafy[ts];if not t then t={};leafy[ts]=t end
@@ -486,7 +493,7 @@ local function build(req,cache,previous)
        if ts.overImageData then local r2,g2,b2,a2=ts.overImageData:getPixel(px,py);if a2>.5 then rr,gg,bb=r2,g2,b2 end end
        if gg>rr*1.1 and gg>bb*1.05 and not ground[math.floor(rr*255)*65536+math.floor(gg*255)*256+math.floor(bb*255)] then n=n+1 end
       end end
-      r=n>=CROWN.edges*256
+      r=n>=CROWN.edges*256;Budget.check()
      end
      t[c.mid]=r
     end
@@ -502,13 +509,13 @@ local function build(req,cache,previous)
  end
  local bldModels=BuildingModels.prepare(cells,def,regions);M.buildingCount=#bldModels
  mark('buildings')
- M.forestTrees=Forest.prepare(cells)
+ M.forestTrees=Forest.prepare(cells);Budget.check()
  Elevation.daisPrepare(cells,def)
- Decks.prepare(cells,def)
+ Decks.prepare(cells,def);Budget.check()
  local setBack=Decks.MAPS[def.id or ''] and true or false
  M.stairCount=Stairs.prepare(cells)
  Stairs.flatten(cells)
- local props=Furniture.extract(cells)
+ local props=Furniture.extract(cells);Budget.check()
  cache.openings={}
  for _,p in ipairs(props)do if p.recipe.noGround and p.recipe.down then
   cache.openings[#cache.openings+1]={p.cx*16,p.cy*16,(p.cx*16)+p.w,(p.cy*16)+p.d}
@@ -516,9 +523,9 @@ local function build(req,cache,previous)
  for _,c in pairs(cells)do if c.stairs and c.stairs.owner==c and c.stairs.r.down then
   local s=c.stairs;cache.openings[#cache.openings+1]={s.cx*16,s.cy*16,(s.cx+s.width)*16,(s.cy+#s.r.rows)*16}
  end end
- Shapes.layout(cells)
+ Shapes.layout(cells);Budget.check()
  Interior.fitWall(def,cells)
- Interior.paintWall(def,cells)
+ Interior.paintWall(def,cells);Budget.check()
  do -- wall pieces (cabinet, fridge, counter...) learn where the wall behind them is, so Gen3PixelFurniture can seat them against it
   local ip=Interior.forMap(def);local shellZ=ip and ip.bounds and ip.bounds[2]+.12
   for _,p in ipairs(props)do if p.recipe.wallPiece then
@@ -532,15 +539,15 @@ local function build(req,cache,previous)
    p.wallZ=wz
   end end
  end
- Outdoor.groundProps(cells)
- M.bankCount=Standing.bank(cells,Pairs.outdoor(def))
- M.rockJoined=Standing.joinRock(cells,Pairs.outdoor(def))
+ Outdoor.groundProps(cells);Budget.check()
+ M.bankCount=Standing.bank(cells,Pairs.outdoor(def));Budget.check()
+ M.rockJoined=Standing.joinRock(cells,Pairs.outdoor(def));Budget.check()
  mark('prepares')
- M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def))
- V.require('Gen3TreeStamps').claim(cells)
- Elevation.bind(cells,regions)
+ M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
+ V.require('Gen3TreeStamps').claim(cells);Budget.check()
+ Elevation.bind(cells,regions);Budget.check()
  -- PLATEAU RULE: on hand-drawn maps Gen3Blocks builds the rock; hill/rock/mass builders skip it.
- M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def)
+ M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def);Budget.check()
  for _,c in pairs(cells)do if c.shape and c.shape.level and c.base~=c.shape.level then c.base=c.shape.level;c.floorHigh=nil end end
  if def and SEA_LEVEL_MAPS[def.id] then
   local w,h=def.midLayout.width,def.midLayout.height
@@ -586,13 +593,13 @@ local function build(req,cache,previous)
     if n and n.shape and n.shape.underWater then n.riverLevel=low end
    end end
   end end
-  for _=1,4 do for _,c in pairs(cells)do if c.shape and c.shape.underWater and not c.riverLevel then
+  for _=1,4 do Budget.check();for _,c in pairs(cells)do if c.shape and c.shape.underWater and not c.riverLevel then
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
     if n and n.riverLevel then c.riverLevel=n.riverLevel;break end end
   end end end
  end
  do
-  local fix={}
+  local fix={};Budget.check()
   for _,c in pairs(cells)do if c.shape and c.shape.kind=='water' and not c.shape.river and (c.collision or 0)~=0 and (c.base or 0)>0 then
    local low
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
@@ -604,7 +611,7 @@ local function build(req,cache,previous)
   for c,h in pairs(fix)do c.base=h;c.floorHigh=nil end
  end
  do
-  local fix={}
+  local fix={};Budget.check()
   for _,c in pairs(cells)do if c.shape and c.shape.seaRock and (c.base or 0)>0 then
    local low
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}})do
@@ -634,10 +641,10 @@ local function build(req,cache,previous)
   for _,c in pairs(cells)do local o=c.object or c.objectTop
    if o and low[o] and c.shape and c.shape.seaRock then c.base=low[o];c.floorHigh=nil end end
  end
- V.require('Gen3CyclingRoad').settle(cells)
- Elevation.daisSettle(cells,def)
- Decks.settle(cells,def)
- for _=1,256 do local moved=false
+ V.require('Gen3CyclingRoad').settle(cells);Budget.check()
+ Budget.check();Elevation.daisSettle(cells,def)
+ Decks.settle(cells,def);Budget.check()
+ for _=1,256 do local moved=false;Budget.check()
   for _,c in pairs(cells)do
    if c.shape and c.shape.kind=='water' and (c.collision or 0)~=0 and (c.base or 0)>0 then
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
@@ -648,8 +655,8 @@ local function build(req,cache,previous)
   end
   if not moved then break end
  end
- V.require('Gen3Rock').mapId=def and def.id
- V.require('Gen3Rock').cave(def)
+ Budget.check();V.require('Gen3Rock').mapId=def and def.id
+ V.require('Gen3Rock').cave(def);Budget.check()
  if V.require('Gen3Rock').CAVES[def.id or ''] then
   for _,c in pairs(cells)do
    local k=c.shape and c.shape.kind
@@ -674,8 +681,8 @@ local function build(req,cache,previous)
   V.require('Gen3Cave').settle(def,cells)
  end
  mark('settle')
- local bedPlanter=V.require('Gen3Planter').prepare(cells,def)
- M.massCount=#Mass.prepare(cells,Pairs.outdoor(def))
+ local bedPlanter=V.require('Gen3Planter').prepare(cells,def);Budget.check()
+ M.massCount=#Mass.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3Planter').restore(bedPlanter)
  if Decks.MAPS[def.id or ''] then for _,c in pairs(cells)do c.mass=nil end end
  if def and (tonumber(def.mapType)==4 or tonumber(def.mapType)==9) and V.require('Gen3Blocks').pinned(def) then for _,c in pairs(cells)do if c.mass and not c.blocks and not c.looseStone then c.mass.blocksOwned=true end end end
@@ -748,7 +755,7 @@ local function build(req,cache,previous)
   end
  end
  mark('mass')
- V.require('Gen3Blocks').restoreHeights(cells)
+ V.require('Gen3Blocks').restoreHeights(cells);Budget.check()
  M.propCount=#props
  for _,p in ipairs(props)do p.stageHidden=BattleClear.hits(cam,p.cx*16,p.cy*16,p.cx*16+p.w,p.cy*16+p.d)end
  for _,c in pairs(cells)do
@@ -1822,7 +1829,7 @@ local function build(req,cache,previous)
  cache.buildingModels={}
  for _,bld in ipairs(bldModels or {})do
   local m=BuildingModels.mesh(bld,cells)
-  if m and bld.voxels then CamClear.addModel(cache.solid,bld.voxels.quads,bld.cx*16,bld.groundHeight or 0,(bld.cy+bld.depth)*16,Budget.tick)end
+  if m and bld.voxels then CamClear.addModel(cache.solid,bld.voxels.quads,bld.cx*16,bld.groundHeight or 0,(bld.cy+bld.depth)*16,Budget.check)end
   if m and not firstArea then m.panes=V.require('GlassMask').building(m,cells,bld)end
   if m then cache.buildingModels[#cache.buildingModels+1]=m end
   Budget.check()
@@ -1838,13 +1845,16 @@ local function build(req,cache,previous)
    part[name]=mesh
    Budget.check()
   end
-  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.tick)
+  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.check)
+  CamClear.addQuads(cache.solid,b.rv,b.ri,nil,Budget.check)
+  CamClear.addQuads(cache.solid,b.cv,b.ci,nil,Budget.check)
   if #b.underSkip>0 then
    local skip={};for _,base in ipairs(b.underSkip)do skip[base]=true end
    local keep={}
    for k=1,#b.i,6 do
     local first=math.min(b.i[k],b.i[k+1],b.i[k+2],b.i[k+3],b.i[k+4],b.i[k+5])-1
     if not skip[first] then for j=0,5 do keep[#keep+1]=b.i[k+j] end end
+    if k%3000==1 then Budget.check() end
    end
    upload('under',b.v,keep);part.underIdx=keep
   else upload('under',b.v,b.i);part.underIdx=b.i end
@@ -1859,6 +1869,7 @@ local function build(req,cache,previous)
    for k=1,n,6 do
     local first=math.min(b.i[k],b.i[k+1],b.i[k+2],b.i[k+3],b.i[k+4],b.i[k+5])-1
     if not skip[first] then for j=0,5 do keep[#keep+1]=b.i[k+j] end end
+    if k%3000==1 then Budget.check() end
    end
    upload('over',b.v,keep);part.overIdx=keep
   end
@@ -1883,6 +1894,7 @@ local function build(req,cache,previous)
  end
  mark('geometry')
  cache.treeInstances={}
+ CamClear.addTrees(cache.solid,treeGroups,Budget.check)
  V.require('NativeTreeArt').buildInstances(treeGroups,leaf,li,cache.treeInstances)
  Budget.check();cache.leaves=R.newMesh(leaf,li)
  V.require('Gen3Lamp').finish(cache,lampNight)
@@ -1983,8 +1995,18 @@ local function warmAhead(game,cam)
   end
  end
 end
+-- The engine evicts tilesets it does not draw itself: hold those of the shown scene and of a running build.
+local function pinTilesets()
+ local pins=Map.pinnedPairs;if not pins then return end
+ local now=love.timer.getTime()
+ local function hold(scene)for pair in pairs(scene and scene.tilesets or {})do pins[pair]=now end end
+ hold(stream.active)
+ hold(stream.pending and stream.pending.value)
+ hold(stream.warming and stream.warming.value)
+end
 local SCENE_FIELDS={'sceneDef','distance','fadeExtent','fillCounts','forestTrees','stairCount','propCount','cliffCount','objectCount'}
 local function prepare(game,vw,vh,cam)
+ Budget.collect()
  local req=request(game,cam);if not req then return false end
  local debugWalk=walkGate(cam)
  stream.capacity=debugWalk and 3 or 4
@@ -2006,7 +2028,7 @@ local function prepare(game,vw,vh,cam)
   if ready then tileWait=0 end
   local Fade=require('src.ui.game3.fade')
   local cold=M.flySlice or debugWalk and M.DEBUG_COLD or near and .120 or (Fade.active and (Fade.t or 0)>=8) and .060 or .040
-  if not same and not M.flySlice and M.lastFieldCanvas and directNeighbours()[M.lastFieldMap] then cold=M.STREAM end
+  if not same and not M.flySlice and M.lastFieldCanvas and directNeighbours()[M.lastFieldMap] then cold=.040 end
   if M.flySlice and same and stream.active then
    scene=stream.active
   else
@@ -2016,7 +2038,7 @@ local function prepare(game,vw,vh,cam)
     local margin=math.min(req.px/16-bounds[1],bounds[3]-req.px/16,req.pz/16-bounds[2],bounds[4]-req.pz/16)
     if margin<10 and req.key~=stream.key then
      stream:cancelWarm()
-     slice=.040
+     slice=margin<4 and .040 or .012
     end
    end
    scene=stream:update(req.key,req.context,function(candidate,previous)return build(req,candidate,previous)end,slice,cold,
@@ -2026,6 +2048,7 @@ local function prepare(game,vw,vh,cam)
     end)
   end
  end
+ pinTilesets()
  if Tiles._pairs[req.def.midLayout.pair]then Tiles.get(req.def.midLayout.pair)end
  M.prepares=stream.stats.started;M.builds=stream.stats.completed;M.cacheHits=stream.stats.hits
  if not scene then
@@ -2152,6 +2175,37 @@ function M.fastMesh(verts,map)
  if map and #map>0 and not pcall(mesh.setVertexMap,mesh,map) then mesh:release();return nil end
  return mesh
 end
+-- SPRITE STACK option: an overworld Pokemon's frame as a puffy stack of slices (task 48f). The slices live
+-- in an atlas of their own, so the caller draws this mesh with monStackImage(); nil = keep the card.
+local stackMeshes,monAtlas={},nil
+M.MON_STACK_DEPTH=.6 -- depth of the puff, as a share of the frame width
+local function monStackImage()return monAtlas and monAtlas.image()end
+local function stackMesh(spr,frame,mirror)
+ local data=spr.imageData;local q=spr.quads[frame]
+ if not (data and q) then return end
+ local padding=SpriteAnchor.framePadding(spr,frame)
+ local key=tostring(spr)..':'..frame..':'..tostring(mirror)..':'..padding
+ local mesh=stackMeshes[key]
+ if mesh==nil then
+  local qx,qy,qw,qh=q:getViewport()
+  local N=V.require('NativeTreeArt')
+  monAtlas=monAtlas or N.newAtlas(2048) -- the Pokemon's own atlas, so they never crowd out the trees
+  local quads=N.stackHullOn(monAtlas,qw,qh,function(px,py)
+   local sx=mirror and (qw-1-px) or px
+   local ok,r,g,b,a=pcall(data.getPixel,data,qx+sx,qy+py)
+   if not ok then return 0,0,0,0,0,0 end
+   return r,g,b,a,0,0
+  end,1,0,math.max(2,math.floor(qw*M.MON_STACK_DEPTH)),nil,true)
+  mesh=false
+  if quads then
+   local v,i={},{}
+   N.appendStack(quads,v,i,0,0,-padding,0)
+   mesh=R.newMesh(v,i) or false
+  end
+  stackMeshes[key]=mesh
+ end
+ return mesh or nil
+end
 local function cardMesh(spr,frame,mirror)
  local q=spr.quads[frame];if not q then return end
  local padding=SpriteAnchor.framePadding(spr,frame)
@@ -2218,11 +2272,13 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
   if not M.logActors[k] then M.logActors[k]=true;print('[EM actor]',gid,math.floor(x/16),math.floor(z/16),spr.quads and spr.quads[0] and select(3,spr.quads[0]:getViewport()),spr.quads and spr.quads[0] and select(4,spr.quads[0]:getViewport())) end
  end
  local solid=Landmarks.mesh(gid,spr) or RockSprites.mesh(gid,spr)
- local mesh=solid
+ local mesh,texture=solid,spr.image
  if not solid then
   facing=V.require('Gen3Integration').worldDirection(facing,-(cam.level>=6 and cam.yaw or 0))
   local frame,mirror=Sprites.pose(spr,facing,phase,flip,opts)
-  mesh=cardMesh(spr,frame,mirror);if not mesh then return end
+  local stacked=opts.mon and V.require('NativeTreeArt').stacked() and stackMesh(spr,frame,mirror)
+  if stacked then mesh,texture=stacked,monStackImage()
+  else mesh=cardMesh(spr,frame,mirror);if not mesh then return end end
  end
  local yaw=solid and 0 or (cam.level>=6 and -cam.yaw or 0)
  local floor=M.groundAt(x+8,z+16-.001,opts.elevation)
@@ -2245,9 +2301,9 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  local model=reflectPlane and Mat.mul(Mat.translate(x+8,height,z+16+setBack+(opts.depthOffset or 0)),pose) or base
  if reflectPlane then model=Mat.mul(model,Mat.scale(1,-1,1))end
  if draw==Shadow.draw then
-  draw(mesh,spr.image,caster)
+  draw(mesh,texture,caster)
  else
-  draw(mesh,spr.image,model,solid and 0 or (opts.pull or 7),caster)
+  draw(mesh,texture,model,solid and 0 or (opts.pull or 7),caster)
  end
 end
 function M.debugRaw(cx,cy)return cache.cells and cache.cells[cx..':'..cy] end
@@ -2311,7 +2367,7 @@ local function actors(game,cam,draw)
   local support,depthOffset=Furniture.support(cache.cells,gid,eo.px or eo.cellX*16,eo.py or eo.cellY*16,not eo.moving)
   actor(gid,(eo.px or eo.cellX*16)+(eo.raiseX or 0),eo.py or eo.cellY*16,
    eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,
-   {bow=(eo.bowFrames or 0)>0 or eo.raiseHand,elevation=eo.elevation,frame=eo.customFrame,upright=tonumber(gid)==92 or tonumber(gid)==94,depthOffset=depthOffset or 0,lift=support-(eo.raiseY or 0)},cam,draw)
+   {mon=eo.mon and true or nil,bow=(eo.bowFrames or 0)>0 or eo.raiseHand,elevation=eo.elevation,frame=eo.customFrame,upright=tonumber(gid)==92 or tonumber(gid)==94,depthOffset=depthOffset or 0,lift=support-(eo.raiseY or 0)},cam,draw)
  end end
  -- Connected maps use the engine's ghost snapshots; never advance those actors here.
  local Ghosts=require('src.core.game3.ghosts')
@@ -2457,6 +2513,8 @@ function M.draw(game,vw,vh,cam)
  M.renderWidth,M.renderHeight=width,height
  local Options=V.require('Gen3SceneOptions')
  local renderWidth,renderHeight=width,height
+ local pixel=cam.battle and Options.battlePixelScale() or 1
+ if pixel>1 then renderWidth,renderHeight=math.max(1,math.ceil(width/pixel)),math.max(1,math.ceil(height/pixel)) end
  local def=M.sceneDef or Map.currentDef()
  if not def then return false end
  local indoor
@@ -2485,12 +2543,37 @@ function M.draw(game,vw,vh,cam)
    local ok,height=pcall(ride.currentAltitude)
    if ok and type(height)=='number' then ey=ey+math.max(0,math.min(512,height))end
   end
-  if dist>0 and not cam.battle and not cam.replay and not flying and cache.solid then
+  -- While the Pokemon arrives for Fly the player still stands on the ground: keep the walking camera,
+  -- so the camera does not jump when Fly starts.
+  local mounting=flying and Fly.state() and Fly.state().phase=='mount'
+  local walking=dist>0 and not cam.battle and not cam.replay and (not flying or mounting)
+  local tz=mounting and cz or cz-camBack+8 -- the player's feet
+  local rise=0
+  if dist>0 and not cam.battle and not cam.replay and cache.solid then
    local Clear=V.require('Gen3CamClear')
-   dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey,dist),love.timer.getDelta(),90,cache)
+   if walking then
+    -- A roof, wall or crown between the lens and the player: the camera rises and looks down more
+    -- steeply until it sees over it (no cut-outs). Only a top the capped eye cannot clear pulls the arm in.
+    local need=Clear.rise(cache.solid,cx-dx*dist,cz-dz*dist,cx,ground+M.RISE_TARGET,tz,ey,ground+M.RISE_CAP)
+    rise=Clear.lift(camRise,need-ey,love.timer.getDelta(),M.RISE_UP,M.RISE_DOWN,cache)
+    dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey+rise,dist),love.timer.getDelta(),90,cache)
+   else
+    camRise.y=nil
+    dist=Clear.ease(camArm,dist,love.timer.getDelta(),90,cache) -- in the air: grow back smoothly
+   end
   end
   local focusDistance=cam.level==6 and 24 or 70
-  R.camera={eye={cx-dx*dist,ey,cz-dz*dist},focus={cx+dx*focusDistance,ey-focusDistance*math.tan(cam.pitch),cz+dz*focusDistance},fov=math.rad(62)}
+  local fx,fy,fz=cx+dx*focusDistance,ey-focusDistance*math.tan(cam.pitch),cz+dz*focusDistance
+  if walking and (rise>.01 or dist<75) then
+   -- A raised eye or a shorter arm tilts down so the player's feet keep the screen height the normal
+   -- camera gives them; a shorter arm a little more (a closer sprite is taller).
+   local function feet(d)local ex,ez=cx-dx*d,cz-dz*d;return math.max(1,math.sqrt((cx-ex)^2+(tz-ez)^2))end
+   local look=math.atan((ey-fy)/(focusDistance+75))+math.atan((ey+rise-ground)/feet(dist))
+     -math.atan(math.max(1,ey-ground)/feet(75))+math.rad(M.SHORT_ARM_LIFT_DEG)*math.max(0,math.min(1,(75-dist)/35))
+     +math.rad(M.RISE_LIFT_DEG)*math.min(1,rise/90)
+   fy=ey+rise-(focusDistance+dist)*math.tan(math.min(1.3,look))
+  end
+  R.camera={eye={cx-dx*dist,ey+rise,cz-dz*dist},focus={fx,fy,fz},fov=math.rad(62)}
   if cam.battle then
    local bc={dist=80,height=24,look=36,lookY=-8,fov=38,pitchUnits=40}
    local dist=cam.dist or bc.dist
@@ -2508,7 +2591,6 @@ function M.draw(game,vw,vh,cam)
  if atmosphere.kind(atmosphereMap)=="forest" then V.require("DayNight").applyRig(false) end
  R.orbitGround=M.groundAt(cx,cz-camBack+8-.001,Player.elevation)
  R.viewProjection(cx,cz,vw,vh)
- R.orbitGround=nil
  savedCanvas=love.graphics.getCanvas();love.graphics.push('all');saved=true
  if not plate and built and Shadow.begin(cx,cz,vw,vh) then
   local room=not cam.battle and Interior.forMap(def,3) or nil
@@ -2530,7 +2612,9 @@ function M.draw(game,vw,vh,cam)
  if flying then R.fog=Fly.fog(background,R.fog,cx,cz)end
  R.glassNight=(not indoor) and V.require('DayNight').windowLight() or 0
  R.glassMask=nil
- if not R.beginScene(renderWidth,renderHeight,cx,cz,vw,vh,background,'firered') then M.restore();return false end
+ local begun=R.beginScene(renderWidth,renderHeight,cx,cz,vw,vh,background,'firered')
+ R.orbitGround=nil -- only now: beginScene works the camera out again
+ if not begun then M.restore();return false end
  R.battleOcclusion(nil)
  if plate then
   if plate.image then R.backdrop(plate.image,plate.offset)end
@@ -2543,6 +2627,7 @@ function M.draw(game,vw,vh,cam)
  local water=not plate and built and waterMeshes()or {}
  if cam.battle then
   for _,d in ipairs(water)do R.draw(d[1],d[2])end
+  if cam.sheet then R.backdrop(cam.sheet,0,true) end
   V.require('Gen3StadiumModels').draw(game,cam,cx,cz,M.groundAt)
  else
   local waterLevels={}
@@ -2563,6 +2648,7 @@ function M.draw(game,vw,vh,cam)
  R.battleOcclusion(nil)
  if not plate and built then atmosphere.draw(atmosphereMap) end
  local canvas=Options.finish(R.endScene(),width,height)
+ if pixel>1 then canvas=M.blowUp(canvas,width,height) end
  if flying then Fly.overlay(canvas,width,height,renderWidth,renderHeight)end
  R.fog=nil
  R.tint={1,1,1}
@@ -2572,6 +2658,22 @@ function M.draw(game,vw,vh,cam)
  else M.lastFieldCanvas=nil end
  presentField(canvas,vw,vh)
  return true
+end
+-- The low-resolution battle canvas, drawn to full size with nearest filtering (battle pixel filter)
+local bigCanvas
+function M.blowUp(small,width,height)
+ if not (bigCanvas and bigCanvas:getWidth()==width and bigCanvas:getHeight()==height) then
+  local ok,c=pcall(love.graphics.newCanvas,width,height)
+  if not ok then return small end
+  bigCanvas=c
+ end
+ small:setFilter('nearest','nearest')
+ love.graphics.push('all')
+ love.graphics.setCanvas(bigCanvas);love.graphics.origin();love.graphics.setShader();love.graphics.setColor(1,1,1,1)
+ love.graphics.clear(0,0,0,0);love.graphics.setBlendMode('replace','premultiplied')
+ love.graphics.draw(small,0,0,0,width/small:getWidth(),height/small:getHeight())
+ love.graphics.pop()
+ return bigCanvas
 end
 function M.invalidate()M.lastFieldCanvas=nil;Boundary.clear();stream:clear();cache={}end
 function M.release()

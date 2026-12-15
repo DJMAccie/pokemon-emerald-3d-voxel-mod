@@ -63,6 +63,17 @@ return function(mod,Actors,Presentation,get)
  end
  -- centred 2 cells south of the player: the lift of a bird pushes it up the screen, this keeps it in frame
  local function origin()return Player.px or Player.cellX*16,(Player.py or Player.cellY*16)+32 end
+ -- The camera lens, in flyer coordinates (px,py of the card's foot). A bird inside KEEP of it would fill
+ -- the screen (the level-7 eye hangs at bird height behind the player), so birds steer round it.
+ local KEEP=96
+ local function lens()
+  local ok,eye=pcall(function()return mod.exports.lib.require('Voxel3D').eye end)
+  if ok and type(eye)=='table' and eye[1] and eye[3] then return eye[1]-8,eye[3]-16 end
+ end
+ local function nearLens(x,y)
+  local ex,ey=lens();if not ex then return false end
+  local dx,dy=x-ex,y-ey;return dx*dx+dy*dy<KEEP*KEEP,dx,dy
+ end
  -- Enter from a random edge of the home box, heading across the sky.
  local function edge(f)
   local cx,cy=origin()
@@ -80,9 +91,12 @@ return function(mod,Actors,Presentation,get)
   local f={row=Actors.add(BASE+slot,Map.current,0,0,gid),nat=nat,slot=slot,
    v=24+rnd()*16,w0=.25+rnd()*.25,wf=.15+rnd()*.2,wp=rnd()*6.28,alt=48+rnd()*28,bp=rnd()*6.28,
    flap=rnd()<.5,flapT=1+rnd()*2}
-  if seed then
-   local cx,cy=origin();f.x=cx+rnd(-14,14)*16;f.y=cy+rnd(-10,10)*16;f.h=rnd()*6.28
-  else edge(f)end
+  for _=1,8 do -- never start inside the lens zone
+   if seed then
+    local cx,cy=origin();f.x=cx+rnd(-14,14)*16;f.y=cy+rnd(-10,10)*16;f.h=rnd()*6.28
+   else edge(f)end
+   if not nearLens(f.x,f.y)then break end
+  end
   f.row.facing='right'
   F.list[slot]=f
  end
@@ -100,10 +114,19 @@ return function(mod,Actors,Presentation,get)
   return cx<0 or cy<0 or cx>=w or cy>=h
  end
  local function step(f,dt)
+  local near,ldx,ldy=nearLens(f.x,f.y)
+  if near then
+   -- turn away from the lens and drift out of the zone, so no bird ever crosses it
+   local away=math.atan2(ldy,ldx)
+   f.h=f.h+math.max(-1,math.min(1,wrap(away-f.h)))*dt*4
+   local d=math.max(1,math.sqrt(ldx*ldx+ldy*ldy));local push=(KEEP-d)*math.min(1,dt*3)
+   f.x=f.x+ldx/d*push;f.y=f.y+ldy/d*push
+  end
   local px,py=origin();local dx,dy=px-f.x,py-f.y
   if math.abs(dx)>RX*1.4 or math.abs(dy)>RY*1.4 then edge(f)end
-  local homing=math.abs(dx)>RX or math.abs(dy)>RY or offMap(f.x,f.y)
-  if homing then f.h=f.h+math.max(-1,math.min(1,wrap(math.atan2(dy,dx)-f.h)))*dt*1.2
+  local homing=not near and(math.abs(dx)>RX or math.abs(dy)>RY or offMap(f.x,f.y))
+  if near then
+  elseif homing then f.h=f.h+math.max(-1,math.min(1,wrap(math.atan2(dy,dx)-f.h)))*dt*1.2
   else f.h=f.h+f.w0*math.sin(F.clock*f.wf+f.wp)*dt end
   f.x=f.x+math.cos(f.h)*f.v*dt;f.y=f.y+math.sin(f.h)*f.v*dt
   f.flapT=f.flapT-dt

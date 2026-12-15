@@ -89,12 +89,9 @@ local function boxOf(pl)
  local m=pl.modelMatrix
  local k=m[6]
  local okm,met=pcall(function()return pl.instance:metrics()end)
- local H,W=14*k,8*k
- if okm and type(met)=='table' and tonumber(met.height) then
-  H=met.height*k
-  W=(tonumber(met.width) or met.height*.5)*k
- end
- return {x=m[4],y=m[8],z=m[12],H=H,r=W/2}
+ local b=okm and type(met)=='table' and met.bounds
+ if b then return {x=m[4],y=m[8]+b.minY*k,z=m[12],H=(b.maxY-b.minY)*k,r=math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2*k} end
+ return {x=m[4],y=m[8],z=m[12],H=14*k,r=4*k}
 end
 
 local function actorsOf(camera)
@@ -143,10 +140,11 @@ local function projectorOf(vp)
  end
 end
 
-local function restProjector(camera,dist)
+local function restProjector(camera,fov)
  local Scene=V.require('Gen3Scene')
  local Mat4=V.require('Mat4')
  local c=M.CAM
+ local dist=c.dist
  local cx,cz=camera.center[1],camera.center[2]
  local yaw=(camera.arenaYaw or 0)+(V.require('BattleShots').SCENE_RAKE or 0)
  local dx,dz=math.sin(yaw),-math.cos(yaw)
@@ -154,28 +152,30 @@ local function restProjector(camera,dist)
  local height=c.height -- the rest pose: pitch .38, no cut lift
  local eye={cx-dx*dist,ground+height,cz-dz*dist}
  local focus={cx+dx*c.look,ground+c.lookY,cz+dz*c.look}
- local proj=Mat4.perspective(math.rad(c.fov),FRAME_ASPECT,math.max(1,dist*.05),dist*4+4096)
+ local proj=Mat4.perspective(math.rad(fov),FRAME_ASPECT,math.max(1,dist*.05),dist*4+4096)
  return projectorOf(Mat4.mul(Mat4.mul(Mat4.scale(1,-1,1),proj),Mat4.lookAt(eye,focus,{0,1,0})))
 end
 
+M.FOV_MAX=62
+-- A giant widens the view: a camera further back would stand in the trees
 function M.fit(camera)
  local boxes={}
  for _,side in ipairs({'player','enemy'})do
   local pl=placements(camera)[side]
   if pl then boxes[#boxes+1]=boxOf(pl) end
  end
- if #boxes==0 then return M.CAM.dist end
+ if #boxes==0 then return M.CAM.fov end
  local M_=M.MARGIN
- for d=M.CAM.dist,200 do
-  local project=restProjector(camera,d)
+ for fov=M.CAM.fov,M.FOV_MAX do
+  local project=restProjector(camera,fov)
   local ok=true
   for _,box in ipairs(boxes)do
    local f=frameOf(box,project)
    if not f or f.left<M_.left or f.right>M_.right or f.top<M_.top then ok=false break end
   end
-  if ok then return d end
+  if ok then return fov end
  end
- return 200
+ return M.FOV_MAX
 end
 
 function M.report(camera)
@@ -192,7 +192,7 @@ function M.report(camera)
    parts[#parts+1]=side..' (no model)'
   end
  end
- print(string.format('[BB1] frame=%d yaw=%.1f arenaYaw=%.1f dist=%.1f | %s',M.frame or 0,math.deg(camera.yaw or 0),math.deg(camera.arenaYaw or 0),camera.dist or 0,table.concat(parts,' | ')))
+ print(string.format('[BB1] frame=%d yaw=%.1f arenaYaw=%.1f fov=%.1f | %s',M.frame or 0,math.deg(camera.yaw or 0),math.deg(camera.arenaYaw or 0),camera.fov or 0,table.concat(parts,' | ')))
  print(string.format('[BB1] orbit yaw=%.2f shotYaw=%.2f pitch=%.2f shot=%s',math.deg(camera.orbit and camera.orbit.yaw or 0),math.deg(camera.orbit and camera.orbit.shotYaw or 0),math.deg(camera.orbit and camera.orbit.pitch or 0),tostring(V.require('BattleShots').state().shot)))
 end
 
@@ -239,8 +239,38 @@ function M.orbit(camera,dt)
  camera.yaw=((camera.arenaYaw or 0)+o.yaw)%(math.pi*2)
  camera.pitch=.38+o.pitch
 end
+-- A move's own background fills the whole screen behind the models
+local sheet
+local function moveSheet(vm)
+ local fade=vm and vm._bgFade
+ if not (vm and ((vm._animBgId or -1)>=0 or fade and (fade.y or 0)>0)) then return nil end
+ local G=love.graphics
+ if not sheet then sheet=G.newCanvas(240,160);sheet:setFilter('nearest','nearest') end
+ G.push('all');G.origin();G.setScissor();G.setShader();G.setCanvas(sheet);G.clear(0,0,0,0)
+ vm:draw(0,-1)
+ G.pop()
+ return sheet
+end
+-- An effect that fills the native screen fills the whole window
+local function wash(draw,lo,hi)
+ local G,Renderer=love.graphics,require('src.render.Renderer')
+ local canvas=Renderer.worldOverride or Renderer.worldCanvas
+ local rect=G.rectangle
+ G.rectangle=function(mode,x,y,w,h,...)
+  if not canvas or mode~='fill' or x>0 or y>0 or x+w<240 or y+h<112 then return rect(mode,x,y,w,h,...) end
+  local r,g,b,a=G.getColor()
+  G.push('all');G.origin();G.setScissor();G.setCanvas(canvas);G.setColor(r,g,b,a)
+  rect('fill',0,0,canvas:getDimensions())
+  G.pop()
+ end
+ local ok,err=pcall(draw,lo,hi)
+ G.rectangle=rect
+ if not ok then error(err,0) end
+end
 function M.install()
  setting:read()
+ local Anim=require('src.core.game3.battle.anim')
+ local particles=Anim.drawParticles
  local Battle=require('src.core.game3.battle')
  local Bg=require('src.core.game3.battle.bg')
  local Display=require('src.core.game3.display')
@@ -258,6 +288,10 @@ function M.install()
  V.require('BattleShots').setSceneSink(function(name,cut)
   return sceneShot(camera,name,cut) end)
  local battleState
+ Anim.drawParticles=function(lo,hi)
+  if drawing then return wash(particles,lo,hi) end
+  return particles(lo,hi)
+ end
  Bg.draw=function(...)
   if drawing then return true end
   return bg(...)
@@ -276,7 +310,7 @@ function M.install()
    local yaw=M.openYaw(math.floor(center[1]/16),math.floor(center[2]/16),Collision.isWalkable)
    local mapId=tostring(require('src.core.game3.map').current)
    local pick=V.require('Gen3BattleStage').choose({center=center,yaw=yaw,
-    anchor={px*16+8,py*16+8},height=M.CAM.height,view=stageView,actors=actorsOf,fit=M.fit,
+    anchor={px*16+8,py*16+8},height=M.CAM.height,view=stageView,actors=actorsOf,dist=M.CAM.dist,
     log=M.log})
    if pick.none then print('[emerald 3d] no clear battle stage at '..mapId..' '..px..','..py) end
    camera.center=pick.center
@@ -293,7 +327,7 @@ function M.install()
    battleState=Battle._st
   end
   M.orbit(camera,love.timer.getDelta())
-  camera.dist=math.max(camera.dist or M.CAM.dist,M.fit(camera))
+  camera.fov=math.max(camera.fov or M.CAM.fov,M.fit(camera))
   camera.plate=V.require('UiBackplates').arenaWhite() and {color={1,1,1,1}} or nil
   Models.update(love.timer.getDelta())
   local G=love.graphics
@@ -301,6 +335,7 @@ function M.install()
   local ok,ready=pcall(function()
    Renderer:beginWorldPass()
    local vw,vh=Renderer:worldViewSize()
+   camera.sheet=moveSheet(Anim._vm)
    return Scene.draw(game,vw,vh,camera)
   end)
   Scene.restore()
@@ -326,13 +361,19 @@ function M.install()
   end
   drawing=true;Models.drawing=true;Hud.drawing=true
   local restoreNative=Models.hideNative()
-  local drawn,err=pcall(original,game,w,h)
+  local vm,stageNow=Anim._vm,Anim.stage and Anim.stage()
+  local trainer=stageNow and stageNow.trainer and stageNow.trainer.player
+  local bgId,bgFade=vm and vm._animBgId,vm and vm._bgFade
+  if camera.sheet then vm._animBgId,vm._bgFade=nil,nil end
+  local vw,vh=Renderer:worldViewSize()
+  local drawn,err=V.require('Gen3TrainerBody').draw(trainer,Renderer.worldOverride or Renderer.worldCanvas,vw,vh,original,game,w,h)
+  if camera.sheet then vm._animBgId,vm._bgFade=bgId,bgFade end
   restoreNative()
   drawing=false;Models.drawing=false;Hud.drawing=false
   if not drawn then error(err,0)end
  end
  return function()
-  uninstallHud();uninstallModels();Battle.draw=original;Bg.draw=bg;M.active=false
+  uninstallHud();uninstallModels();Battle.draw=original;Bg.draw=bg;Anim.drawParticles=particles;M.active=false
  end
 end
 return M

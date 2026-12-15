@@ -103,7 +103,7 @@ M.GLIDE_EVERY=2.4
 M.FLARE=.12 -- the last share of the flight spent flaring
 function M.beatRate(phase,t,T,h,H)
  if phase=='mount' then return M.BEAT.mount,false end
- if phase=='dismount' then return (t<(T or M.DISMOUNT)*.4) and M.BEAT.hover or M.BEAT.away,false end
+ if phase=='dismount' then return (t<(T or M.DISMOUNT)*.5) and M.BEAT.hover or M.BEAT.away,false end
  local u=clamp(t/T,0,1)
  if u>1-M.FLARE then return M.BEAT.flare,false end
  if (h or 0)>=.92*(H or 1) then return M.BEAT.cruise,true end

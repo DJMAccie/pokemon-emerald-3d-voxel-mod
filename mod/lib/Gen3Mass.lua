@@ -1,5 +1,6 @@
 -- Rock masses rebuilt from their own drawing, one art pixel = one voxel
 local V=...
+local Budget=V.require('BuildBudget')
 local Objects=V.require('Gen3Objects')
 local M={}
 
@@ -158,7 +159,7 @@ function M.prepare(cells,outdoor)
   local size,done={}, {}
   for _,c in ipairs(order)do if not done[c] then
    local members=flood(cells,c,done,false)
-   for _,m in ipairs(members)do done[m]=true;size[m]=#members end
+   for _,m in ipairs(members)do done[m]=true;size[m]=#members end;Budget.check()
   end end
   for i,c in ipairs(order)do c.massOrder=i end
   table.sort(order,function(a,b)
@@ -170,7 +171,7 @@ function M.prepare(cells,outdoor)
   if not seen[c] then
    local members,bank,sea,cross=flood(cells,c,seen,true)
    if cross and (#members>M.STACK or (sea and #members>M.SEA_MASS_MAX)) then members,bank,sea=flood(cells,c,seen,false) end
-   for _,m in ipairs(members)do seen[m]=true end
+   for _,m in ipairs(members)do seen[m]=true end;Budget.check()
    if sea and cross then
     local inside={}
     for _,m in ipairs(members)do inside[m]=true end

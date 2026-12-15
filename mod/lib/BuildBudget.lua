@@ -38,4 +38,18 @@ function B.check()
   end
 end
 
+-- Once per frame. Left to itself LuaJIT clears the garbage of a whole build slice in one frame (50-100 ms);
+-- here one small step per 2 KB of growth, for at most 3 ms. "stop" only lasts until the next step call.
+local owed, last = 0, 0
+function B.collect()
+  owed = owed + math.max(0, collectgarbage("count") - last) / 2
+  local stop = clock() + .003 * math.max(1, owed / 40000)
+  while owed > 0 and clock() < stop do
+    for _ = 1, 8 do collectgarbage("step", 0) end
+    owed = owed - 8
+  end
+  last = collectgarbage("count")
+  collectgarbage("stop")
+end
+
 return B

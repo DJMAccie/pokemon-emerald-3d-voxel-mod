@@ -40,7 +40,7 @@ local E=assert(loadfile('lib/Gen3Elevation.lua'))({
  require=function(n)
   if n=='Gen3PinData'then return P2 end
   if n=='Gen3TileShape'then return shapes end
-  if n=='BuildBudget'then return{tick=function()end}end
+  if n=='BuildBudget'then return{tick=function()end,check=function()end}end
   return V2.require(n)
  end,
  data=V2.data,

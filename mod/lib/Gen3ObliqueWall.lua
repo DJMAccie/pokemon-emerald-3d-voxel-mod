@@ -2,7 +2,8 @@
 local M={}
 M.MAXFACE=12
 
-local cache=setmetatable({},{__mode='k'})
+local cache={}
+function M.newBuild()cache={}end -- weak keys never free an entry here: W holds its own cells
 local function key(x,y)return x..':'..y end
 
 local function build(cells)

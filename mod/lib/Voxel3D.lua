@@ -620,6 +620,7 @@ function Voxel3D.available()
   return Voxel3D.shader() ~= nil
 end
 
+Voxel3D.UPLOAD = 4000
 function Voxel3D.newMesh(verts, map, format)
   if #verts == 0 then return nil end
   local P=Voxel3D.probe
@@ -633,11 +634,18 @@ function Voxel3D.newMesh(verts, map, format)
   BuildBudget.check()
   if not format and verts[1][9] then format=Voxel3D.TREE_FORMAT end
   if format==Voxel3D.TREE_FORMAT then
-    for _,v in ipairs(verts) do v[7],v[8],v[9]=v[7] or 0,v[8] or 0,v[9] or 0 end
+    for _,v in ipairs(verts) do BuildBudget.tick();v[7],v[8],v[9]=v[7] or 0,v[8] or 0,v[9] or 0 end
   end
-  local ok, mesh = pcall(love.graphics.newMesh, format or Voxel3D.FORMAT, verts,
-                         "triangles", "static")
+  local n, part = #verts, Voxel3D.UPLOAD
+  local ok, mesh = pcall(love.graphics.newMesh, format or Voxel3D.FORMAT,
+                         n > part and n or verts, "triangles", "static")
   if not ok then return nil, tostring(mesh) end
+  if n > part then -- in pieces: one upload of a whole map holds the game for 50 ms
+    for s = 1, n, part do
+      mesh:setVertices({ unpack(verts, s, math.min(n, s + part - 1)) }, s)
+      BuildBudget.check()
+    end
+  end
   if map and #map > 0 then
     local indexed,err=pcall(mesh.setVertexMap,mesh,map)
     if not indexed then mesh:release();return nil,tostring(err) end
@@ -1232,14 +1240,14 @@ function Voxel3D.backdropTransform(iw, ih, x, y, scale, metal)
   return x, y, scale, scale
 end
 
-function Voxel3D.backdrop(image, topOffset)
+function Voxel3D.backdrop(image, topOffset, sharp)
   if not (active and image and image.getDimensions) then return false end
   local ok, iw, ih = pcall(image.getDimensions, image)
   if not ok or not (iw and ih and iw > 0 and ih > 0) then return false end
   local x, y, scale = Voxel3D.coverRect(
     iw, ih, canvasW, canvasH, topOffset)
   if not scale then return false end
-  local blur = Voxel3D.backdropShader()
+  local blur = not sharp and Voxel3D.backdropShader() or nil
   love.graphics.setShader(blur)
   if blur then
     pcall(blur.send, blur, "texel", { 1 / iw, 1 / ih })

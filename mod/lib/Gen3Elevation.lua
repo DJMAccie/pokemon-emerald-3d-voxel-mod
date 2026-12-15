@@ -2,7 +2,13 @@
 local V=...
 local Levels=V.require('TerrainLevels')
 local Pairs=V.require('Gen3Tilesets')
-local cache=setmetatable({},{__mode='k'})
+local Budget=V.require('BuildBudget')
+local cache,recent={},{}
+local KEEP=64 -- fields kept; the engine holds every visited layout for good, so weak keys free nothing
+local function keep(l,f)
+ if not cache[l] then recent[#recent+1]=l;if #recent>KEEP then cache[table.remove(recent,1)]=nil end end
+ cache[l]=f;return f
+end
 local M={}
 local okP,PinData=pcall(V.require,'Gen3PinData')
 if not okP then PinData=nil end
@@ -37,7 +43,7 @@ M.ELEV_REMAP={EM_FORTREE_CITY={[15]=4},EM_ROUTE110={[15]=4},EM_ROUTE109={[4]=3},
  EM_ROUTE119={[15]=4}}
 M.STEP_MIDS={EM_ROUTE110={[0x2D4]=true}}
 M.PAIR_STEP_MIDS={general__cave={[0x204]=true}} -- the cave's stair metatile (Victory Road, ...): a run of steps between two floors, whatever the map
-for id,d in pairs(V.require('Gen3Decks').MAPS)do M.STEP_MIDS[id]=d.steps end
+for id,d in pairs(V.require('Gen3Decks').MAPS)do M.STEP_MIDS[id]=d.steps;M.PIN_SKIP[id]=true end -- a deck brings its own heights
 local FLIGHT_TREADS={general__mauville={[0x2D4]=8},general__mossdeep={[0xAF]=2,[0xCF]=2},general__lilycove={[0xAF]=2,[0xCF]=2},general__sootopolis={[0x244]=2,[0x245]=2}}
 M.DAIS={EM_LILYCOVE_CITY_CONTEST_HALL={h=10,rects={{18,7,32,16},{6,19,20,28},{30,19,44,28}},
  steps={[0x283]=true,[0x284]=true,[0x285]=true,[0x293]=true,[0x294]=true,[0x295]=true,[0x2B3]=true,[0x2B4]=true,[0x2B5]=true},
@@ -97,7 +103,7 @@ function M.field(def)
   local f={width=l.width,height=l.height,cells={},groups={},flights={},conflicts={},classes={},signature=signature}
   local dirs={N={0,-1},S={0,1},E={1,0},W={-1,0}}
   local byMap=V.require('Gen3ShapesByMap').shapes[def.id]
-  for y=0,l.height-1 do for x=0,l.width-1 do
+  for y=0,l.height-1 do Budget.check();for x=0,l.width-1 do
    local raw=l:cellAt(x,y);local k=math.min(x,drawn.w-1)..':'..math.min(y,drawn.h-1)
    local zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k]
    local h=zi and drawn[zi][3]*M.PIN_PX or a and (a.lo+a.hi)*M.PIN_PX/2 or 0
@@ -122,7 +128,7 @@ function M.field(def)
    end
    if gone and ground and ground<c0.height then for _,c in ipairs(group)do c.height,c.pin,c.object=ground,ground,nil end;M.goneObjects=(M.goneObjects or 0)+#group end
   end end
-  M.classes[def.id]=f.classes;cache[l]=f;return f
+  M.classes[def.id]=f.classes;return keep(l,f)
  end
  local drop={[0x38]={1,0},[0x39]={-1,0},[0x3A]={0,-1},[0x3B]={0,1}}
  local pins
@@ -330,7 +336,7 @@ function M.field(def)
  end,function(a,b,d)
   local layer=a.layer==b.layer and a.zone==b.zone
   return layer and (a.kind=='water')==(b.kind=='water') and not blocked[d][a.behavior] and not blocked[opposite[d]][b.behavior]
- end,6,V.require('BuildBudget').tick)
+ end,6,Budget.tick)
  if pins then
   local seen={}
   for y=0,l.height-1 do for x=0,l.width-1 do
@@ -402,7 +408,7 @@ function M.field(def)
  end
  if userPins then sparse.finish(M,def,l,userPins,f,Levels,shapes,spec,behaviors,pins) end
  f.signature=signature
- cache[l]=f;return f
+ return keep(l,f)
 end
 function M.cell(def,x,y)
  local f=M.field(def);return f and f.cells[Levels.key(x,y)]
@@ -456,10 +462,11 @@ function M.bind(cells,regions)
  end
  for i,region in ipairs(regions)do
   local reach=i==1 or (region.x<=bx1+1 and region.x+region.w>=bx0-1 and region.y<=by1+1 and region.y+region.h>=by0-1)
-  region.floorField=reach and M.field(region.def) or nil
+  region.floorField=reach and M.field(region.def) or nil;Budget.check()
  end
- Levels.align(regions)
+ Levels.align(regions);Budget.check()
  for _,c in pairs(cells)do
+  Budget.tick()
   for _,r in ipairs(regions)do local x,y=c.cx-r.x,c.cy-r.y
    if x>=0 and y>=0 and x<r.w and y<r.h then
     local floor=r.floorField and r.floorField.cells[Levels.key(x,y)]
@@ -506,7 +513,7 @@ function M.bind(cells,regions)
    c.base=donor or 0
   end
  end
- M.supportFill(cells,regions)
+ Budget.check();M.supportFill(cells,regions);Budget.check()
  -- Iterate in map order: pairs() order varies per run (Route 110 gatehouse stood at 0 or 4).
  local bound={}
  for _,c in pairs(cells)do bound[c]=c.base end
@@ -596,5 +603,5 @@ function M.lift(vertices,start,height,back)
   if back then v[3]=v[3]+height end
  end
 end
-function M.invalidate()cache=setmetatable({},{__mode='k'})end
+function M.invalidate()cache,recent={},{}end
 return M
