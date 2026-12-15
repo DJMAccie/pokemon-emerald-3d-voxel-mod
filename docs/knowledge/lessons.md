@@ -302,3 +302,19 @@ Fix: Doorway cell keeps wall height (c.doorArch): south face = own tile (opening
 ### L-106 trailer.sh records old code unless EM_FILES names the changed lib files
 Cause: tools/trailer.sh runs qa_tryp.sh, whose QA copy takes mods/ from main QA and only adds the lib files you name
 Fix: EM_FILES="Gen3FlyOver.lua Gen3FlyPath.lua" tools/trailer.sh ... (2026-11-28: the Fly landing fix looked unchanged)
+
+### L-107 Overview camera shows sky on high ground (levels 1-5)
+Cause: Gen3Scene sets R.orbitGround only for its own viewProjection call; Voxel3D.begin calls viewProjection again after it is nil
+Fix: keep the ground height until begin has run; check a camera change on Ever Grande City (18,6) and Mt. Pyre Summit at level 3 and 5, not only on flat maps
+
+### L-108 active=true and fallback 0 do not prove a good picture
+Cause: the sky-only views of Ever Grande City passed every automatic check of the sweep
+Fix: look at the contact sheets of a sweep (grid of all maps) before calling it clean
+
+### L-109 Map.load in a QA driver is not a door
+Cause: a jump has no fade: 2D flashes, a held old picture and the Slateport 2D fallback (engine keeps 4 tilesets) showed up that a real door hides
+Fix: time doors and crossings by walking with the key held, one game at a time, EM_SETTLE=900
+
+### L-110 QA_ENGINE is needed to test another engine
+Cause: /Applications/gen1recomp.app always runs the payload in <profile>/updates (0.4.0); on 0.4.13 a minimised window draws nothing
+Fix: QA_ENGINE=gen1recomp-0.4.13 tools/qa_tryp.sh; compare shots at the same time of day, the light follows the real clock
