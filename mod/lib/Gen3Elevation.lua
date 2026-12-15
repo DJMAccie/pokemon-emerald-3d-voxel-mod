@@ -42,7 +42,7 @@ M.ELEV_REMAP={EM_FORTREE_CITY={[15]=4},EM_ROUTE110={[15]=4},EM_ROUTE109={[4]=3},
  EM_ROUTE119={[15]=4}}
 M.STEP_MIDS={EM_ROUTE110={[0x2D4]=true}}
 M.PAIR_STEP_MIDS={general__cave={[0x204]=true}} -- the cave's stair metatile (Victory Road, ...): a run of steps between two floors, whatever the map
-for id,d in pairs(V.require('Gen3Decks').MAPS)do M.STEP_MIDS[id]=d.steps end
+for id,d in pairs(V.require('Gen3Decks').MAPS)do M.STEP_MIDS[id]=d.steps;M.PIN_SKIP[id]=true end -- a deck brings its own heights
 local FLIGHT_TREADS={general__mauville={[0x2D4]=8},general__mossdeep={[0xAF]=2,[0xCF]=2},general__lilycove={[0xAF]=2,[0xCF]=2},general__sootopolis={[0x244]=2,[0x245]=2}}
 M.DAIS={EM_LILYCOVE_CITY_CONTEST_HALL={h=10,rects={{18,7,32,16},{6,19,20,28},{30,19,44,28}},
  steps={[0x283]=true,[0x284]=true,[0x285]=true,[0x293]=true,[0x294]=true,[0x295]=true,[0x2B3]=true,[0x2B4]=true,[0x2B5]=true},
