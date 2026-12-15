@@ -10,6 +10,7 @@ CLOSED=(src/import/LauncherView.lua src/import/LauncherSettings.lua src/import/O
 PACK=(main.lua conf.lua src data assets LICENSE.MD ':(glob)tools/rom_manifest*.json')   # what the engine packs itself (scripts/pack_love.sh)
 mkdir -p "$OUT"; git -C "$E/gen1recomp" archive "$TAG" "${PACK[@]}" | tar -x -C "$OUT"
 for f in "${CLOSED[@]}"; do rm -r "${OUT:?}/$f"; done       # stops when the engine moved one of them
+rm -r "${OUT:?}/assets/logo"                                # logos of BOIS CLUB GAMES: not licensed to others (LICENSE.MD term 3); Emerald does not use them
 mkdir "$OUT/mods"
 rsync -a "$E/app/src/" "$OUT/src/"
 patch() { grep -qF -- "$2" "$OUT/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }
