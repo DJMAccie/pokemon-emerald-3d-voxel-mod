@@ -1,5 +1,4 @@
-# Local art for Fly (sheets and world fill), never in git; only copy is here and in the installed game.
-assets/flyers/
+# Local world fill for Fly, never in git; only copy is here and in the installed game.
 assets/worldfill/
 # The engine writes these when tests run from the mod root.
 /options.lua

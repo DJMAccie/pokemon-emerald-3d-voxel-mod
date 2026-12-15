@@ -3,7 +3,7 @@
 --   EM_EXTRAS_FILE=<abs path of mod/wilds/data/wild_extras.lua> EM_DRIVER=<this file>
 --   tools/qa_tryp.sh "wilds/lib/gen3/init.lua wilds/options.lua wilds/data/wild_extras.lua" <abs out> "-" 4 0 200
 -- A) every national 1-386 resolves a sprite on land and on water (S.spawn nil = 'no species sprite'), shot of the
---    species without HGSS art; B) per map: re-seed the spawns EM_TRIALS times, tally table vs extra species, check
+--    sheets made from the 3D models; B) per map: re-seed the spawns EM_TRIALS times, tally table vs extra species, check
 --    every extra's level against its rows; C) a unique (Rayquaza, Sky Pillar 5F) is one at a time and gone once caught;
 --    D) option all_species off = table species only; E) the classic step hook (encounter.species) swaps in extras.
 -- Prints [ext] lines; [ext] FAIL lines are defects.
@@ -31,7 +31,7 @@ return function(game)
  print('[ext] extras file: maps',(function()local n=0;for _ in pairs(Extras.maps)do n=n+1 end;return n end)(),'uniques',(function()local n=0;for _ in pairs(Extras.unique)do n=n+1 end;return n end)())
 
  -- A) sprites for all 386, land and water ---------------------------------------------------------------
- local noArt={112,118,144,145,146,151,201,202,208,243,244,245,249,250,251,321,348,377,378,379,380,381,382,383,384,385,386}
+
  local bad={land={},water={}}
  for n=1,386 do
   local sp=Pk.speciesFromNational(n)
@@ -46,7 +46,7 @@ return function(game)
  print('[ext] sprite water missing',#bad.water,table.concat(bad.water,' '))
  if #bad.land>0 or #bad.water>0 then fail('species without a sprite') end
  -- A2) the presentation pass (S.update -> Presentation.apply) for all 386: no draw error, every sprite ends with nine frames
- --     (the species without HGSS art are one-frame front pics: task 37b, a nil quad leaked a push and dropped the scene to 2D)
+ --     (a front pic has one frame: task 37b, a nil quad leaked a push and dropped the scene to 2D)
  do
   local rows,short={},{}
   for n=1,386 do
@@ -74,55 +74,6 @@ return function(game)
   print('[ext] presentation rows',#rows,'without nine frames',#short)
   if #short>0 then fail('presentation left sprites without nine frames',table.concat(short,',')) end
  end
- -- shot of the species without HGSS art (they fall back to Actors.front), 3 rows of 9, on Route 101 (towns hide wilds)
- do
-  local id='EM_ROUTE101'
-  if Map.load(nil,game,id,{x=1,y=1,facing='down'}) then
-   U.wait(30)
-   local def=Map.currentDef();local w=def and (def.midLayout and def.midLayout.width or def.width) or 0;local h=def and (def.midLayout and def.midLayout.height or def.height) or 0
-   local cells={}
-   for y=0,h-1 do for x=0,w-1 do if Col.isWalkable(x,y) and not Col.warpAt(x,y) then cells[#cells+1]={x,y} end end end
-   local c,best=nil,1e9
-   for _,cell in ipairs(cells) do local d=(cell[1]-w/2)^2+(cell[2]-h/2)^2;if d<best then best=d;c=cell end end -- the cell nearest the map centre (the 9x3 grid must fit inside the map)
-   if c then
-    pcall(Player.reset,c[1],c[2]+1,'up');U.wait(10)
-    for _,r in pairs(S.spawns)do S.remove(r)end
-    for i,n in ipairs(noArt) do
-     local sp=Pk.speciesFromNational(n)
-     local r=math.floor((i-1)/9);local cc=(i-1)%9
-     if sp then S.spawn(sp,5,c[1]-4+cc,c[2]-1-r*2,'land',{behavior='idle'}) end
-    end
-    U.wait(20)
-    do local n,vis,placed=0,0,{} for _,r in pairs(S.spawns)do n=n+1;if r.visible then vis=vis+1 end;placed[#placed+1]=name(r.species)..'@'..r.cellX..','..r.cellY..(r.visible and '' or '/HIDDEN') end
-     table.sort(placed);print('[ext] noart rows',n,'visible',vis,table.concat(placed,' ')) end
-    U.shot(game,dir..'/noart_front_sprites.png')
-    print('[ext] shot noart_front_sprites phase',game.phase,'player',c[1],c[2])
-    for _,r in pairs(S.spawns)do S.remove(r)end
-   end
-  end
- end
-
- -- contact sheet of the same 27 exactly as Actors.front draws them (battle front pic squeezed to 24x24), x4, 9 per row
- do
-  local cv=love.graphics.newCanvas(9*104,3*104)
-  love.graphics.push('all');love.graphics.setCanvas(cv);love.graphics.clear(.36,.55,.33,1);love.graphics.setColor(1,1,1,1)
-  local missing={}
-  for i,n in ipairs(noArt) do
-   local pic=Pk.frontPic(Pk.speciesFromNational(n))
-   local c,r=(i-1)%9,math.floor((i-1)/9)
-   if pic then
-    local cvs=love.graphics.newCanvas(24,24);love.graphics.setCanvas(cvs);love.graphics.clear(0,0,0,0)
-    love.graphics.draw(pic.image,0,0,0,24/pic.w,24/pic.h);love.graphics.setCanvas(cv);cvs:setFilter('nearest','nearest')
-    love.graphics.draw(cvs,c*104+4,r*104+4,0,4,4)
-   else missing[#missing+1]=n end
-  end
-  love.graphics.pop()
-  local fd=cv:newImageData():encode('png');local f=io.open(dir..'/noart_sheet.png','wb')
-  if f then f:write(fd:getString());f:close() end
-  print('[ext] noart_sheet written; no front pic for',#missing,table.concat(missing,','))
-  if #missing>0 then fail('species with neither HGSS art nor a front pic',table.concat(missing,',')) end
- end
-
  -- B) per map census -----------------------------------------------------------------------------------
  local maps={}
  for m in (os.getenv('EM_MAPS') or 'EM_ROUTE101'):gmatch('%S+') do maps[#maps+1]=m end

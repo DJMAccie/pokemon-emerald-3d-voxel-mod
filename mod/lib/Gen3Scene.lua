@@ -2279,7 +2279,7 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
   local frame,mirror=Sprites.pose(spr,facing,phase,flip,opts)
   local stacked=opts.mon and V.require('NativeTreeArt').stacked() and stackMesh(spr,frame,mirror)
   if stacked then mesh,texture=stacked,monStackImage()
-  elseif spr.hd then mesh,texture,grow=cardMesh(spr.hd,frame,mirror),spr.hd.image,.5 -- two pixels per unit (wilds/lib/gen3/sheets.lua)
+  elseif spr.hd then mesh,texture,grow=cardMesh(spr.hd,frame,mirror),spr.hd.image,spr.hd.unit -- world units per pixel (wilds/lib/gen3/presentation.lua)
    if not mesh then return end
   else mesh=cardMesh(spr,frame,mirror);if not mesh then return end end
  end

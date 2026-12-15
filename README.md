@@ -63,8 +63,8 @@ This is an independent fan project, not affiliated with Nintendo, Game Freak or 
 
 Based on the Pokemon Gen 1 Recompilation Project by BOIS CLUB GAMES, LLC (https://github.com/bryanthaboi/gen1recomp).
 
-The code in this repository is released under the [MIT licence](LICENSE). The overworld sprite art in `mod/wilds/assets/`
-is third-party art and stays under its own terms. Other third-party notes are in `mod/THIRD_PARTY_NOTICES.md`,
+The code in this repository is released under the [MIT licence](LICENSE). The overworld sprites of the Pokémon are
+not in this repository or in the download: the mod makes them on your computer from your own ROMs. Other third-party notes are in `mod/THIRD_PARTY_NOTICES.md`,
 `mod/wilds/THIRD_PARTY_NOTICES.md` and `mod/models/hoenn/` (the Colosseum converter there is GPL-3.0-or-later).
 
 ## Repository layout

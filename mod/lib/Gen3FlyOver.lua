@@ -130,47 +130,26 @@ local function supported(game,id)
 end
 
 M.ROWS={down=0,left=1,right=2,up=3}
-local flyerManifest
-local function flyers()
- if flyerManifest~=nil then return flyerManifest or nil end
- flyerManifest=false
- local ok,src=pcall(V.mod.read,V.mod,'assets/flyers/manifest.lua')
- local chunk=ok and src and (loadstring or load)(src,'@assets/flyers/manifest.lua')
- if chunk then local okT,t=pcall(chunk);if okT and type(t)=='table' then flyerManifest=t end end
- return flyerManifest or nil
-end
-local function bakedSprite(nat,shiny)
- local entry=flyers();entry=entry and entry[nat]
- if not entry then return nil end
- local name=('%03d-%s.png'):format(nat,shiny and 'shiny' or 'normal')
- local ok,spr=pcall(function()
-  local bytes=assert(V.mod:read('assets/flyers/'..name))
-  local data=love.image.newImageData(love.filesystem.newFileData(bytes,name))
-  local img=love.graphics.newImage(data);img:setFilter('nearest','nearest')
-  local iw,ih=img:getDimensions()
-  local quads={}
-  for r=0,3 do for c=0,entry.frames-1 do
-   quads[r*entry.frames+c]=love.graphics.newQuad(c*entry.fw,r*entry.fh,entry.fw,entry.fh,iw,ih)
-  end end
-  return {image=img,imageData=data,quads=quads,width=entry.fw,height=entry.fh,frameCount=4*entry.frames,groundPadding=0}
- end)
- if not ok then note('flight sheet %s failed: %s',name,tostring(spr));return nil end
- return {spr=spr,sheet=entry,nat=nat,shiny=shiny}
-end
 -- Pokedex height (dm) of everything that learns Fly: the mount's wings are drawn as wide as this says.
 local HEIGHT={[6]=17,[16]=3,[17]=11,[18]=15,[21]=3,[22]=12,[83]=8,[84]=14,[85]=18,[142]=18,[144]=17,[145]=16,[146]=20,
  [149]=22,[151]=4,[163]=7,[164]=16,[169]=18,[176]=6,[178]=15,[198]=5,[225]=9,[227]=17,[249]=52,[250]=38,[276]=3,[277]=7,
  [278]=6,[279]=12,[329]=11,[330]=20,[333]=4,[334]=11,[357]=20,[373]=15,[380]=14,[381]=20,[384]=70}
 -- The sheet made from the 3D model (wilds/lib/gen3/sheets.lua), laid out as a flight sheet: four rows of
--- wings up, out, down, out. Second value: it is still being made.
+-- wings up, out, down, out. Without a 3D model: the icon sheet (presentation.lua). Second value: it is still being made.
 local modelMounts=setmetatable({},{__mode='k'})
-local function modelSprite(nat,shiny)
- local Sheets=V.mod and V.mod.exports and V.mod.exports.sheets
+local function modelSprite(species,nat,shiny)
+ local ex=V.mod and V.mod.exports;local Sheets=ex and ex.sheets
  if not (Sheets and HEIGHT[nat]) then return nil end
  local sheet,busy=Sheets.get(nat,shiny,nil,true)
- if not sheet then return nil,busy end
- if modelMounts[sheet] then return modelMounts[sheet] end
- local img=sheet.hd;local side=img:getWidth();local iw,ih=img:getDimensions()
+ if busy then return nil,true end
+ local img=sheet and sheet.hd
+ if not img then
+  local icon=ex.gen3Actors.sprites[ex.resolveGen3Sprite(species,nil,shiny) or 0]
+  img=icon and icon.hd and icon.hd.image
+ end
+ if not img then return nil end
+ if modelMounts[img] then return modelMounts[img] end
+ local side=img:getWidth();local iw,ih=img:getDimensions()
  local canvas=love.graphics.newCanvas(iw,ih)
  love.graphics.push('all');love.graphics.reset();love.graphics.setCanvas(canvas);love.graphics.setBlendMode('replace','premultiplied')
  love.graphics.draw(img);love.graphics.pop()
@@ -194,19 +173,20 @@ local function modelSprite(nat,shiny)
  data:release()
  local m={nat=nat,shiny=shiny,spr={image=img,quads=quads,width=side,height=side,frameCount=16,groundPadding=0},
   sheet={fw=32,frames=4,glide={1,1,1,1},seat=seat,height=HEIGHT[nat],span=span,mirror='right'}}
- modelMounts[sheet]=m
+ modelMounts[img]=m
  return m
 end
 local function mountSprite(game,mon)
  local Sprites=eng('src.core.game3.ow_sprites')
+ local waiting
  if mon and mon.species then
   local shinyMon=false
   pcall(function()shinyMon=eng('src.core.game3.summary_data').isShiny(mon) and true or false end)
   local okN,nat=pcall(function()return eng('src.core.game3.pokemon').national(mon.species)end)
   nat=okN and tonumber(nat) or tonumber(mon.species)
-  local m,busy=modelSprite(nat,shinyMon)
-  m=m or bakedSprite(nat,shinyMon)
-  if m then m.waiting=busy;return m end
+  local m,busy=modelSprite(mon.species,nat,shinyMon)
+  if m then return m end
+  waiting=busy
  end
  local ex=V.mod and V.mod.exports
  if mon and mon.species and ex and type(ex.resolveGen3Sprite)=='function' then
@@ -214,12 +194,12 @@ local function mountSprite(game,mon)
   pcall(function()shiny=eng('src.core.game3.summary_data').isShiny(mon) and true or false end)
   local ok,gid=pcall(ex.resolveGen3Sprite,mon.species,nil,shiny)
   local spr=ok and gid and Sprites.getDraw(gid)
-  if spr and spr.quads and spr.quads[0] and (ex.gen3SpriteReady==nil or ex.gen3SpriteReady(gid)) then return {spr=spr,gid=gid} end
+  if spr and spr.quads and spr.quads[0] and (ex.gen3SpriteReady==nil or ex.gen3SpriteReady(gid)) then return {spr=spr,gid=gid,waiting=waiting} end
  end
  local Fx=eng('src.core.game3.field_effects')
  local sheet=Fx.loadSheet and Fx.loadSheet('fly_bird',64,64,5)
  if sheet and sheet.image and sheet.quads and sheet.quads[0] then
-  return {spr={image=sheet.image,quads=sheet.quads,frameCount=sheet.frames or 1,inanimate=true},bird=true}
+  return {waiting=waiting,spr={image=sheet.image,quads=sheet.quads,frameCount=sheet.frames or 1,inanimate=true},bird=true}
  end
  return nil
 end
@@ -578,12 +558,10 @@ local function stepRider(s,dt)
  if not e then return end
  local T=s.phase=='fly' and s.T or s.phase=='mount' and Path.MOUNT or Path.DISMOUNT
  local mult,glide=Path.beatRate(s.phase,s.t,T,s.h or 0,s.H)
- local cycle
- if e.durations then cycle=0;for _,d in ipairs(e.durations)do cycle=cycle+d end;cycle=cycle/60
- else cycle=M.BEAT_CYCLE*math.sqrt(Path.mountScale(e.height)) end
+ local cycle=M.BEAT_CYCLE*math.sqrt(Path.mountScale(e.height))
  s.beat=s.beat or {beat=0}
  local row=M.ROWS[s.row or 'up'] or 3
- s.col=Path.beatStep(s.beat,dt,{mult=mult,glide=glide,cycle=cycle,frames=e.frames,durations=e.durations,
+ s.col=Path.beatStep(s.beat,dt,{mult=mult,glide=glide,cycle=cycle,frames=e.frames,
   glideFrame=e.glide and e.glide[row+1] or 0})
  local y=s.pose and s.pose.mon[2] or 0
  local climb=(s.lastY and dt>0) and (y-s.lastY)/dt or 0

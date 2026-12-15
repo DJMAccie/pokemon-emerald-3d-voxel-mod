@@ -44,6 +44,7 @@ return function(game)
  local lib=export and export.lib
  local Fly=lib and lib.require('Gen3FlyOver')
  assert(Fly,'Gen3FlyOver is not in this mod copy')
+ if os.getenv('EM_NOMODELS') then export.sheets.get=function()end end -- as without Stadium 2 and Colosseum: the icon of the menu
  local level=os.getenv('EM_FLIGHT_OFF') and 0 or (tonumber(((dofile(os.getenv('EM_LEVELS')) or {})[1])) or 4)
  if C then C.setLevel(level,game);C.yaw=tonumber(os.getenv('EM_YAW')) or 0 end
  if os.getenv('EM_FLIGHT_OVERHEAD') then Fly.YAW_FOLLOW=false end

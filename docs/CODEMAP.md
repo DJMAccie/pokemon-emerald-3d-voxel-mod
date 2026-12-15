@@ -97,8 +97,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `FlyMotion` 60: Gen 1 Fly choreography
 - `Gen3FlyGround` 962: Gen3FlyGround
   - eng@20 now@21 note@22 fill@26 fillAt@46 placement@58 origins@65 fullView@79 packFloats@97 state@107 chunkKey@108 begin@109 release@140 done@145 mapReady@147 guardRetain@159 pairReady@175 pause@184 treeShape@190 survey@204 mapAt@269 fillKind@280 fillTop@294 topAt@301 spread@316 reliefStep@351 offset@403 emit@409 wall@430 walls@440 buildCells@456 prepareBuildings@478 addTree@494 mapCell@519 fillCell@543 buildTrees@556 releaseTrees@574 planChunk@578 step@661 coverage@789 cutPart@802 cut@823 seaPair@848 refreshSea@855 seaMesh@886 warm@907 draw@911
-- `Gen3FlyOver` 1044: Gen3FlyOver
-  - eng@36 now@37 note@38 slow@40 active@45 frame@46 hidesPlayer@52 hidesFollowers@53 state@54 size@56 sectionTable@58 regionCentre@70 layout@79 place@86 worldFrom@102 groundMaps@111 supported@123 flyers@134 bakedSprite@142 modelSprite@167 mountSprite@200 segRectDist@227 fullMap@239 allocBands@248 carpetPlan@260 cutBand@286 applyCut@313 buildRows@316 cutRect@371 carpetStep@377 releaseCarpet@411 restorePlayer@422 computePose@426 swap@478 showPopup@490 finish@494 abort@511 start@528 whiteAt@565 slice@570 stepRider@575 groundStep@596 update@612 focus@656 upFor@660 camera@666 fog@694 sea@705 drawGround@720 facingFor@747 flap@752 shadow@760 drawRider@778 cloudImage@847 overlay@871 warm@910 prewarm@926 prewarmStep@937 install@949 plan@1027 eligible@1033
+- `Gen3FlyOver` 1022: Gen3FlyOver
+  - eng@36 now@37 note@38 slow@40 active@45 frame@46 hidesPlayer@52 hidesFollowers@53 state@54 size@56 sectionTable@58 regionCentre@70 layout@79 place@86 worldFrom@102 groundMaps@111 supported@123 modelSprite@140 mountSprite@179 segRectDist@207 fullMap@219 allocBands@228 carpetPlan@240 cutBand@266 applyCut@293 buildRows@296 cutRect@351 carpetStep@357 releaseCarpet@391 restorePlayer@402 computePose@406 swap@458 showPopup@470 finish@474 abort@491 start@508 whiteAt@545 slice@550 stepRider@555 groundStep@574 update@590 focus@634 upFor@638 camera@644 fog@672 sea@683 drawGround@698 facingFor@725 flap@730 shadow@738 drawRider@756 cloudImage@825 overlay@849 warm@888 prewarm@904 prewarmStep@915 install@927 plan@1005 eligible@1011
 - `Gen3FlyPath` 152: Gen3FlyPath
 - `TourMode` 296: Tour
 ### Battle
@@ -188,13 +188,13 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `flyers` 170: Ambient flyers: a few peaceful birds crossing the sky over routes and towns. Plain billboard rows (not in
 - `followers` 126: Followers trace cells really traversed by the native player. Replacing the player's graphics leaves scripts, c
 - `identity` 59: Visible spawns keep one host-selected identity through drawing, battle and capture. No protocol extension or c
-- `init` 433: Native FireRed adapter. Rules use the same public settings as Gen1/Gen2; all map movement and battle/capture b
-- `presentation` 123: Native nine-frame art and presentation variants. Variants are baked sheets, so every renderer consuming OwSpri
+- `init` 438: Native FireRed adapter. Rules use the same public settings as Gen1/Gen2; all map movement and battle/capture b
+- `presentation` 171: Native nine-frame art and presentation variants. Variants are baked sheets, so every renderer consuming OwSpri
 - `rules` 23: Pure option semantics shared by local and remote native simulation.
 - `settings` 25: All generations publish the same keys. Only the Gen3 overworld art default changes; the battle scene is never 
 - `sheet_sizes` 38: Size of every Pokemon in the overworld: {world units per model unit, longest side in world units}, by National
 - `sheet_worker` 190: The thread of sheets.lua: nine large renders of a Pokemon model -> one sheet of small sprites.
-- `sheets` 173: The overworld sprites: nine-row sheets made on this computer from the player's own 3D models.
+- `sheets` 185: The overworld sprites: nine-row sheets made on this computer from the player's own 3D models.
 - `InGameOptions` 82: Native options adapters. Each mod ships its own copy and supplies only its own public schema; no other mod or 
 - `shared_simulation` 72: Host-only simulation for maps occupied by a guest. It reads map data without loading that map into the host's 
 

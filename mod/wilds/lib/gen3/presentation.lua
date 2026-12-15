@@ -7,33 +7,90 @@ return function(mod,Actors,Sheets)
  local cache,nextId={},Actors.base+10000
  local P={}
  P.sheets=Sheets
- local function imageAt(path)
-  local bytes=mod:read(path);if not bytes then return end
-  local ok,img=pcall(function()return love.graphics.newImage(love.filesystem.newFileData(bytes,path))end)
-  if ok then img:setFilter('nearest','nearest');return img end
- end
- local function register(key,image,w,h,rows,anchorX,anchorY)
-  if not image then return end
-  local iw,ih=image:getDimensions()
-  local outW,outH=w,h
-  if anchorY then outH=math.max(h,math.ceil(h+16-anchorY));outW=math.max(w,math.ceil(2*math.max(anchorX,w-anchorX)))end
-  local c=love.graphics.newCanvas(outW,outH*9)
-  love.graphics.push('all');love.graphics.setCanvas(c);love.graphics.clear(0,0,0,0);love.graphics.setColor(1,1,1,1)
-  for i,row in ipairs(rows)do
-   love.graphics.setScissor(0,(i-1)*outH,outW,outH)
-   love.graphics.draw(image,love.graphics.newQuad(0,row*h,w,h,iw,ih),anchorX and outW/2-anchorX or 0,(i-1)*outH+(anchorY and outH-anchorY or 0))
+ -- Who does not swim: it flies or floats over the water, or walks on it (Surskit). By National Dex number.
+ local OVER_WATER={}
+ for _,nat in ipairs({6,12,15,17,18,22,41,42,49,50,51,63,92,93,109,110,142,144,145,146,149,164,165,166,169,187,189,193,198,200,201,207,227,
+  249,250,251,267,269,277,278,279,284,291,292,313,314,330,333,334,337,338,343,344,351,353,355,358,362,373,374,375,380,381,384,385})do OVER_WATER[nat]=5 end
+ OVER_WATER[283]=0
+ -- The part of a swimmer that is under the surface: less for who lies flat or keeps its head low.
+ local SUNK={[79]=.1,[86]=.1,[87]=.1,[118]=.1,[129]=.1,[171]=.1,[382]=.15}
+ -- A nine-row sprite (one pixel per unit of the world, for flat views) with the copy `hd` that the world draws: `n` pixels
+ -- per unit, 2 unless it is an icon. `high` = the height of the body in units.
+ local function pair(image,hd,pad,high,n)
+  n=n or 2
+  local function sprite(c,k)
+   nextId=nextId+1;local w,h=c:getDimensions();return Actors.sprite(nextId,c,w,h/9,9,pad*k),nextId
   end
-  love.graphics.pop();c:setFilter('nearest','nearest');nextId=nextId+1;Actors.sprite(nextId,c,outW,outH,9,anchorY and 0 or nil);cache[key]=nextId;return nextId
+  local spr,id=sprite(image,1);spr.high=high
+  spr.hd=sprite(hd,n);spr.hd.unit=1/n
+  return id
  end
- -- A sheet made from the 3D model (sheets.lua): the world draws `hd`, with two pixels per unit; flat views draw the sprite itself.
- local function fromModel(nat,variant,sheet)
-  local key='model:'..nat..':'..variant
-  if not cache[key]then
-   nextId=nextId+1;cache[key]=nextId
-   local spr=Actors.sprite(nextId,sheet.image,sheet.side,sheet.side,9,Sheets.PAD)
-   nextId=nextId+1;spr.hd=Actors.sprite(nextId,sheet.hd,sheet.side*2,sheet.side*2,9,Sheets.PAD*2)
+ -- Draw nine rows of w x h pixels with paint(row, its top); nil when it fails.
+ local function nine(w,h,paint)
+  local c=love.graphics.newCanvas(w,h*9);c:setFilter('nearest','nearest')
+  love.graphics.push('all')
+  local ok=pcall(function()
+   love.graphics.reset();love.graphics.setCanvas(c);love.graphics.clear(0,0,0,0)
+   for i=0,8 do love.graphics.setScissor(0,i*h,w,h);paint(i,i*h)end
+  end)
+  love.graphics.pop()
+  return ok and c or nil
+ end
+ -- The sprite of the mod made from the 3D model (sheets.lua); nil,true while it is on its way.
+ local function fromModel(nat,shiny,flying)
+  local sheet,busy=Sheets.get(nat,shiny,nil,flying);if not sheet then return nil,busy end
+  cache[sheet]=cache[sheet]or pair(sheet.image,sheet.hd,Sheets.PAD,sheet.high)
+  return cache[sheet]
+ end
+ -- No 3D model (no Stadium 2 or Colosseum): the icon of the Pokemon menu, as large as the Pokemon is.
+ local FRAME={[0]=0,0,0,1,0,1,0,1,0}
+ local function fromIcon(species,nat)
+  local key='icon:'..species;if cache[key]~=nil then return cache[key]end
+  cache[key]=false
+  local icon=Pokemon.icon and Pokemon.icon(species);if not icon then return false end
+  local w,h=icon.w,icon.h
+  local function at(i)return icon.quads[FRAME[i]]or icon.quads[0]end
+  local plain=nine(w,h,function(i,y)love.graphics.draw(icon.image,at(i),0,y)end);if not plain then return false end
+  local data=plain:newImageData();plain:release()
+  local l,r,top,feet=w,0,h,0
+  for y=0,h*4-1 do for x=0,w-1 do
+   local _,_,_,a=data:getPixel(x,y)
+   if a>.5 then local row=y%h;l,r,top,feet=math.min(l,x),math.max(r,x+1),math.min(top,row),math.max(feet,row+1)end
+  end end
+  data:release();if r<=l then return false end
+  -- The world draws the pixels of the icon themselves, larger or smaller, so that they stay square.
+  local k=math.max(.45,Sheets.span(nat)/math.max(r-l,feet-top)) -- units per pixel of the icon
+  local function bake(z)
+   local side=math.ceil(w*z)
+   return nine(side,side,function(i,y)love.graphics.draw(icon.image,at(i),math.floor((w-l-r)/2*z),y+side-feet*z,0,z,z)end)
   end
+  local image,hd=bake(k),bake(1)
+  if image and hd then cache[key]=pair(image,hd,0,(feet-top)*k,1/k)end
   return cache[key]
+ end
+ -- The same Pokemon in the water (the body sinks, with a light line where it meets the surface) or above it.
+ local foam
+ local function overWater(nat,gid,lift)
+  local key='water:'..gid;if cache[key]then return cache[key]end
+  local land=Actors.sprites[gid];local pad=land.groundPadding
+  local sink=lift and-lift or math.max(2,math.floor((land.high or 16)*(SUNK[nat]or .3)+.5))
+  local n=1/land.hd.unit
+  foam=foam or love.graphics.newShader('vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) { return vec4(color.rgb, step(.5, Texel(tex, tc).a)); }')
+  local function bake(spr,unit)
+   local line=math.max(1,math.floor(unit+.5)) -- pixels of the light line
+   local down=math.floor((pad+sink)*unit+.5);local w,h=spr.width,spr.height+math.max(0,-down)
+   return nine(w,h,function(i,y)
+    local top=y+h-spr.height+down
+    if lift then love.graphics.draw(spr.image,spr.quads[i],0,top);return end
+    love.graphics.setScissor(0,y,w,h-line);love.graphics.draw(spr.image,spr.quads[i],0,top)
+    love.graphics.setScissor(0,y+h-line,w,line);love.graphics.setShader(foam);love.graphics.setColor(.87,.95,1)
+    for x=-line,line,line do love.graphics.draw(spr.image,spr.quads[i],x,top)end
+    love.graphics.setShader();love.graphics.setColor(1,1,1)
+   end)
+  end
+  local image,hd=bake(land,1),bake(land.hd,n)
+  if not (image and hd)then return gid end
+  cache[key]=pair(image,hd,0,nil,n);return cache[key]
  end
  -- Nothing to see yet: the sheet is on its way.
  local function blank()
@@ -43,31 +100,22 @@ return function(mod,Actors,Sheets)
   return cache.blank
  end
  function P.ready(gid)return gid~=nil and gid~=cache.blank end
+ -- Does this Pokemon show the sheet with its wings out when it is over water?
+ function P.flies(nat)return OVER_WATER[nat]~=nil end
  -- `flying`: the sprite for a bird in the sky (wings out, sheets.lua)
  function P.sprite(species,terrain,shiny,flying)
   species=tonumber(species);if not species then return end
-  local style=mod.options:get('sprite_style')or'pokemmo'
-  local variant=shiny and 'shiny'or'normal'
   local water=terrain=='water' and mod.options:get('water_spawns')=='swimming_sprites'
-  local key=species..':'..style..':'..variant..':'..tostring(water)
+  if mod.options:get('sprite_style')=='pokedex' and not water then return Actors.front(species)end
   local nat=Pokemon.national and Pokemon.national(species)or species
-  if style=='pokemmo' and not water then
-   local sheet,busy=Sheets.get(nat,shiny,nil,flying)
-   if sheet then return fromModel(nat,flying and variant..'-fly'or variant,sheet)elseif busy then return blank()end
+  local lift=water and OVER_WATER[nat]
+  local gid,busy=fromModel(nat,shiny,flying or lift)
+  if not gid then
+   if busy then return blank()end
+   gid=fromIcon(species,nat)
   end
-  if cache[key]then return cache[key]end
-  if water then
-   for _,kind in ipairs({'swimming','levitates'})do
-    local img=imageAt(("wilds/assets/water_runtime/%s/%03d-%s.png"):format(kind,nat,variant))
-    if img then return register(key,img,16,16,{0,1,2,3,3,4,4,5,5})end
-   end
-  end
-  if style=='pokedex' then cache[key]=Actors.front(species);return cache[key]end
-  if style=='pokemmo' then
-   local img=imageAt(("wilds/assets/hgss/%d-%s-9.png"):format(nat,variant))or imageAt(("wilds/assets/hgss/%d-normal-9.png"):format(nat))
-   if img then return register(key,img,32,32,{0,1,2,3,4,5,6,7,8})end
-  end
-  cache[key]=Actors.front(species);return cache[key]
+  if not gid then return Actors.front(species)end
+  return water and overWater(nat,gid,lift)or gid
  end
  local shader
  function P.apply(row,game)
@@ -113,7 +161,7 @@ return function(mod,Actors,Sheets)
     return Actors.sprite(nextId,c,w,h,9,hidden and 0 or spr.groundPadding,not hidden and spr.frameCount==9 and spr.groundPaddingByFrame or nil),nextId
    end
    local made,id=variant(source,1)
-   if made and source.hd then made.hd=variant(source.hd,2)end
+   if made and source.hd then made.hd=variant(source.hd,1/source.hd.unit);made.hd.unit=source.hd.unit end
    cache[key]=id or gid
   end
   row.graphicsId=cache[key]

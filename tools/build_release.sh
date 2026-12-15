@@ -20,9 +20,8 @@ mkdir -p "$W/$ID"
 git -C "$E" archive HEAD mod | tar -x -C "$W/$ID" --strip-components=1 \
   --exclude='tests' --exclude='tools' --exclude='.gitignore' --exclude='.modkitignore'
 find "$W/$ID" -name '*.md' ! -name 'THIRD_PARTY_NOTICES.md' ! -name 'NOTICE.md' ! -name 'README.md' -delete
-# mod/.gitignore keeps these two out of git; without them Fly has no sheets and no world fill.
+# mod/.gitignore keeps this out of git; without it Fly has no world fill.
 rsync -a --exclude __pycache__ --exclude .DS_Store "$E/mod/assets/" "$W/$ID/assets/"
-rsync -a --exclude __pycache__ --exclude .DS_Store "$E/mod/wilds/assets/" "$W/$ID/wilds/assets/"
 cp "$E/LICENSE" "$W/$ID/LICENSE"
 rm -f "$OUT"; (cd "$W" && zip -qr -X "$OUT" "$ID" -x '*.DS_Store')
 echo "$OUT $(du -h "$OUT" | cut -f1)"

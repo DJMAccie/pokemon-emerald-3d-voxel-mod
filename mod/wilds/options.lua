@@ -26,11 +26,7 @@
 --                       enable_wander, enable_aggressive, enable_hidden,
 --                       dev_overlay
 --
--- Pokemon size is not a separate option: it is tied to Sprite Style.
---   GSC sprites (followers)   -> Classic (one-tile 16x16 presentation)
---   HGSS sprites (pokemmo)    -> True Size (larger relative species sizes)
---   Pokedex sprites           -> Classic
---   PMDCollab sprites         -> Native imported geometry (variable size)
+-- Pokemon size is not a separate option: it follows the Pokedex length (lib/gen3/sheet_sizes.lua).
 
 return {
   -- ------- Core gameplay
@@ -45,11 +41,12 @@ return {
     key = "sprite_style",
     label = "Sprite Style",
     type = "choice",
-    default = "followers",
+    default = "pokemmo",
     choices = {
-      { "Poke Followers / GSC", "followers" },
+      { "3D Model Sprites", "pokemmo" },
+      { "Pokedex", "pokedex" },
     },
-    description = "Overworld sprite style for wild Pokemon and followers. Water Pokemon use Swimming or Levitates sprites when available.",
+    description = "Overworld sprite style for wild Pokemon and followers. The 3D Model Sprites are made on your computer from your own ROMs, in the size of the Pokedex; without a 3D model you see the menu icon.",
   },
   {
     key = "sprite_fade",

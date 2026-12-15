@@ -345,9 +345,10 @@ return function(mod)
  -- Have the sprites of this place ready before its Pokemon come in sight: the party first, then who lives here.
  local FLY=19 -- the move
  local function prefetch(g)
-  Sheets.forget();if(get('sprite_style')or'pokemmo')~='pokemmo'then return end
+  Sheets.forget();if get('sprite_style')=='pokedex'then return end
   local function want(species,shiny,flying)
-   species=tonumber(species);local nat=species and Pokemon.national(species);if nat then Sheets.get(nat,shiny,true,flying)end
+   species=tonumber(species);local nat=species and Pokemon.national(species)
+   if nat then Sheets.get(nat,shiny,true,flying=='water'and Presentation.flies(nat)or flying==true)end
   end
   for _,mon in ipairs(g.session and g.session.party or{})do
    local shiny=SummaryData.isShiny(mon);want(mon.species,shiny)
@@ -355,11 +356,15 @@ return function(mod)
   end
   Encounter.ensureLoaded();local t=Encounter.tableFor(Map.current)or{}
   for _,kind in ipairs({'land','grass','water'})do
-   local area=(kind~='water'or get('water_spawns')~='swimming_sprites')and t[kind]or{}
-   for _,entry in ipairs(area.slots or area.mons or area)do if type(entry)=='table'then want(entry.species or entry[1])end end
+   local area=t[kind]or{}
+   for _,entry in ipairs(area.slots or area.mons or area)do if type(entry)=='table'then
+    want(entry.species or entry[1],false,kind)
+   end end
   end
   for _,species in ipairs(get('town_pokemon')and ambientPool()or{})do want(species)end
-  for _,row in ipairs(extraRows(Map.current,'land')or{})do Sheets.get(row[1],false,true)end
+  for _,kind in ipairs({'land','water'})do
+   for _,row in ipairs(extraRows(Map.current,kind)or{})do Sheets.get(row[1],false,true,kind=='water'and Presentation.flies(row[1]))end
+  end
  end
  local function signature()
   local keys={'enabled','spawn_density','water_spawns','cave_spawns','town_pokemon','enable_idle','enable_wander','enable_aggressive','enable_hidden'}

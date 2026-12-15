@@ -37,7 +37,12 @@ return function(mod)
  end
  local function keep(name,data)
   local side=data:getWidth()/3
-  sheets[name]={hd=half(data,0,side*2,side*18),image=half(data,side*2,side,side*9),side=side}
+  local high=0 -- of the body, in the three standing rows
+  for row=0,2 do for y=0,side-high-1 do
+   local full=false;for x=side*2,side*3-1 do local _,_,_,a=data:getPixel(x,row*side+y);if a>.5 then full=true;break end end
+   if full then high=side-y;break end
+  end end
+  sheets[name]={hd=half(data,0,side*2,side*18),image=half(data,side*2,side,side*9),side=side,high=high-M.PAD}
   return sheets[name]
  end
  local function saved(name)
@@ -172,6 +177,8 @@ return function(mod)
   end
   job.inst:release();channel('jobs'):push({name=job.name,images=job.images});away=away+1;job=nil
  end
+ -- The longest side of a Pokemon in the world, in units
+ function M.span(nat)return Sizes[nat]and Sizes[nat][2]or 24 end
  function M.waiting()return #queue+(job and 1 or 0)+away end
  return M
 end
