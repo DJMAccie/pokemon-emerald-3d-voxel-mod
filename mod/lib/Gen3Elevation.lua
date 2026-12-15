@@ -2,7 +2,12 @@
 local V=...
 local Levels=V.require('TerrainLevels')
 local Pairs=V.require('Gen3Tilesets')
-local cache=setmetatable({},{__mode='k'})
+local cache,recent={},{}
+local KEEP=64 -- fields kept; the engine holds every visited layout for good, so weak keys free nothing
+local function keep(l,f)
+ if not cache[l] then recent[#recent+1]=l;if #recent>KEEP then cache[table.remove(recent,1)]=nil end end
+ cache[l]=f;return f
+end
 local M={}
 local okP,PinData=pcall(V.require,'Gen3PinData')
 if not okP then PinData=nil end
@@ -122,7 +127,7 @@ function M.field(def)
    end
    if gone and ground and ground<c0.height then for _,c in ipairs(group)do c.height,c.pin,c.object=ground,ground,nil end;M.goneObjects=(M.goneObjects or 0)+#group end
   end end
-  M.classes[def.id]=f.classes;cache[l]=f;return f
+  M.classes[def.id]=f.classes;return keep(l,f)
  end
  local drop={[0x38]={1,0},[0x39]={-1,0},[0x3A]={0,-1},[0x3B]={0,1}}
  local pins
@@ -402,7 +407,7 @@ function M.field(def)
  end
  if userPins then sparse.finish(M,def,l,userPins,f,Levels,shapes,spec,behaviors,pins) end
  f.signature=signature
- cache[l]=f;return f
+ return keep(l,f)
 end
 function M.cell(def,x,y)
  local f=M.field(def);return f and f.cells[Levels.key(x,y)]
@@ -596,5 +601,5 @@ function M.lift(vertices,start,height,back)
   if back then v[3]=v[3]+height end
  end
 end
-function M.invalidate()cache=setmetatable({},{__mode='k'})end
+function M.invalidate()cache,recent={},{}end
 return M

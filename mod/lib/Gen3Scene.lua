@@ -391,7 +391,7 @@ local function build(req,cache,previous)
  local x0,z0,x1,z1=req.x0,req.z0,req.x1,req.z1
  firstArea=M.NEAR~=nil and req.budget~=nil and req.radius==M.NEAR and not cam.battle and not replay and not req.upgrade
  cache.firstAreaBuilt=firstArea
- V.require('Gen3Objects').newBuild();V.require('Gen3Mass').newBuild();V.require('Gen3Terrain').newBuild();V.require('Gen3Planter').newBuild()
+ V.require('Gen3Objects').newBuild();V.require('Gen3Mass').newBuild();V.require('Gen3Terrain').newBuild();V.require('Gen3Planter').newBuild();V.require('Gen3ObliqueWall').newBuild()
  local M=cache -- Publish geometry and its metadata together, never halfway.
  local marks={};cache.buildTimes=marks
  local CamClear=V.require('Gen3CamClear');cache.solid=CamClear.new() -- (solid tops for the camera arm, see Gen3CamClear)
@@ -2572,7 +2572,6 @@ function M.draw(game,vw,vh,cam)
  if atmosphere.kind(atmosphereMap)=="forest" then V.require("DayNight").applyRig(false) end
  R.orbitGround=M.groundAt(cx,cz-camBack+8-.001,Player.elevation)
  R.viewProjection(cx,cz,vw,vh)
- R.orbitGround=nil
  savedCanvas=love.graphics.getCanvas();love.graphics.push('all');saved=true
  if not plate and built and Shadow.begin(cx,cz,vw,vh) then
   local room=not cam.battle and Interior.forMap(def,3) or nil
@@ -2594,7 +2593,9 @@ function M.draw(game,vw,vh,cam)
  if flying then R.fog=Fly.fog(background,R.fog,cx,cz)end
  R.glassNight=(not indoor) and V.require('DayNight').windowLight() or 0
  R.glassMask=nil
- if not R.beginScene(renderWidth,renderHeight,cx,cz,vw,vh,background,'firered') then M.restore();return false end
+ local begun=R.beginScene(renderWidth,renderHeight,cx,cz,vw,vh,background,'firered')
+ R.orbitGround=nil -- only now: beginScene works the camera out again
+ if not begun then M.restore();return false end
  R.battleOcclusion(nil)
  if plate then
   if plate.image then R.backdrop(plate.image,plate.offset)end
