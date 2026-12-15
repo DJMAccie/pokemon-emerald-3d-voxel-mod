@@ -102,7 +102,7 @@ while :; do
   fi
   H2=$(holder)
   if [ "$H2" = "$H" ]; then
-    if [ -n "$NEW" ]; then NEW=; [ -n "$HF" ] && continue; fi   # a clone made beside a holder: sync again once its files are free
+    if [ -n "$NEW" ]; then NEW=; { [ -n "$HF" ] || [ "$CLONE" != "$MAIN" ]; } && continue; fi   # made beside a holder, or from an engine's base profile with old mods: sync again
     break
   fi
   # the lock changed hands while copying: the new holder's files may be test files

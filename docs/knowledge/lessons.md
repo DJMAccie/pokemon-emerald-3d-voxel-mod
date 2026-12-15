@@ -334,3 +334,7 @@ Fix: Widen the field of view (Gen3Battle.fit returns fov), keep the distance.
 ### L-114 Judge a battle picture at the moment the text is on screen
 Cause: The trainer on the bottom edge looked right in one frame, but the text ran through the face and the cut showed while the trainer walked out.
 Fix: Take a picture every 20 frames of the battle start (tools/drivers/em_review_trainer_driver.lua), in a narrow and a wide window.
+
+### L-115 QA_ENGINE: first run on a fresh copy tests an old mod
+Cause: A fresh p5-p8 copy is cloned from the engine's base profile, which holds old mods; only an existing copy was synced from main QA.
+Fix: tools/qa_tryp.sh syncs the mods after every clone with QA_ENGINE. If a test shows old behaviour, compare the mod files in the copy first.

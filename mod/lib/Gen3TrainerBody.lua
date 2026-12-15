@@ -3,13 +3,15 @@
 local V=...
 local M={}
 local art,images=V.data('trainer_bodies'),{}
-local W,H=art.w,art.h
-local SHADE={{0,0,0,.28},rx=20,ry=3.5}
+local W=art.w
+local GROUND=105 -- the feet, in pixels under the top of the old back picture
+local SHADE={{0,0,0,.28},rx=25,ry=3.5}
 
 -- One picture per gender: the frames under each other.
 local function body(gender)
  local frames=art[gender]
  if not frames or images[gender] then return images[gender] end
+ local H=frames.h
  local data=love.image.newImageData(W,H*(#frames+1))
  local rgb={}
  for k,hex in pairs(art.pal) do local n=tonumber(hex,16);rgb[k]={math.floor(n/65536)/255,math.floor(n/256)%256/255,n%256/255} end
@@ -38,8 +40,9 @@ function M.draw(player,canvas,vw,vh,original,...)
   x=x+ox*(ox<0 and math.max(1,(112+mx)/120) or math.max(1,(192+mx)/240))-ox
   G.push('all');G.origin();G.setScissor();G.setCanvas(canvas);G.scale(k);G.translate(mx,my)
   if under then
+   y=y+GROUND-64-art[gender].h
    local _,fy=quad:getViewport();local f=fy/64
-   G.setColor(SHADE[1]);G.ellipse('fill',x+(art[gender].feet[f] or 32),y+64+H-2,SHADE.rx,SHADE.ry);G.setColor(1,1,1,1)
+   G.setColor(SHADE[1]);G.ellipse('fill',x+(art[gender].feet[f] or 32),y+62+art[gender].h,SHADE.rx,SHADE.ry);G.setColor(1,1,1,1)
    if under.quads[f] then draw(under.image,under.quads[f],x,y+64) end
   else y=160+my-64 end
   draw(image,quad,x,y)
