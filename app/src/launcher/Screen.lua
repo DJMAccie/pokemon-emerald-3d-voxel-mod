@@ -43,8 +43,8 @@ function Screen:button(id, label, right, y, strong, w)
   if strong and self.focus == id then color(t.button); love.graphics.rectangle("line", x - 2.5, y - 2.5, w + 5, h + 5) end
 end
 
--- rows: { id, name, hint, state = "missing"|"busy"|"ready", status, wrong }; play: may the game start?; complete: no more ROMs to ask for.
-function Screen:draw(rows, fill, play, complete)
+-- rows: { id, name, hint, state = "missing"|"busy"|"ready", status, wrong }; play: may the game start?; complete: no more ROMs to ask for; newer: a version to get.
+function Screen:draw(rows, fill, play, complete, newer)
   local W, H = love.graphics.getDimensions()
   local s = math.max(1, math.floor(math.min(W / 480, H / 340)))
   local w, h, t = W / s, H / s, self.theme
@@ -75,6 +75,7 @@ function Screen:draw(rows, fill, play, complete)
   color(t.line); love.graphics.rectangle("fill", left, y, column, 1)
   if play then self:button("play", "Play", right, y + 14, true, column)
   elseif not wide then self:text(drop, left, y + 16, t.ink) end
+  if newer then self:button("newer", "Get version " .. newer, right, top + 4) end
   local small = math.max(1, s - 1)
   love.graphics.scale(small / s)
   for i, line in ipairs(CREDIT) do self:text(line, 16, H / small - 24 - (#CREDIT - i) * 17, t.soft) end

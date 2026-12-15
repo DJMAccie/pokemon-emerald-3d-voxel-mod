@@ -8,6 +8,7 @@ local FilePicker = require("src.core.FilePicker")
 local RequiredImports = require("src.mods.RequiredImports")
 local RomArchive = require("src.import.RomArchive")
 local RomSources = require("src.import.RomSources")
+local Newer = require("src.launcher.Newer")
 local MOD = "mods/emerald_3d_voxel_mod"
 local Colosseum = require("mods.emerald_3d_voxel_mod.models.hoenn.job")
 local MB = 1024 * 1024
@@ -36,6 +37,7 @@ function Importer.new(onDone, opts)
   if self.opts.launcher then
     if not self.ready then self:again() end
     Colosseum.start()                       -- goes on with a disc that was not finished
+    Newer.ask()
   end
   return self
 end
@@ -171,6 +173,7 @@ function Importer:update(dt)
     if stadium.wait < 0 then stadium.run() end
   end
   if self.disc and self.disc() then self.disc = nil end
+  self.newer = self.newer or Newer.version(self.manifest.version)
   local models = Colosseum.state()
   if models ~= self.models then
     self.models = models
@@ -207,11 +210,12 @@ function Importer:draw()
       hint = models and "You can play while this goes on." or "Optional: 3D models for Hoenn." },
   }
   for _, row in ipairs(rows) do row.wrong = self.wrong[row.id] end
-  self.screen:draw(rows, self.ready and 1 or busy.emerald and self.progress or 0, self.ready and not next(busy), self.ready and self.stadium and (models or self.hoenn > 0))
+  self.screen:draw(rows, self.ready and 1 or busy.emerald and self.progress or 0, self.ready and not next(busy), self.ready and self.stadium and (models or self.hoenn > 0), self.newer)
 end
 
 function Importer:press(id)
   if not id or self.jobs[id] then return end
+  if id == "newer" then return love.system.openURL(Newer.PAGE) end
   if id == "play" then return self.ready and not next(self.jobs) and self.onDone("emerald") end
   local path = KINDS[id] and FilePicker.open("Choose your " .. KINDS[id].label .. " ROM", KINDS[id])
   if path then self:startPath(path, id) end
