@@ -29,6 +29,15 @@ AS="$HOME/Library/Application Support"
 MAIN="$AS/pokemon-love2d-rseqa"
 # QA_SRC: take the named files from this tree instead of the mod source (a QA-only probe build)
 E="$(cd "$(dirname "$0")/.." && pwd)"; M=${QA_SRC:-$E/mod}
+# Without QA_ENGINE the game is the installed app: its newest updates/ payload, Petya's version (the source checkout in
+# gen1recomp/ only supplies tests/drivers/util.lua). QA_ENGINE=gen1recomp-0.4.13 runs that source folder instead, on the
+# bare runtime of tools/engine/runtime.sh. It gets its own profile copies p5..p8 (the drivers only accept -p<digit>),
+# because a newer engine may rewrite the imported ROM data and options it boots.
+ENG=${QA_ENGINE:-gen1recomp}; case "$ENG" in /*) ;; *) ENG="$E/$ENG";; esac
+[ -f "$ENG/main.lua" ] || { echo "no engine in $ENG"; exit 2; }
+BASE=0; CLONE=$MAIN; GAME=(/Applications/gen1recomp.app/Contents/MacOS/love .)
+[ -z "${QA_ENGINE:-}" ] || { BASE=4; GAME=("$("$E/tools/engine/runtime.sh")" --fused "$ENG"); CLONE="$MAIN-$(basename "$ENG")"
+  [ -d "$CLONE" ] || { echo "no base profile for this engine: run tools/engine/base.sh $(basename "$ENG") <Emerald ROM>"; exit 2; }; }
 LIMIT=${QA_LIMIT:-360}; [ "$LIMIT" -gt 400 ] && LIMIT=400
 COPIES=4; GAMES=4
 # a bare name is a lib file; a name with a slash is a path under the mod root
@@ -57,8 +66,10 @@ while [ -z "$N" ]; do
   done
   [ -z "$N" ] && sleep 2
 done
-ID=pokemon-love2d-rseqa-p$N
+ID=pokemon-love2d-rseqa-p$((N+BASE))
 QI="$AS/$ID"
+# a copy last booted by another engine starts again as a fresh clone
+[ "$BASE" = 0 ] || [ "$(cat "$QI/.tryp_engine" 2>/dev/null)" = "$(basename "$ENG")" ] || rm -rf "$QI"
 # a game still running on this copy is an orphan of a crashed try
 for p in $(pgrep -x love); do ps eww -p $p 2>/dev/null | grep -q "POKEPORT_IDENTITY=$ID\( \|$\)" && { kill $p; sleep 1; kill -9 $p 2>/dev/null; }; done
 # 2. main QA's current mods, minus what a qa_try.sh holds swapped in.
@@ -83,7 +94,7 @@ while :; do
   for f in $DIRTY; do has "$f" "$FILES" || { has "$f" "$HF" && wait_for=$f; }; done
   [ -n "$wait_for" ] && { sleep 3; continue; }
   if [ -n "$NEW" ]; then
-    rm -rf "$QI" "$QI.tmp"; cp -Rc "$MAIN" "$QI.tmp" 2>/dev/null || cp -R "$MAIN" "$QI.tmp"; mv "$QI.tmp" "$QI"
+    rm -rf "$QI" "$QI.tmp"; cp -Rc "$CLONE" "$QI.tmp" 2>/dev/null || cp -R "$CLONE" "$QI.tmp"; mv "$QI.tmp" "$QI"
     DIRTY="$DIRTY $HF"                              # cloned with them in: not clean yet
   else
     EX=(); for f in $HF; do EX+=(--exclude "/emerald_3d_voxel_mod/lib/$f"); done
@@ -99,7 +110,7 @@ while :; do
   NEW=
 done
 # 3. the files under test
-echo "$FILES" > "$QI/.tryp_swapped"
+echo "$FILES" > "$QI/.tryp_swapped"; basename "$ENG" > "$QI/.tryp_engine"
 for f in $FILES; do mkdir -p "$(dirname "$QI/mods/emerald_3d_voxel_mod/$(rel "$f")")"; cp "$M/$(rel "$f")" "$QI/mods/emerald_3d_voxel_mod/$(rel "$f")"; done
 # 4. room for one more game, then boot under the setup lock
 while :; do
@@ -121,14 +132,15 @@ open(p,'wb').write(s)
 PY
 U="$AS/pokemon-love2d/updates"
 PAY=$(ls -t "$U"/gen1recomp-*.love 2>/dev/null | head -1)
+[ "$BASE" = 0 ] || { rm -rf "$QI/updates"; PAY=; }
 [ -n "$PAY" ] && { mkdir -p "$QI/updates"; cmp -s "$PAY" "$QI/updates/$(basename "$PAY")" || cp "$PAY" "$QI/updates/"; }
 caffeinate -u -t $((LIMIT+30)) >/dev/null 2>&1 &
-cd "$E/gen1recomp" || exit 1
-echo "[qa_tryp] identity $ID files $FILES" > "$OUT/run.log"
+cd "$ENG" || exit 1
+echo "[qa_tryp] identity $ID engine $([ "$BASE" = 0 ] && basename "${PAY:-app}" || basename "$ENG") files $FILES" > "$OUT/run.log"
 EM_YAW=$YAW EM_LEVELS="$OUT/levels.lua" \
   POKEPORT_DRIVER=${EM_DRIVER:-$E/tools/drivers/em_views_driver.lua} \
   SDL_MAC_BACKGROUND_APP=${QA_SDL_BG:-1} POKEPORT_BACKGROUND=${QA_BACKGROUND:-1} POKEPORT_IDENTITY=$ID POKEPORT_GAME=emerald SHOT_DIR="$OUT" \
-  EM_CASES="$OUT/cases.lua" EM_WAIT=$WAIT /Applications/gen1recomp.app/Contents/MacOS/love . >> "$OUT/run.log" 2>&1 &
+  EM_CASES="$OUT/cases.lua" EM_WAIT=$WAIT "${GAME[@]}" >> "$OUT/run.log" 2>&1 &
 G=$!
 for _ in $(seq 1 60); do grep -q "loaded mod emerald_3d_voxel_mod\|EM QA\]" "$OUT/run.log" 2>/dev/null && break; kill -0 $G 2>/dev/null || break; sleep 1; done
 rmdir /tmp/emerald-qa.setup; SETUP=

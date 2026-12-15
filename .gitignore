@@ -2,6 +2,7 @@
 
 # de engine: eigen checkout, alleen naslag
 /gen1recomp/
+/gen1recomp-*/
 
 # oude losse git-geschiedenis van mod/ en mod/models, alleen lokaal
 /archief/
