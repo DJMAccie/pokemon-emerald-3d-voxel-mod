@@ -449,10 +449,10 @@ local function build(req,cache,previous)
    end
    if ts and ts.midToSlot[mid] then
     local spec=Pairs.resolve(pair,Versions.TILESET_PAIRS)
-    local collision,regionId
+    local collision,regionId,rx,ry
     for _,region in ipairs(regions)do
      local lx,ly=cx-region.x,cy-region.y
-     if lx>=0 and ly>=0 and lx<region.w and ly<region.h then collision=region.def.midLayout:collAt(lx,ly);regionId=region.def.id;break end
+     if lx>=0 and ly>=0 and lx<region.w and ly<region.h then collision=region.def.midLayout:collAt(lx,ly);regionId,rx,ry=region.def.id,lx,ly;break end
     end
     local c={mid=mid,behavior=(require('src.core.game3.scripting.interaction_scripts').behaviors[pair] or {})[mid],collision=collision,pair=pair,nativePair=pair,cx=cx,cy=cy,ts=ts,primary=spec.primary,secondary=spec.secondary,
      shape=fillShape or Shapes.of(spec.primary,spec.secondary,mid,
@@ -479,6 +479,14 @@ local function build(req,cache,previous)
     end
     if Reef.maps[regionId] and c.primary=='general' and Reef.tiles[mid] then
      c.shape={kind='water',reef=true,level=0}
+    elseif not c.boundary and regionId and ((c.shape.seaRock and mid>=0x17A and mid<=0x17C)
+     or (pair=='general__mossdeep' and mid>=0x33B and mid<=0x33D)) then
+     -- A raised coastal ridge belongs to the cliff mesh before loose rocks are grouped.
+     local p=V.require('Gen3PinData').MAPS[regionId]
+     local k=rx..':'..ry
+     if p and p.cells and (p.arrows[k] or (p.cells[k] and not p.objects[k] and p[p.cells[k]][3]>0)) then
+      c.shape={kind='cliff',coastalRidge=true}
+     end
     end
     if c.shape and (c.shape.kind=='obwall' or c.shape.kind=='partition' or c.shape.noFurniture) then c.noFurniture=true end
     cells[cx..':'..cy]=c

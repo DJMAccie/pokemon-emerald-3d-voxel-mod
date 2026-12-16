@@ -13,9 +13,11 @@ for _,left in ipairs({0x158,0x15C,0x160,0x16A,0x16C})do
  grey[left],grey[left+1]=3,4
 end
 local brown={[0x175]=1,[0x176]=2,[0x17D]=3,[0x17E]=4}
+local mossdeep={[0x33B]=1,[0x33D]=2,[0x17D]=3,[0x17E]=4}
 function M.join(cells)
  for _,c in pairs(cells)do
   local quadrants=grey[c.mid] and grey or brown
+  if c.pair=='general__mossdeep' and c.mid==0x33B then quadrants=mossdeep end
   if c.primary=='general' and not c.boundary and quadrants[c.mid]==1 then
    local x,y=c.cx,c.cy
    local parts={c,cells[(x+1)..':'..y],cells[x..':'..(y+1)],cells[(x+1)..':'..(y+1)]}
@@ -25,7 +27,7 @@ function M.join(cells)
     if not n or n.boundary or n.pair~=c.pair or quadrants[n.mid]~=i then complete=false;break end
    end
    if complete then
-    for _,n in ipairs(parts)do n.shape={kind='water',reef=true,nativeReefFloor=true,level=n.shape.level or 0} end
+    for _,n in ipairs(parts)do n.shape={kind='water',reef=true,nativeReefFloor=true,level=quadrants==mossdeep and 0 or n.shape.level or 0} end
    end
   end
  end
