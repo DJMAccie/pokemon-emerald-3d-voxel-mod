@@ -1183,6 +1183,13 @@ local function build(req,cache,previous)
   elseif shape.kind=='rock' then
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
    if not c.stageHidden then V.require('Gen3Cave').rock(c,function(v,t,shade,anchor)quad(anchor and b.pv or b.v,anchor and b.pi or b.i,v,t,shade,anchor)end,uvFor)end
+  elseif c.pinnedStone then
+   local owner=c.pinnedStone
+   local ground=owner.mid==0x253 and 0x241 or owner.mid==0x0A3 and 0x121 or 0x071
+   plane(b.v,b.i,x,z,uvFor(ts,ground) or uv,c.base)
+   if c==owner and not c.stageHidden then
+    V.require('Gen3Blocks').stone(c,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)
+   end
   elseif shape.kind=='cliff' and c.blocks then
    M.cliffCount=M.cliffCount+1
    if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
@@ -2593,6 +2600,7 @@ function M.draw(game,vw,vh,cam)
  local background=Options.environment(indoor,indoor and nativeBackground or {.60,.79,.82,1})
  local plate=cam.battle and cam.plate
  if plate then background=plate.color end
+ if not indoor and not cam.battle and not R.debugView and tonumber(def.mapType)~=6 then background.outdoors=true end
  local S=V.require('VoxelState')
  S.level=cam.level;S.angle=math.rad(S.ANGLES_DEG[cam.level+1] or 35)
  R.canopyFacing=cam.battle or cam.level>=6

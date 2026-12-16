@@ -74,7 +74,60 @@ function Sky.region(h, horizonY)
   return edge
 end
 
+-- A seamless ring of pixel-art cumulus. Bake the lobes once, then scroll two
+-- depth layers by bearing so turning the camera never drags the sky along.
+local cloudRing
+local function clouds()
+  if cloudRing then return cloudRing end
+  local w,h=1536,128
+  local data=love.image.newImageData(w,h)
+  local seed=713
+  local function random()
+    seed=seed*16807%2147483647
+    return seed/2147483647
+  end
+  local function puff(cx,base,rx,ry,far)
+    for x=math.floor(cx-rx),math.ceil(cx+rx) do
+      local u=(x-cx)/rx
+      local top=math.sqrt(math.max(0,1-u*u))*ry
+      for y=math.ceil(base-top*.18),math.floor(base+top) do
+        if y>=0 and y<h then
+          local t=(y-base)/ry
+          local light=t+u*.36
+          local a,b=data:getPixel(x%w,y)
+          local v=light>.68 and 1 or light>.25 and .81 or light>.02 and .58 or .36
+          if far then b=math.max(b,v) else a=math.max(a,v) end
+          data:setPixel(x%w,y,a,b,0,1)
+        end
+      end
+    end
+  end
+  local function bank(x,y,r,far)
+    puff(x,y,r,r*.12,far)
+    for k=-3,3 do
+      local size=r*(.23+random()*.23)*(1-math.abs(k)*.15)
+      puff(x+k*r*.26,y+random()*r*.06,size,size*(.58+random()*.72),far)
+    end
+    puff(x+r*.86,y-1,r*.48,r*.05,far)
+    puff(x-r*1.14,y+2,r*.18,r*.05,far)
+  end
+  for i=0,27 do bank(i*55+random()*25,5+random()*11,20+random()*26,true) end
+  for i=0,13 do
+    local x=i*w/14+random()*45-20
+    bank(x,21+random()*26,24+random()*38,false)
+    bank(x+45,54+random()*36,9+random()*12,false)
+  end
+  cloudRing=love.graphics.newImage(data)
+  cloudRing:setWrap('repeat','clamp')
+  cloudRing:setFilter('linear','linear')
+  data:release()
+  return cloudRing
+end
+
 local SHADER_SRC = [[
+uniform Image cloudRing;
+uniform vec4 cloudView; // bearing, inverse focal length, wind, daylight
+uniform vec3 cloudTint;
 uniform Image ramp;     // the bands, one texel each, top of the sky first
 uniform float count;    // how many texels wide that ramp is
 uniform float edge;     // the sky's bottom, in canvas pixels
@@ -159,6 +212,17 @@ vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
   if (glowAmt > 0.0) {
     float g = glowAmt * pow(clamp(1.0 - glowD, 0.0, 1.0), 2.0);
     c = mix(c, glowColor, clamp(g, 0.0, 1.0) * 0.65);
+  }
+  if (cloudView.y > 0.0) {
+    float x=(sc.x*invSize.x-.5)*cloudView.y/invSize.x;
+    float u=cloudView.x+atan(x)*.15915494;
+    float v=atan(max(0.0,edge-sc.y)*cloudView.y*inversesqrt(1.0+x*x))*1.91;
+    float farBank=Texel(cloudRing,vec2(u-cloudView.z*.5,v)).g;
+    float nearBank=Texel(cloudRing,vec2(u-cloudView.z,v)).r;
+    float light=max(nearBank,farBank*.78);
+    float cover=max(smoothstep(.04,.33,nearBank),.54*smoothstep(.04,.33,farBank));
+    vec3 pearl=mix(vec3(.48,.69,.94),vec3(1.,.992,.91),light);
+    c=mix(c,pearl*cloudTint,cover*cloudView.w*smoothstep(.005,.12,v));
   }
   c = clamp(c * (1.0-weatherAtmosphere.x) + vec3(0.70,0.80,1.0)*weatherAtmosphere.y, 0.0, 1.0);
   return vec4(c, alpha);
@@ -400,7 +464,7 @@ function Sky.paint(w, h, sky, horizonY, cell, body, top, axis, ray)
   local weather = V.companion and V.companion.atmosphereSnapshot and V.companion:atmosphereSnapshot() or {}
   local sh = getShader()
   local function send(name,...)
-    if weather.sky and sh.hasUniform and not sh:hasUniform(name)then return end
+    if sh.hasUniform and not sh:hasUniform(name)then return end
     return sh:send(name,...)
   end
   local ramp = sh and rampFor(bands)
@@ -414,6 +478,16 @@ function Sky.paint(w, h, sky, horizonY, cell, body, top, axis, ray)
       send("axisX", axis and axis[1] or 0)
       send("axisY", axis and axis[2] or 1)
       send("useRay", ray and 1 or 0)
+      local view=sky.cloudView
+      if view and not ray and not axis then
+        local tint=DayNight.tint(true)
+        send("invSize",{1/w,1/h})
+        send("cloudRing",clouds())
+        send("cloudView",{view[1],view[2],(love.timer.getTime()%3200)/1600,.18+.78*tint[1]})
+        send("cloudTint",{tint[1],tint[2],tint[3]})
+      else
+        send("cloudView",{0,0,0,0})
+      end
       if ray then
         send("rayBase", ray.base)
         send("rayDu", ray.du)
@@ -478,6 +552,7 @@ function Sky.paint(w, h, sky, horizonY, cell, body, top, axis, ray)
 end
 
 function Sky.invalidate()
+  if cloudRing then cloudRing:release();cloudRing=nil end
   Sky.resetDeferredBody()
   if fallbackDiscShader then fallbackDiscShader:release();fallbackDiscShader=nil end
   shader = nil

@@ -65,3 +65,31 @@ mesh(function(v)
   assert(v[1]>15 and v[3]<1,'rounded the doorway jamb')
  end
 end)
+
+-- A boulder beside a cliff belongs to four matching object pins, not the cliff.
+local function boulder(broken)
+ local t={midToSlot={}}
+ local field={}
+ for i,mid in ipairs({0x253,0x254,0x25B,0x25C})do
+  local x,y=(i-1)%2,math.floor((i-1)/2)
+  t.midToSlot[mid]=i
+  field[x..':'..y]={cx=x,cy=y,ts=t,mid=mid,base=32,primary='general',pair='general__fallarbor',
+   collision=7,shape={kind='cliff'},floor={object=not broken or i~=4}}
+ end
+ field['-1:0']={base=48,shape={kind='cliff'},mid=0x245}
+ B.looseStones(field)
+ return field
+end
+local group=boulder(false)
+local owner=group['0:0']
+for _,k in ipairs({'0:0','1:0','0:1','1:1'})do assert(group[k].pinnedStone==owner) end
+assert(not group['-1:0'].pinnedStone and not boulder(true)['0:0'].pinnedStone)
+local base,top=math.huge,-math.huge
+B.stone(owner,function(points,tex)
+ for i,v in ipairs(points)do
+  assert(v[1]>=0 and v[1]<=32 and v[3]>=0 and v[3]<=32)
+  assert(tex[i][1]>=0 and tex[i][1]<=1 and tex[i][2]>=0 and tex[i][2]<=1)
+  base,top=math.min(base,v[2]),math.max(top,v[2])
+ end
+end,function(ts,mid)assert(ts.midToSlot[mid]);return uv end)
+assert(base==32 and top>44 and top<54)

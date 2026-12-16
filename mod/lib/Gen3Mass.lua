@@ -82,6 +82,7 @@ M.caves=false
 M.RIM=3
 M.WATER_EDGE={[0x164]=true,[0x16C]=true}
 local function mine(c)
+ if c.pinnedStone then return false end
  local s=c.shape
  if not (s and c.ts and c.ts.imageData and c.ts.midToSlot[c.mid]) then return false end
  if M.caves and c.prop then return false end

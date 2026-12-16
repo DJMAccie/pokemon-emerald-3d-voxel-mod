@@ -17,8 +17,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@222 groundProps@245 isGreen@286 profile@290 sideProfile@327 sideLedge@351 ownsFaces@410 ledgeFloor@418 ledge@437 hsh@517 tuftInfo@518 blades@566 tufts@581 append@612 image@731 release@751
 - `Gen3PinData` 45: 
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 2763: Native FireRed art in the depth/shadow renderer
-  - isDeck@50 underBridges@58 context@81 quad@85 uvFor@112 plane@126 flightAxis@131 flightTreads@150 swatch@202 wallColumn@208 nativeEffects@236 nativeRequired@240 releaseGeometry@255 tileIdentity@278 tilesetsReady@296 walkGate@325 directNeighbours@328 debugRegions@334 tourBounds@340 request@348 shiftedLathe@395 firstArea@413 build@414 [inside build, first calls: Budget.tick@431 Pairs.resolve@451 Tiles.get@499 SceneCache.key@503 Budget.check@506 BuildingModels.prepare@545 Elevation.daisPrepare@548 Decks.prepare@549 Stairs.flatten@552 Furniture.extract@553 Shapes.layout@561 Interior.fitWall@562 Interior.paintWall@563 Interior.forMap@565 Outdoor.groundProps@577 Elevation.bind@583 Decks.settle@681 Reef.settle@794 Mass.append@820 Stairs.append@874 Lamp.is@881 Stairs.appendWall@886 Fence.append@1115 Gate.append@1151 Reef.append@1165 Mass.ground@1174 Terrain.append@1283 VoxelBuildings.append@1502 Roof.sideVisible@1600 Elevation.lift@1715 Furniture.append@1878 BuildingModels.mesh@1897 CamClear.addQuads@1914 CamClear.addTrees@1963] aheadRequest@1976 aheadHooks@2017 warmAhead@2028 pinTilesets@2065 prepare@2074 panesOf@2131 ink@2136 eyeUnderCrown@2149 terrain@2160 waterMeshes@2199 rideDust@2209 fastMesh@2236 monStackImage@2248 stackMesh@2249 cardMesh@2275 actor@2315 debugRaw@2377 builtBounds@2378 readyFor@2379 groundAt@2380 deckCut@2393 actors@2416 fieldEffects@2474 restore@2535 presentField@2546 draw@2553 blowUp@2732 invalidate@2746 release@2747
+- `Gen3Scene` 2771: Native FireRed art in the depth/shadow renderer
+  - isDeck@50 underBridges@58 context@81 quad@85 uvFor@112 plane@126 flightAxis@131 flightTreads@150 swatch@202 wallColumn@208 nativeEffects@236 nativeRequired@240 releaseGeometry@255 tileIdentity@278 tilesetsReady@296 walkGate@325 directNeighbours@328 debugRegions@334 tourBounds@340 request@348 shiftedLathe@395 firstArea@413 build@414 [inside build, first calls: Budget.tick@431 Pairs.resolve@451 Tiles.get@499 SceneCache.key@503 Budget.check@506 BuildingModels.prepare@545 Elevation.daisPrepare@548 Decks.prepare@549 Stairs.flatten@552 Furniture.extract@553 Shapes.layout@561 Interior.fitWall@562 Interior.paintWall@563 Interior.forMap@565 Outdoor.groundProps@577 Elevation.bind@583 Decks.settle@681 Reef.settle@794 Mass.append@820 Stairs.append@874 Lamp.is@881 Stairs.appendWall@886 Fence.append@1115 Gate.append@1151 Reef.append@1165 Mass.ground@1174 Terrain.append@1290 VoxelBuildings.append@1509 Roof.sideVisible@1607 Elevation.lift@1722 Furniture.append@1885 BuildingModels.mesh@1904 CamClear.addQuads@1921 CamClear.addTrees@1970] aheadRequest@1983 aheadHooks@2024 warmAhead@2035 pinTilesets@2072 prepare@2081 panesOf@2138 ink@2143 eyeUnderCrown@2156 terrain@2167 waterMeshes@2206 rideDust@2216 fastMesh@2243 monStackImage@2255 stackMesh@2256 cardMesh@2282 actor@2322 debugRaw@2384 builtBounds@2385 readyFor@2386 groundAt@2387 deckCut@2400 actors@2423 fieldEffects@2481 restore@2542 presentField@2553 draw@2560 blowUp@2740 invalidate@2754 release@2755
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 94: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 272: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
@@ -30,14 +30,14 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `TerrainLevels` 399: Presentation-only floor topology
 ### Terrain, rock, water edges
 - `Gen3AshPine` 127: Mt
-- `Gen3Blocks` 1126: Gen3Blocks
-  - key@15 pinned@20 ledgeEnd@26 prepare@34 set@76 isStone@81 looseStones@85 roundEnd@124 arrowRamps@140 restoreHeights@199 buildRamps@203 liftSpots@322 lowerArches@350 buildSlopes@366 floorOf@415 besideHeight@416 lumOf@426 massStats@437 faceLike@454 faceMid@463 grassTop@497 notRock@513 edgeCrop@516 impure@546 grey@564 lidDirty@581 cropWater@582 shoreArt@593 ledgeFaceUV@597 topLike@632 wet@638 lidUV@655 lidUV0@660 insetAt@690 radius@701 face@707 rampWall@781 stairFlight@810 stairSide@830 coastalUV@853 appendRamp@862 darkHole@912 append@929
+- `Gen3Blocks` 1201: Gen3Blocks
+  - key@15 pinned@20 ledgeEnd@26 prepare@34 set@76 isStone@81 looseStones@85 stone@141 roundEnd@175 arrowRamps@191 restoreHeights@250 buildRamps@254 liftSpots@373 lowerArches@401 buildSlopes@417 floorOf@466 besideHeight@467 lumOf@477 massStats@488 faceLike@505 faceMid@514 grassTop@548 notRock@564 edgeCrop@567 impure@597 grey@615 lidDirty@632 cropWater@633 shoreArt@644 ledgeFaceUV@648 topLike@683 wet@689 lidUV@706 lidUV0@711 insetAt@741 radius@752 face@758 rampWall@832 stairFlight@861 stairSide@881 cliffArt@907 coastalUV@922 appendRamp@937 darkHole@987 append@1004
 - `Gen3Cave` 379: Cave masses and boulders use their native palette and silhouette
 - `Gen3Decks` 379: Stepped decks the cartridge rates flat
 - `Gen3Hills` 559: Sand hills
   - ckey@41 pk@42 walk@43 floorOf@47 bankOk@49 claims@53 tileInfo@74 tiers@103 prepare@189 sub@388 clip@395 clipY@407 sidePoint@441 append@446
-- `Gen3Mass` 1007: Rock masses rebuilt from their own drawing, one art pixel = one voxel
-  - key@39 isFoam@40 lum@44 pixel@46 origin@53 newBuild@58 colours@60 solidKind@77 mine@84 markRim@92 sameMass@105 seaObject@110 inBox@116 flood@119 prepare@147 seaGround@209 picture@221 foot@299 sub@310 components@316 roundish@348 extractDomes@365 solidSet@441 emitDome@493 build@615 ground@712 usable@774 emitMass@780 door@947 append@955 appendObject@972
+- `Gen3Mass` 1008: Rock masses rebuilt from their own drawing, one art pixel = one voxel
+  - key@39 isFoam@40 lum@44 pixel@46 origin@53 newBuild@58 colours@60 solidKind@77 mine@84 markRim@93 sameMass@106 seaObject@111 inBox@117 flood@120 prepare@148 seaGround@210 picture@222 foot@300 sub@311 components@317 roundish@349 extractDomes@366 solidSet@442 emitDome@494 build@616 ground@713 usable@775 emitMass@781 door@948 append@956 appendObject@973
 - `Gen3Parapet` 200: Sootopolis' stone railings (bars along the ledges, posts beside the stairs) stand up as low walls
 - `Gen3Reef` 115: Brown coastal ridges in the General tileset. Work in map pixels so a ridge crossing a metatile edge has the sa
 - `Gen3Rock` 935: Terrain rock as real rock
@@ -128,10 +128,11 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `SceneryMask` 24: Background-connected alpha masks for native 2.5D scenery drawings
 - `ShadowMap` 355: Voxel world mode
 - `Shadows` 22: Global cast-shadow switch for both free roam and staged battles
-- `Sky` 493: The sky, generated rather than shipped
+- `Sky` 568: The sky, generated rather than shipped
+  - bands@23 dress@59 region@68 clouds@80 rampFor@232 ramp@254 getShader@268 paintFlat@289 discShades@330 looming@335 discRadius@339 discCells@347 paintDisc@372 celestialTarget@393 resetDeferredBody@395 deferBody@398 paint@420 invalidate@554
 - `TiltShift` 124: Voxel world mode
-- `Voxel3D` 1322: Voxel world mode
-  - newDepth@511 depthTarget@526 releaseSlot@533 shader@543 unlitShader@551 backdropShader@587 metalRenderer@596 available@615 newMesh@624 finiteDelta@671 normalize3@679 cross3@686 rotateAxis@690 cameraWithDelta@700 setLook@740 viewProjection@752 horizonY@817 skyBody@841 beginScene@860 depth@1014 flatten@1023 beginWater@1037 beginCast@1073 endCast@1091 endWater@1098 depthReadable@1106 blend@1110 withEffect@1122 glassMaskNow@1152 glass@1159 draw@1169 battleOcclusion@1192 dayTint@1197 lighting@1203 coverRect@1229 backdropTransform@1238 backdrop@1243 project@1269 interiorClip@1282 endScene@1286 canvas@1299 size@1303 invalidate@1307
+- `Voxel3D` 1340: Voxel world mode
+  - newDepth@523 depthTarget@538 releaseSlot@545 shader@555 unlitShader@563 backdropShader@599 metalRenderer@608 available@627 newMesh@636 finiteDelta@683 normalize3@691 cross3@698 rotateAxis@702 cameraWithDelta@712 setLook@752 viewProjection@764 horizonY@829 skyBody@853 beginScene@872 depth@1032 flatten@1041 beginWater@1055 beginCast@1091 endCast@1109 endWater@1116 depthReadable@1124 blend@1128 withEffect@1140 glassMaskNow@1170 glass@1177 draw@1187 battleOcclusion@1210 dayTint@1215 lighting@1221 coverRect@1247 backdropTransform@1256 backdrop@1261 project@1287 interiorClip@1300 endScene@1304 canvas@1317 size@1321 invalidate@1325
 - `VoxelState` 42: Voxel world mode
 ### Other
 - `CommunityVisuals` 21: Native-map checks and cache invalidation shared by the atmosphere modules

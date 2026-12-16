@@ -60,6 +60,7 @@ local SHADER = [[
   uniform vec3 modelSunOrigin;// map-world origin of Stadium's local arena
   uniform vec3 eye;
   uniform float pull;
+  uniform float openAir;
   uniform vec4 fogBounds;     // FULL: actual loaded rectangle with scenery margin
   uniform vec3 fogOrigin;     // optional ground-centred distance budget
   uniform vec4 fogInfo;       // density, start, heightK; density 0 = clear
@@ -116,6 +117,17 @@ local SHADER = [[
       float fogRun = max(0.0, fogDistance - fogInfo.y);
       vFog = (1.0 - exp(-fogInfo.x * fogRun))
              * exp(-max(w.y, 0.0) * fogInfo.z);
+      if (openAir > 0.5) {
+        float rangeXZ = length(w.xz-eye.xz);
+        float air = .24*smoothstep(90.,380.,rangeXZ) + .30*smoothstep(320.,820.,rangeXZ);
+        // In the full tour, keep raised terrain visible farther into the
+        // final fade. Still hide the boundary of the loaded rectangle.
+        if (fogInfo.w > 1.5) {
+          float peak = smoothstep(32.,112.,w.y-eye.y);
+          vFog = mix(vFog, smoothstep(.83,1.,fogDistance), peak);
+        }
+        vFog = mix(vFog, 1.0, air);
+      }
     }
     // camera-ward pull: move the vertex along ITS OWN ray to the eye.
     // This is a pure depth bias -- the projection of a point moved along
@@ -898,6 +910,10 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
   if borrowed then
   elseif sky then
     love.graphics.clear(sky[1], sky[2], sky[3], sky[4] or 1, true, true)
+    if sky.outdoors and sky.bands and Voxel3D.fovY then
+      local dir=Voxel3D.lookFlat
+      sky.cloudView={math.atan2(dir[1],-dir[3])/(2*math.pi),2*math.tan(Voxel3D.fovY*.5)/h}
+    end
     Sky.paint(w, h, sky, Voxel3D.horizonY(h), Voxel3D.cell,
               sky.bands and Voxel3D.skyBody(w, h) or nil)
   else
@@ -920,7 +936,9 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
     return game.world and V.require("CommunityVisuals").crystalHD(game.world.map)
   end)
   pcall(sh.send,sh,"crystalLight",hdOK and hd and 1 or 0)
-  pcall(sh.send, sh, "faceSun", Voxel3D.faceSun or 0)
+  local outdoors=sky and sky.outdoors
+  pcall(sh.send, sh, "openAir", outdoors and 1 or 0)
+  pcall(sh.send, sh, "faceSun", outdoors and .55 or Voxel3D.faceSun or 0)
   pcall(sh.send, sh, "faceSunDraw", 1)
   pcall(sh.send, sh, "debugView",
     Voxel3D.debugView == "clay" and 1 or Voxel3D.debugView == "depth" and 2
