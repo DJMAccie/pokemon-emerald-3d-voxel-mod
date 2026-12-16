@@ -54,6 +54,30 @@ local function isDeck(c)
  if c.collision~=0 then return false end
  local fam=DECK_FAMILY[c.pair];return fam and fam[c.mid] or false
 end
+-- The ground under a bridge: the level beside it, shared by all its rows. {height, cell it comes from}
+local function underBridges(cells,def)
+ local low,ring={},{}
+ if def and def.id=='EM_FORTREE_CITY' then return low end -- rope bridges: Gen3Fortree
+ local function beside(c,f)for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])];if n then f(n)end end end
+ for _,c in pairs(cells)do if isDeck(c) and not (c.shape and c.shape.cyclingRoad) then
+  local e
+  local s=c.shape or {}
+  local bank=s.underGrass and cells[c.cx..':'..(c.cy+(c.mid>=0x218 and 1 or -1))]
+  if bank then e={bank.base or 0,bank}
+  else beside(c,function(n)
+   local water=n.shape and n.shape.kind=='water'
+   if (water or not s.underWater and n.collision~=7) and not (isDeck(n) or n.stairs or n.boundary) and (n.base or 0)<(c.base or 0)-.25 and (not e or (n.base or 0)<e[1]) then e={n.base or 0,n} end
+  end) end
+  if e then ring[c]=e end
+ end end
+ while next(ring)do
+  local nxt={}
+  for c,e in pairs(ring)do low[c]=e end
+  for c,e in pairs(ring)do beside(c,function(n)if isDeck(n) and not low[n] and (not nxt[n] or e[1]<nxt[n][1]) then nxt[n]=e end end)end
+  ring=nxt
+ end
+ return low
+end
 function M.context()return Map.currentDef()end
 local cache,spriteMeshes={ },{}
 local savedCanvas,saved=false,false
@@ -765,6 +789,7 @@ local function build(req,cache,previous)
   if col then col.stageHidden=group and BattleClear.hits(cam,group.left,group.back,group.right,group.front)or c.stageHidden end
  end
  M.cliffCount=0
+ local deckLow=underBridges(cells,def)
  local batches={};local leaf,li={},{}
  local lampNight={lamps={},quad=quad}
  local kinds=stream.stats.kinds
@@ -1632,7 +1657,7 @@ local function build(req,cache,previous)
   end
   if shape.underGrass then
    local bank=cells[c.cx..':'..(c.cy+(c.mid>=0x218 and 1 or -1))]
-   if bank then plane(b.v,b.i,x,z,uvFor(ts,0x001),(bank.base or 0)-(c.base or 0)) end
+   if bank then plane(b.v,b.i,x,z,uvFor(ts,bank.collision==7 and bank.shape.kind=='flat' and bank.mid or 0x001),(bank.base or 0)-(c.base or 0)) end
   end
   local base=c.base or 0
   if shape.kind=='cliff' or shape.kind=='caveWall' then base=0 end
@@ -1755,11 +1780,29 @@ local function build(req,cache,previous)
      end
     end
    end
+   local under=deckLow[c]
+   if under then
+    lowest,lowN=under[1],under[2]
+    local face=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
+    for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
+     local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
+     local y=lowest
+     local top=n and math.min(base,deckLow[n] and deckLow[n][1] or n.base or 0) or y
+     local ax,az=x+(d[1]>0 and 16 or 0),z+(d[2]>0 and 16 or 0)
+     local bx,bz=ax+(d[1]==0 and 16 or 0),az+(d[2]==0 and 16 or 0)
+     while y<top-.25 do
+      local h=math.min(16,top-y);local v=face[3][2]-(face[3][2]-face[1][2])*h/16
+      quad(b.v,b.i,{{ax,y,az},{bx,y,bz},{bx,y+h,bz},{ax,y+h,az}},{{face[1][1],face[3][2]},{face[2][1],face[3][2]},{face[2][1],v},{face[1][1],v}},.6)
+      y=y+h
+     end
+    end
+   end
    if deck and lowest then
     local y=base-math.min(DECK_THICKNESS,base-lowest)
     quad(b.v,b.i,{{x,y,z+16},{x+16,y,z+16},{x+16,y,z},{x,y,z}},uv,.6)
-    if lowN.shape.kind=='water' then
-     plane(b.wv,b.wi,x,z,uvFor(ts,lowN.mid) or uv,.05)
+    if under and shape.underGrass then -- its ground is drawn above
+    elseif lowN.shape.kind=='water' then
+     plane(b.wv,b.wi,x,z,uvFor(ts,lowN.mid) or uv,lowest+.05)
     else
      plane(b.v,b.i,x,z,uvFor(ts,lowN.mid) or uv,lowest)
     end
