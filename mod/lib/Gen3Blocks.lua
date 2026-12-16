@@ -694,6 +694,13 @@ local function insetAt(lo,hi,lean,R,y)
  if R>0 and y>hi-R then local t=(y-(hi-R))/R;o=o+R*(1-math.sqrt(math.max(0,1-t*t))) end
  return o
 end
+-- A convex corner shares one quarter circle between the lid and the two walls.
+local corners={{2,4},{4,1},{1,3},{3,2}}
+local arc={{1,0},{.61732,.07612},{.29289,.29289},{.07612,.61732},{0,1}}
+local function radius(y,lo,hi,wetFoot)
+ local d=hi-lo
+ return math.max(0,math.min(7.5-insetAt(lo,hi,M.LEAN*d,math.min(M.FILLET,d/2),y),wetFoot and 8 or 4*(y-lo)))
+end
 local function face(emit,uv,shade,ax,az,bx,bz,ix,iz,lo,hi,ends,plain)
  if not uv then return end
  local u1,u2,vt,vb=uv[1][1],uv[2][1],uv[1][2],uv[3][2]
@@ -705,18 +712,50 @@ local function face(emit,uv,shade,ax,az,bx,bz,ix,iz,lo,hi,ends,plain)
  local function off(y)return insetAt(lo,hi,lean,R,y) end
  -- a face reaches SEAM past its ends and under its foot, so neighbours overlap instead of leaving a hairline
  local S=plain and 0 or M.SEAM
- local function PA(y)local o,t=off(y),0;if endA then o,t=endA(y) end;return {ax+ex*(t-S)+ix*o,y<lo+1e-6 and y-S or y,az+ez*(t-S)+iz*o} end
- local function PB(y)local o,t=off(y),0;if endB then o,t=endB(y) end;return {bx-ex*(t-S)+ix*o,y<lo+1e-6 and y-S or y,bz-ez*(t-S)+iz*o} end
+ local ra,rb=ends and ends.ra,ends and ends.rb
+ local function point(y,a,k)
+  local o,t=off(y),0
+  local fn=a and endA or endB
+  if fn then o,t=fn(y) end
+  if (a and ra) or (not a and rb) then
+   local r=radius(y,lo,hi,a and ends.wetA or not a and ends.wetB)
+   t=t+arc[k][1]*r;o=o+arc[k][2]*r
+  else t=t-S end
+  return {(a and ax+ex*t or bx-ex*t)+ix*o,y<lo+1e-6 and y-S or y,(a and az+ez*t or bz-ez*t)+iz*o}
+ end
  local function strip(ya,yb)
   local ct=hi-math.floor((hi-ya)/16+1e-6)*16
   local va,vbv
   if ct-16<lo-1e-6 then va=vb-(vb-vt)*(ya-lo)/16;vbv=vb-(vb-vt)*(yb-lo)/16
   else va=vt+(vb-vt)*(ct-ya)/16;vbv=vt+(vb-vt)*(ct-yb)/16 end
-  emit({PA(yb),PB(yb),PB(ya),PA(ya)},{{u1,vbv},{u2,vbv},{u2,va},{u1,va}},shade)
+  local l,r=u1,u2
+  if ra then l=u1+(u2-u1)*.38 end
+  if rb then r=u2-(u2-u1)*.38 end
+  local a,b=point(yb,true,1),point(ya,true,1)
+  emit({a,point(yb,false,1),point(ya,false,1),b},{{l,vbv},{r,vbv},{r,va},{l,va}},shade)
+  -- Each wall owns half the bend. The middle vertices coincide on the diagonal.
+  if ra then
+   for k=2,3 do
+    local h,g=point(yb,true,k),point(ya,true,k)
+    local u=u1+(u2-u1)*.19*(3-k)
+    emit({h,a,b,g},{{u,vbv},{l,vbv},{l,va},{u,va}},shade+(ra-shade)*(k-1.5)/4)
+    a,b,l=h,g,u
+   end
+  end
+  if rb then
+   a,b=point(yb,false,1),point(ya,false,1)
+   for k=2,3 do
+    local h,g=point(yb,false,k),point(ya,false,k)
+    local u=u2-(u2-u1)*.19*(3-k)
+    emit({a,h,g,b},{{r,vbv},{u,vbv},{u,va},{r,va}},shade+(rb-shade)*(k-1.5)/4)
+    a,b,r=h,g,u
+   end
+  end
  end
  -- Faces that meet at an edge must cut it at the same heights, or the rounded tops leave hairline cracks:
  -- every face cuts its top at the same offsets below the top (FILLET_CUTS), then at its courses and breaks.
  local cuts={hi,lo}
+ if (ra or rb) and hi-lo>2 then cuts[#cuts+1]=lo+2 end
  if not plain then for _,d in ipairs(M.FILLET_CUTS)do if hi-d>lo+1e-6 then cuts[#cuts+1]=hi-d end end end
  for y=hi-16,lo+1e-6,-16 do cuts[#cuts+1]=y end
  if ends and ends.breaks then for _,b in ipairs(ends.breaks)do if b>lo+1e-6 and b<hi-1e-6 then cuts[#cuts+1]=b end end end
@@ -946,12 +985,46 @@ function M.append(c,cells,emit,uvFor)
   end
  end
  local function ins(i,j)if not drops[i] then return (top[i] and top[i]>T+.25) and -1 or 0 end;local o=endAt(i,j)(T);return o-M.SEAM end
- emit({{x+ins(2,4),T,z+ins(4,2)},{x+16-ins(1,4),T,z+ins(4,1)},{x+16-ins(1,3),T,z+16-ins(3,1)},{x+ins(2,3),T,z+16-ins(3,2)}},lid,1)
+ c.roundSea=nil
+ local function convex(i,j)
+  if not drops[i] or drops[i]~=drops[j] or T-drops[i]<7.99 or door or c.doorArch or par or c.boundary or c.primary~='general' or c.shape.kind~='cliff' then return end
+  local a,b=nb[i],nb[j]
+  if a.ramp or b.ramp or a.stairs or b.stairs or a.doorArch or b.doorArch then return end
+  local q=cells[key(c.cx+DIRS[i][1]+DIRS[j][1],c.cy+DIRS[i][2]+DIRS[j][2])]
+  if q and (besideHeight(q) or T)<=drops[i] then return M.SHADE[j] end
+ end
+ local function sea(i,j)
+  return nb[i].shape.kind=='water' and nb[j].shape and nb[j].shape.kind=='water' and c.ts.midToSlot[0x170]
+ end
+ if not (convex(2,4) or convex(4,1) or convex(1,3) or convex(3,2)) then
+  emit({{x+ins(2,4),T,z+ins(4,2)},{x+16-ins(1,4),T,z+ins(4,1)},{x+16-ins(1,3),T,z+16-ins(3,1)},{x+ins(2,3),T,z+16-ins(3,2)}},lid,1)
+ else
+  local rim,tex={},{}
+  for k,pair in ipairs(corners)do
+   local i,j=pair[1],pair[2]
+   local X,Z=x+((k==2 or k==3) and 16 or 0),z+(k>=3 and 16 or 0)
+   local dx,dz=(k==2 or k==3) and -1 or 1,k>=3 and -1 or 1
+   local ix,iz=ins(dx==1 and 2 or 1,dz==1 and 4 or 3),ins(dz==1 and 4 or 3,dx==1 and 2 or 1)
+   local bend=convex(i,j)
+   if bend and sea(i,j) then
+    c.roundSea=c.roundSea or {}
+    c.roundSea[k]=drops[i]
+   end
+   local r=bend and radius(T,drops[i],T) or 0
+   for t=1,bend and #arc or 1 do
+    local u,v=arc[t][1]*r,arc[t][2]*r
+    if k%2==1 then u,v=v,u end
+    rim[#rim+1]={X+dx*(ix+u),T,Z+dz*(iz+v)}
+    tex[#tex+1]=bend and {lid[k][1]+dx*u*(lid[2][1]-lid[1][1])/16,lid[k][2]+dz*v*(lid[3][2]-lid[1][2])/16} or lid[k]
+   end
+  end
+  for i=2,#rim-2,2 do emit({rim[1],rim[i],rim[i+1],rim[i+2]},{tex[1],tex[i],tex[i+1],tex[i+2]},1) end
+ end
  local function ends(i,ja,jb)
   local b={}
   for _,j in ipairs({ja,jb})do local h=top[j];if h and h>drops[i]+.25 and h<T-.25 then b[#b+1]=h end
    local q=cells[key(c.cx+DIRS[i][1]+DIRS[j][1],c.cy+DIRS[i][2]+DIRS[j][2])];local hq=besideHeight(q);if hq and hq>drops[i]+.25 and hq<T-.25 then b[#b+1]=hq end end
-  return {endAt(i,ja),endAt(i,jb),breaks=b}
+  return {endAt(i,ja),endAt(i,jb),breaks=b,ra=convex(i,ja),rb=convex(i,jb),wetA=nb[ja] and sea(i,ja),wetB=nb[jb] and sea(i,jb)}
  end
  if drops[1] then face(emit,fuv,M.SHADE[1],x+16,z,x+16,z+16,-1,0,drops[1],T,ends(1,4,3)) end
  if drops[2] then face(emit,fuv,M.SHADE[2],x,z+16,x,z,1,0,drops[2],T,ends(2,3,4)) end

@@ -1186,6 +1186,15 @@ local function build(req,cache,previous)
   elseif shape.kind=='cliff' and c.blocks then
    M.cliffCount=M.cliffCount+1
    if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
+   if c.roundSea and not c.stageHidden then
+    local t=uvFor(ts,0x170)
+    for k,h in pairs(c.roundSea)do
+     local dx,dz=(k==2 or k==3) and 8 or 0,k>=3 and 8 or 0
+     local function at(i,j)return {x+dx+i,h+.05,z+dz+j} end
+     local function tex(i,j)return {t[1][1]+(dx+i)*(t[2][1]-t[1][1])/16,t[1][2]+(dz+j)*(t[3][2]-t[1][2])/16} end
+     quad(b.wv,b.wi,{at(0,0),at(8,0),at(8,8),at(0,8)},{tex(0,0),tex(8,0),tex(8,8),tex(0,8)})
+    end
+   end
   elseif shape.kind=='cliff' then
    M.cliffCount=M.cliffCount+1
    if c.mass and Mass.usable(c.mass,cells) then
