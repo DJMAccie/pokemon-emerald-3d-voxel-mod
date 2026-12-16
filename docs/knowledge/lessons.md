@@ -394,3 +394,7 @@ Fix: heights for the alt cells in the map's JSON, and Gen3Elevation.ALT_PINS rec
 ### L-129 Cave door drawn as a slit through the whole wall
 Cause: The heightmap marked the door cell and the cell above it as props at floor height (o0), so the wall had a one-tile gap up to the top (13 doors in Seafloor Cavern, Marine and Terra Cave). A door one level above the floor in front (Ever Grande 18,41) or on a half-level face (Route 114 8,63) also looked wrong: a tall dark slot or a flat dark block.
 Fix: The door cell is the wall's face from the floor in front (N<h>:<h+1>), the cell above the next face (N<h+1>:<h+2>); Gen3Blocks then draws the arch with rock above. sethm.py writes JSON values, and heightmaps.py lifts some maps (Seafloor Room 3 by 2): compare the baked value with hm.py after baking. /tmp/slots.py-style scan: warp cell flat, W and E higher, N not higher.
+
+### L-130 Screen asleep: every LÖVE run hangs after one frame
+Cause: When the Mac's screen sleeps (pmset UserIsActive 0, e.g. early morning) love.graphics.present blocks. The game calls love.update once and then hangs, so QA, launcher kit and sweep runs print nothing and die at the perl alarm (exit 142; buffered stdout is lost). It looks like an app or LÖVE fault but is not.
+Fix: Run caffeinate -d -u -t 900 & before the runs (wakes the screen, ends itself). Check with scratch/launcher/headless.lua: [first update] and then nothing means the screen is asleep.
