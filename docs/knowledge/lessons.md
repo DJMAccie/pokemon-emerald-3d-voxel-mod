@@ -374,3 +374,19 @@ Fix: exec {$ARGV[0]} @ARGV; an empty log with exit 0 means the program never sta
 ### L-124 Scenery between the outdoor maps (worldfill) is computed, never drawn or traced
 Cause: the first fill was traced from a fan map of someone else, so it could not be in git or in a release; a player without it saw other map edges than Petya
 Fix: tools/drivers/em_worldfill_driver.lua gives each empty cell the kind (forest, rock, sea) of the nearest map edge and the border trees of that map; run it again when map positions change
+
+### L-125 Black band at the top of a room's back wall
+Cause: the top wall-row tile carries 2-4 pure-black pixel rows of GBA void above the room
+Fix: Gen3TileShape.blackTop finds them; Gen3Scene trims them like trimTop. One black row is an outline, half a tile is a doorway: leave those
+
+### L-126 Secret base walls six tiles high
+Cause: cave-type maps (mapType 9) get wall height max(field height)+64 in InteriorDiorama.forMap
+Fix: profile.headroom (32 for secret bases); changing only the default height does nothing
+
+### L-127 Setting a height on wall cells in a heightmap JSON did nothing
+Cause: tools/heightmaps.py ignores type 'wall'
+Fix: set type 'flat' with the height (Sky Pillar back walls)
+
+### L-128 Sky Pillar entrance on Route 131 was a flat black square on sand
+Cause: the map script always swaps in layout 319 (setmaplayoutindex) with the island; the heightmap was drawn for the base layout (sea)
+Fix: heights for the alt cells in the map's JSON, and Gen3Elevation.ALT_PINS rect: pins there count only on swapped (overridden) cells, so the unswapped neighbour view stays flat sea. Decode alt layouts from native/layouts/alt_<id>.mid

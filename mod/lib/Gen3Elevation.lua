@@ -84,6 +84,7 @@ end
 M.RAISED={EM_ROUTE110_TRICK_HOUSE_ENTRANCE={y0=0,y1=6,h=8},
  EM_ROUTE111_OLD_LADYS_REST_STOP={y0=0,y1=6,h=8}} -- same tatami step
 M.SINK_MAPS={EM_MOSSDEEP_CITY=16}
+M.ALT_PINS={EM_ROUTE131={24,0,46,9}} -- x0,y0,x1,y1: pins drawn for the layout a map script swaps in (setmaplayoutindex); a cell not swapped yet is sea
 M.MARKER_CELLS=4
 local blocked={{[0x30]=true,[0x34]=true,[0x36]=true},{[0x31]=true,[0x35]=true,[0x37]=true},
  {[0x33]=true,[0x36]=true,[0x37]=true},{[0x32]=true,[0x34]=true,[0x35]=true}}
@@ -106,6 +107,7 @@ function M.field(def)
   for y=0,l.height-1 do Budget.check();for x=0,l.width-1 do
    local raw=l:cellAt(x,y);local k=math.min(x,drawn.w-1)..':'..math.min(y,drawn.h-1)
    local zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k]
+   local alt=M.ALT_PINS[def.id];if alt and x>=alt[1] and x<=alt[3] and y>=alt[2] and y<=alt[4] and not (l.overrides or {})[y*1024+x] then zi,a,fall=nil,nil,nil end
    local h=zi and drawn[zi][3]*M.PIN_PX or a and (a.lo+a.hi)*M.PIN_PX/2 or 0
    local shape=shapes.of(spec.primary,spec.secondary,raw.mid,behaviors[raw.mid],raw.coll)
    local cls=a and 'FACE' or shape.kind=='water' and 'WATER' or raw.elev==15 and 'DECK' or shape.kind=='cliff' and 'MASS' or 'PLATEAU'
