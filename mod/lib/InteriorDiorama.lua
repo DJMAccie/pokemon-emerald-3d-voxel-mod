@@ -17,6 +17,8 @@ local themes={
  tree={{.97,.55,.39},{.81,.39,.23},{.26,.29,.42},{1.0,.81,.55}},
  -- Mt. Pyre's halls: its grey-lavender stone wall
  pyre={{.65,.68,.87},{.39,.39,.48},{.26,.29,.42},{.75,.78,.92}},
+ -- the League's rooms: their blue panel wall
+ league={{.25,.48,.64},{.19,.42,.48},{.25,.29,.42},{.48,.77,.96}},
 }
 M.VOID_BY_MAP={EM_RUSTBORO_CITY_DEVON_CORP_1F={[0x201]=true},
  EM_ROUTE121_SAFARI_ZONE_ENTRANCE={[0x001]=true},
@@ -86,7 +88,8 @@ function M.profile(def)
  if spec and spec.secondary=='inside_ship' then theme='ship' end
  if spec and spec.secondary=='inside_of_truck' then theme='ship' end
  if id:find('MT_PYRE') then theme='pyre' end
- if id=='EM_NEW_MAUVILLE_INSIDE' then theme='void' end
+ if spec and spec.secondary=='elite_four' then theme='league' end
+ if id=='EM_NEW_MAUVILLE_INSIDE' or id=='EM_EVER_GRANDE_CITY_CHAMPIONS_ROOM' then theme='void' end -- these draw their own walls
  if id:find('BATTLE_PYRAMID_FLOOR') then theme='void' end
  if def.midLayout and tostring(def.midLayout.pair):find('generic_building') then
   for y=0,math.min(1,def.height-1) do for x=0,def.width-1 do
@@ -317,7 +320,7 @@ function M.geometry(p,side,opened)
    end
   else
    local function panels(l,r,at)
-    if not (side==2 or side==3 or side==4) or p.theme=='ship' or p.theme=='tree' or p.theme=='pyre' or r-l<40 then return end
+    if not (side==2 or side==3 or side==4) or p.theme=='ship' or p.theme=='tree' or p.theme=='pyre' or p.theme=='league' or r-l<40 then return end
     local ln=at or line
     local n=math.max(2,math.floor((r-l)/72))
     local rows=math.max(1,math.floor(((p.height or 40)-8)/40))

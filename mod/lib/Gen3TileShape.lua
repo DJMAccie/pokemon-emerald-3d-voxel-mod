@@ -235,6 +235,20 @@ local function adoptTops(cells)
  for _,a in ipairs(add)do a[1].shape={kind='roomWall',ground=a[2],topAdopted=true} end
  M.adopted=#add
 end
+-- A wall's ground is the profile's floor; in a profile marked ownFloor a room without that tile takes its own most common open floor.
+function M.ownFloor(cells)
+ local seen,count,best={}, {}
+ for _,c in pairs(cells)do
+  seen[c.mid or -1]=true
+  if c.shape.kind=='flat' and (c.collision or 0)==0 and not (c.prop or c.stairs) then count[c.mid]=(count[c.mid] or 0)+1;if not best or count[c.mid]>count[best] then best=c.mid end end
+ end
+ if not best then return end
+ for _,c in pairs(cells)do local s=c.shape
+  if (s.kind=='roomWall' or s.kind=='partition') and s.ground and not seen[s.ground] and (profiles[c.secondary] or {}).ownFloor then
+   local n={};for k,v in pairs(s)do n[k]=v end;n.ground=best;c.shape=n
+  end
+ end
+end
 function M.layout(cells)
  adoptTops(cells);Budget.check()
  for key,c in pairs(cells)do

@@ -134,7 +134,7 @@ local function flightAxis(c,cells)
  local B=c.base
  for _,ax in ipairs({{{0,-1},{0,1}},{{-1,0},{1,0}}})do
   local a=cells[(c.cx+ax[1][1])..':'..(c.cy+ax[1][2])]
-  local b=cells[(c.cx+ax[2][1])..':'..(c.cy+ax[2][2])]
+  local b=cells[(c.cx+ax[2][1])..':'..(c.cy+ax[2][2])] or ax[2][2]==1 and {base=B} -- a flight may start at the room's front edge
   if a and b then
    local da,db=(a.base or 0)-B,(b.base or 0)-B
    if da>.5 and db<-.5 then return {up=ax[1],down=ax[2],rise=da,dhi=a,dlo=b} end
@@ -547,7 +547,7 @@ local function build(req,cache,previous)
  for _,c in pairs(cells)do if c.stairs and c.stairs.owner==c and c.stairs.r.down then
   local s=c.stairs;cache.openings[#cache.openings+1]={s.cx*16,s.cy*16,(s.cx+s.width)*16,(s.cy+#s.r.rows)*16}
  end end
- Shapes.layout(cells);Budget.check()
+ Shapes.layout(cells);Shapes.ownFloor(cells);Budget.check()
  Interior.fitWall(def,cells)
  Interior.paintWall(def,cells);Budget.check()
  do -- wall pieces (cabinet, fridge, counter...) learn where the wall behind them is, so Gen3PixelFurniture can seat them against it
@@ -1125,6 +1125,8 @@ local function build(req,cache,previous)
      if mid then for xx=0,W-16,16 do quad(b.v,b.i,{{xx+16,y1,0},{xx,y1,0},{xx,y0,0},{xx+16,y0,0}},mid,.62) end end
     end
    end
+  elseif shape.kind=='octaHall' then
+   if c.cx==6 and c.cy==6 then V.require('Gen3OctaHall').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
   elseif shape.kind=='partition' then
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
    if not c.stageHidden then V.require('Gen3Partition').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
@@ -1710,7 +1712,7 @@ local function build(req,cache,previous)
     end
    end
   end
-  if not setBack and shape.kind~='rail' and shape.kind~='cliff' and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and Outdoor.ownsFaces(c)) then
+  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and shape.kind~='cliff' and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and Outdoor.ownsFaces(c)) then
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
    local base=ftree and (c.canopyBottom or base) or base

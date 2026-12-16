@@ -236,6 +236,7 @@ do
  N[0x2C6]={kind='flat',noFurniture=true};N[0x2C7]=N[0x2C6]
  shapes.EM_NEW_MAUVILLE_INSIDE=N
 end
+shapes.EM_EVER_GRANDE_CITY_CHAMPIONS_ROOM={at=V.require('Gen3OctaHall').shape}
 do
  local w={kind='roomWall',ground=0x265,tall=true,trimTop=8}
  shapes.EM_BATTLE_FRONTIER_BATTLE_TOWER_ELEVATOR={at=function(cx,cy)if cy<=2 then return w end end}

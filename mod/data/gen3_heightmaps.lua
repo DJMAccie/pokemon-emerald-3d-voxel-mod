@@ -827,6 +827,20 @@ o0 o0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 o0 o0 o0 o0 0 0 0 0 0 0 
 0 o0 o0 o0 o0 o0 o0 0 0 o0 o0 0 0 0 0 0 0 0 0 E0:1 0 W0:1 0 0 0 o0 o0 o0 o0 0 0 0 0 0 0 0 0 0 0 0
 0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 NEo0:1 N0:1 NWo0:1 o0 0 o0 o0 o0 0 0 0 0 0 0 0 0 0 0 0 0 0
 0 0 0 0 0 0 0 o0 o0 0 0 o0 o0 o0 o0 o0 o0 o0 o0 0 0 0 o0 N-1:0 o0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0]]},
+EM_EVER_GRANDE_CITY_CHAMPIONS_ROOM={13,13,[[
+o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0
+o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0 o0
+o0 o0 o0 o0 o0 4 4 4 o0 o0 o0 o0 o0
+o0 o0 o0 o0 o0 4 4 4 o0 o0 o0 o0 o0
+o0 o0 3 3 3 sN3:4 sN3:4 sN3:4 3 3 3 o0 o0
+o0 o0 3 3 3 3 3 3 3 3 3 o0 o0
+o0 o0 3 3 3 3 3 3 3 3 3 o0 o0
+o0 o0 3 3 3 3 3 3 3 3 3 o0 o0
+o0 o0 3 3 3 3 3 3 3 3 3 o0 o0
+o0 o0 3 3 3 3 3 3 3 3 3 o0 o0
+o0 o0 o0 o0 o0 sN2:3 sN2:3 sN2:3 o0 o0 o0 o0 o0
+o0 o0 o0 o0 o0 sN1:2 sN1:2 sN1:2 o0 o0 o0 o0 o0
+o0 o0 o0 o0 o0 sN0:1 sN0:1 sN0:1 o0 o0 o0 o0 o0]]},
 EM_FALLARBOR_TOWN={20,20,[[
 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3
 N2:3 N2:3 N2:3 N2:3 N2:3 N2:3 N2:3 N2:3 N2:3 N2:3 N2:3 N2.25:3 N2.25:3 NEi2.25:3 3 3 3 3 3 3
