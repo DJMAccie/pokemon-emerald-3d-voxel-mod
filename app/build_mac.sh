@@ -2,12 +2,14 @@
 # Make the Mac app: app/build_mac.sh [--notarize <keychain profile>]
 # -> dist/Emerald 3D.app and dist/Emerald-3D-<version>-mac.dmg, signed with the Developer ID in the keychain.
 # --notarize also sends both to Apple (xcrun notarytool) and staples the answer to them.
-# LOVE_APP=<path of an untouched love.app> takes another LÖVE; without it the one of tools/engine/runtime.sh is used.
+# LÖVE: app/love-11.5/love.app (the official LÖVE 11.5, see .gitignore). LOVE_APP=<path of an untouched love.app> takes another.
 set -eu
 E="$(cd "$(dirname "$0")/.." && pwd)"; cd "$E"
 PROFILE=; [ "${1:-}" != --notarize ] || PROFILE=${2:?--notarize <keychain profile>}
 VERSION=$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' mod/manifest.json)
-LOVE_APP=${LOVE_APP:-$(dirname "$(dirname "$(dirname "$(tools/engine/runtime.sh)")")")}
+LOVE_APP=${LOVE_APP:-$E/app/love-11.5/love.app}
+[ -x "$LOVE_APP/Contents/MacOS/love" ] || { echo "no LÖVE at $LOVE_APP: unzip love-11.5-macos.zip (github.com/love2d/love, tag 11.5) there"; exit 1; }
+LOVE_VERSION=$(plutil -extract CFBundleShortVersionString raw "$LOVE_APP/Contents/Info.plist")
 ID=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
 [ -n "$ID" ] || { echo "no Developer ID in the keychain"; exit 1; }
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
@@ -50,4 +52,4 @@ mkdir -p dist; rm -rf "dist/Emerald 3D.app"; find dist -maxdepth 1 -name 'Emeral
 hdiutil create -quiet -volname "Emerald 3D" -srcfolder "$WORK/dmg" -format UDZO "$DMG"; sign "$DMG" 2>/dev/null
 if [ -n "$PROFILE" ]; then notarize "$DMG"; xcrun stapler staple -q "$DMG"; fi
 cp -R "$APP" dist/
-echo "$DMG: $(du -h "$DMG" | cut -f1), $([ -n "$PROFILE" ] && echo notarized || echo 'NOT notarized: other Macs refuse it')"
+echo "$DMG: $(du -h "$DMG" | cut -f1), LÖVE $LOVE_VERSION from $LOVE_APP, $([ -n "$PROFILE" ] && echo notarized || echo 'NOT notarized: other Macs refuse it')"

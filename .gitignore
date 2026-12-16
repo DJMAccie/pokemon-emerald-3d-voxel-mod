@@ -4,8 +4,10 @@
 /gen1recomp/
 /gen1recomp-*/
 
-# the built app (app/build_mac.sh)
+# the built app (app/build_mac.sh, app/build_win.sh)
 /dist/
+# LÖVE 11.5 of love2d/love (tag 11.5), as downloaded: love.app, win64/, the two zips
+/app/love-11.5/
 
 # oude losse git-geschiedenis van mod/ en mod/models, alleen lokaal
 /archief/
