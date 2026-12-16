@@ -4,6 +4,9 @@
 /gen1recomp/
 /gen1recomp-*/
 
+# the built app (app/build_mac.sh)
+/dist/
+
 # oude losse git-geschiedenis van mod/ en mod/models, alleen lokaal
 /archief/
 
@@ -18,6 +21,8 @@ __pycache__/
 *.love
 # vrije Kenney-textures die de 3D-battlemodellen nodig hebben (CC0, geen spelbeelden)
 !/mod/models/assets/kenney_*/*.png
+# the app icon, drawn by app/icon/main.lua
+!/app/icon/icon.png
 
 # screenshots die Petya stuurt (spelbeelden)
 /docs/aanwijzingen/
