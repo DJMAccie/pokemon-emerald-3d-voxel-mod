@@ -315,7 +315,7 @@ M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the grou
 M.RISE_UP,M.RISE_DOWN=240,60 -- overworld: rise speed up / down (units per second)
 M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, so a closer player stays in frame
 M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
-local CROWN={edges=.45}
+local CROWN={edges=.45,own={[0x026]=true,[0x027]=true}} -- own: the general tileset's secret-base tree (Routes 110-121) stands as its own tree, never a forest crown edge
 M.NEAR_NORTH=8
 M.NEAR_STREAM=.005
 M.STREAM=.008
@@ -501,7 +501,8 @@ local function build(req,cache,previous)
   local leafy={}
   for _,c in pairs(cells)do Budget.tick()
    local sh=c.shape
-   if sh and (c.collision or 0)~=0 and (sh.kind=='flat' or sh.kind=='wall') and not sh.reviewedSurface and not (c.prop or c.bldModel or c.civic) and c.ts and c.ts.imageData then
+   if sh and (c.collision or 0)~=0 and (sh.kind=='flat' or sh.kind=='wall') and not sh.reviewedSurface and not (c.prop or c.bldModel or c.civic) and c.ts and c.ts.imageData
+    and not (c.primary=='general' and CROWN.own[c.mid]) then
     local ts=c.ts;local t=leafy[ts];if not t then t={};leafy[ts]=t end
     local r=t[c.mid]
     if r==nil then
