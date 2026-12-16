@@ -41,6 +41,10 @@ local function artwork(c)
  local pixels={}
  for y=0,15 do for x=0,15 do
   local r,g,b,a=ts.imageData:getPixel(ox+x,oy+y)
+  if (brown[c.mid] or c.pair=='general__mossdeep' and mossdeep[c.mid]) and ts.overImageData then
+   local rr,gg,bb,aa=ts.overImageData:getPixel(ox+x,oy+y)
+   if aa>.5 then r,g,b,a=rr,gg,bb,aa end
+  end
   -- Rock greys have almost equal red and green; the foam and sea are bluer.
   local stoneGrey=math.abs(r-g)<.035 and b>=r and b-r<.18 and r<.7
   if a>.5 and ((grey[c.mid] and stoneGrey) or (not grey[c.mid] and r>b)) then pixels[y*16+x]=r end

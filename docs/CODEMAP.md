@@ -39,7 +39,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3Mass` 1007: Rock masses rebuilt from their own drawing, one art pixel = one voxel
   - key@39 isFoam@40 lum@44 pixel@46 origin@53 newBuild@58 colours@60 solidKind@77 mine@84 markRim@92 sameMass@105 seaObject@110 inBox@116 flood@119 prepare@147 seaGround@209 picture@221 foot@299 sub@310 components@316 roundish@348 extractDomes@365 solidSet@441 emitDome@493 build@615 ground@712 usable@774 emitMass@780 door@947 append@955 appendObject@972
 - `Gen3Parapet` 200: Sootopolis' stone railings (bars along the ledges, posts beside the stairs) stand up as low walls
-- `Gen3Reef` 86: Brown coastal ridges in the General tileset. Work in map pixels so a ridge crossing a metatile edge has the sa
+- `Gen3Reef` 90: Brown coastal ridges in the General tileset. Work in map pixels so a ridge crossing a metatile edge has the sa
 - `Gen3Rock` 935: Terrain rock as real rock
   - key@51 walk@52 lum@56 cave@79 bluff@87 handles@95 tile@162 isFace@195 floorOf@197 sideFloor@201 prepare@212 sub@447 groundSet@454 groundCount@482 occupancy@497 cleanPatch@519 segment@552 smoothPrep@589 flat@681 append@693 checkFloat@899
 - `Gen3RockSprites` 375: Overworld rocks that are actors
