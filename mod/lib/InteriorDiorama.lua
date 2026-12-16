@@ -172,7 +172,8 @@ function M.profile(def)
    caveHeight=math.max(96,top*(t.rise or StairT.rise or 16)+72)
   end
  end
- return {top=roomTop,artWalls=artWalls,southWalls=southWalls,noOpen=cab and cab.noOpen or nil,bounds=b,height=M.HEIGHT_BY_MAP[id] or cab and cab.h or caveHeight or cave and 96 or (theme=='lab' or theme=='center' or theme=='tree') and 32 or 40,theme=theme,cave=cave,voidCells=voidCells,voidIslands=M.VOID_ISLANDS[def.id or ''] or nil,artBack=(M.BACK_BY_MAP[def.id or ''] or cab) and true or nil,
+ return {top=roomTop,artWalls=artWalls,southWalls=southWalls,noOpen=cab and cab.noOpen or nil,bounds=b,height=M.HEIGHT_BY_MAP[id] or cab and cab.h or caveHeight or spec.primary=='secret_base' and 40 or cave and 96 or (theme=='lab' or theme=='center' or theme=='tree') and 32 or 40,theme=theme,cave=cave,voidCells=voidCells,voidIslands=M.VOID_ISLANDS[def.id or ''] or nil,artBack=(M.BACK_BY_MAP[def.id or ''] or cab) and true or nil,
+  headroom=spec.primary=='secret_base' and 32 or nil, -- a secret base is a small dug-out room: low walls
   capSwatch=cab and cab.cap or nil,thick=cab and cab.thick or nil}
 end
 local function texture(theme)
@@ -408,7 +409,7 @@ function M.forMap(map)
  if not p then cache[def]=false;return end
  if p.cave then
   local field=V.require('Gen3Elevation').field(def)
-  for _,c in pairs(field and field.cells or {})do p.height=math.max(p.height,(c.high or c.height or 0)+64)end
+  for _,c in pairs(field and field.cells or {})do p.height=math.max(p.height,(c.high or c.height or 0)+(p.headroom or 64))end
   p.passages={{},{},{},{}}
   local w,h=def.width,def.height
   local function passage(side,x,y,along)
