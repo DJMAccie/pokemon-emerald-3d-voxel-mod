@@ -366,3 +366,7 @@ Fix: Draw the icon's own pixels and give the copy its own scale: spr.hd.unit = w
 ### L-122 Menu icons blinked every 5 s when there is no 3D model
 Cause: The sheet code asked for the missing model again every 5 s and showed nothing while it waited. The test replaced Sheets.get by a stub, so it never ran the real 'no model' branch.
 Fix: Keep the icon while it asks again (missing[name] in sheets.lua). Test 'without models' with a profile that really has none: QA_ONLY=emerald or QA_ONLY=stadium with tools/qa_tryp.sh; em_extras_driver.lua knows both.
+
+### L-123 A program with a space in its path exits 0 and prints nothing under perl exec
+Cause: perl's 'exec @ARGV' with ONE argument is handed to the shell, which splits 'Emerald 3D.app' at the space; the run looked like a clean exit of the packed app
+Fix: exec {$ARGV[0]} @ARGV; an empty log with exit 0 means the program never started

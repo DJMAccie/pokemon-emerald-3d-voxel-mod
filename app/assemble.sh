@@ -19,6 +19,7 @@ patch conf.lua 'or "pokemon-love2d"' 'or "emerald-3d"'                          
 patch src/core/Version.lua 'base = base or "gen1recomp"' 'do return "Emerald 3D" end'         # our own window title
 rsync -a --exclude /tests --exclude /tools --exclude /docs --exclude __pycache__ --exclude .DS_Store --include '*NOTICE*.md' --exclude '*.md' \
   "$E/mod/" "$OUT/mods/emerald_3d_voxel_mod/"
+cp "$E/LICENSE" "$OUT/mods/emerald_3d_voxel_mod/"; cp "$E/app/LICENSE.md" "$OUT/LICENSES-Emerald-3D.md"
 echo "$OUT: engine $TAG, $(du -sh "$OUT" | cut -f1)"
 n=$(git -C "$E" ls-files --others mod | grep -vcE '__pycache__|\.DS_Store') || true
 [ "$n" = 0 ] || echo "DO NOT PUBLISH: $n files of mod/ are not in git (art of others, see .gitignore)"

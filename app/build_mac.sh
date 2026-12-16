@@ -17,6 +17,8 @@ app/assemble.sh "$WORK/game"
 cp -R "$LOVE_APP" "$APP"; xattr -cr "$APP"; R="$APP/Contents/Resources"
 (cd "$WORK/game" && zip -qr9 -X "$R/game.love" .)
 
+cp "$WORK/game/LICENSE.MD" "$WORK/game/LICENSES-Emerald-3D.md" "$R/"          # next to the license.txt of LÖVE
+
 # our own icon instead of the one of LÖVE or the engine
 rm -f "$R/Assets.car" "$R/GameIcon.icns" "$R/OS X AppIcon.icns"; mkdir "$WORK/i.iconset"
 for s in 16 32 128 256 512; do
@@ -43,6 +45,7 @@ if [ -n "$PROFILE" ]; then
   ditto -c -k --keepParent "$APP" "$WORK/app.zip"; notarize "$WORK/app.zip"; xcrun stapler staple -q "$APP"
 fi
 mkdir "$WORK/dmg"; cp -R "$APP" "$WORK/dmg/"; ln -s /Applications "$WORK/dmg/Applications"
+mkdir "$WORK/dmg/Licences"; cp "$R/LICENSE.MD" "$R/LICENSES-Emerald-3D.md" "$R/license.txt" "$WORK/dmg/Licences/"
 mkdir -p dist; rm -rf "dist/Emerald 3D.app"; find dist -maxdepth 1 -name 'Emerald-3D-*-mac.dmg' -delete
 hdiutil create -quiet -volname "Emerald 3D" -srcfolder "$WORK/dmg" -format UDZO "$DMG"; sign "$DMG" 2>/dev/null
 if [ -n "$PROFILE" ]; then notarize "$DMG"; xcrun stapler staple -q "$DMG"; fi
