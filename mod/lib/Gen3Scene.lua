@@ -479,7 +479,9 @@ local function build(req,cache,previous)
     end
     if Reef.maps[regionId] and c.primary=='general' and Reef.tiles[mid] then
      c.shape={kind='water',reef=true,level=0}
-    elseif not c.boundary and regionId and ((c.shape.seaRock and mid>=0x17A and mid<=0x17C)
+    elseif not c.boundary and regionId and ((c.shape.seaRock and mid>=0x17A and mid<=0x17E)
+     or (c.primary=='general' and (mid==0x172 or mid==0x174))
+     or (pair=='general__mossdeep' and (mid==0x202 or mid==0x203))
      or (pair=='general__mossdeep' and mid>=0x33B and mid<=0x33D)) then
      -- A raised coastal ridge belongs to the cliff mesh before loose rocks are grouped.
      local p=V.require('Gen3PinData').MAPS[regionId]
@@ -789,6 +791,7 @@ local function build(req,cache,previous)
  end
  mark('mass')
  V.require('Gen3Blocks').restoreHeights(cells);Budget.check()
+ Reef.settle(cells);Budget.check()
  M.propCount=#props
  for _,p in ipairs(props)do p.stageHidden=BattleClear.hits(cam,p.cx*16,p.cy*16,p.cx*16+p.w,p.cy*16+p.d)end
  for _,c in pairs(cells)do

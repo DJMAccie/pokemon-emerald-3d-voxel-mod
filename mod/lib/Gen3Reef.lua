@@ -27,8 +27,33 @@ function M.join(cells)
     if not n or n.boundary or n.pair~=c.pair or quadrants[n.mid]~=i then complete=false;break end
    end
    if complete then
+    c.reefParts=parts
     for _,n in ipairs(parts)do n.shape={kind='water',reef=true,nativeReefFloor=true,level=quadrants==mossdeep and 0 or n.shape.level or 0} end
    end
+  end
+ end
+end
+-- Sample the water around the entire boulder, including across region seams.
+function M.settle(cells)
+ for _,c in pairs(cells)do
+  local s=c.shape
+  if s and s.reef then
+   if c.reefParts then
+    local x,y=c.cx,c.cy
+    local level
+    for i=0,1 do
+     for _,k in ipairs({(x+i)..':'..(y-1),(x+i)..':'..(y+2),(x-1)..':'..(y+i),(x+2)..':'..(y+i)})do
+      local n=cells[k];local a=n and n.shape
+      if a and a.kind=='water' and not a.reef and not a.cyclingRoad and not (n.floor and n.floor.waterfall) and n.base then
+       level=math.min(level or n.base,n.base)
+      end
+     end
+    end
+    level=level or s.level
+    for _,n in ipairs(c.reefParts)do
+     if n.shape.nativeReefFloor then n.shape.level=level;n.base=level;n.floorHigh=nil end
+    end
+   elseif not s.nativeReefFloor then c.base=s.level;c.floorHigh=nil end
   end
  end
 end

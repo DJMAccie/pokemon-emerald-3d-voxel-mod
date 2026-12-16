@@ -590,6 +590,10 @@ local function cropWater(ts,mid,uv)
 end
 M.LEDGE_REACH=12
 M.LEDGE_VOTES=24
+local function shoreArt(c,mid)
+ return c.primary=='general' and ((mid>=0x172 and mid<=0x17E) or mid==0x182 or mid==0x184
+  or (c.pair=='general__mossdeep' and (mid==0x202 or mid==0x203 or mid>=0x33B and mid<=0x33D)))
+end
 function M.ledgeFaceUV(c,cells,uvFor,lid)
  local slot=lid and 'lidCleanUV' or 'ledgeUV'
  if c[slot]~=nil then return c[slot] or nil end
@@ -620,6 +624,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   end
   if best then break end
  end
+ if best and shoreArt(c,best) then best=lid and 0x071 or 0x079;ts=c.ts end
  local uv=best and cropWater(ts,best,uvFor(ts,best)) or nil
  c[slot]=uv or false
  return uv
@@ -792,7 +797,8 @@ local function stairSide(emit,uv,shade,n,fl,ax,az,bx,bz,pA,pB)
   rampWall(emit,uv,shade,x1,z1,x2,z2,p1,p2,math.max(H,p1),math.max(H,p2),false)
  end
 end
-local function coastalUV(c,cells,uvFor,lid,faceUV)
+local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
+ if fm and shoreArt(c,fm) then faceUV=uvFor(c.ts,0x079) or faceUV end
  if c.shape.coastalRidge then return uvFor(c.ts,0x071) or lid,uvFor(c.ts,0x079) or faceUV end
  if c.primary=='general' and (c.mid==0x079 or c.mid==0x182 or c.mid==0x184) then
   local n=cells[key(c.cx,c.cy+1)]
@@ -807,7 +813,7 @@ local function appendRamp(c,cells,emit,uvFor)
  if r.slope and not M.SPOT_MIDS[c.mid] then lid=fuv
  elseif c.ts and c.mid and wet(c.ts,c.mid)>.005 then lid=lidUV0(c,cells,uvFor,c.mass and massStats(c.mass) or nil,true) or lid -- a water notch in the lid art
  elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or lid end
- lid,fuv=coastalUV(c,cells,uvFor,lid,fuv)
+ lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end
  if r.cone then
@@ -878,7 +884,7 @@ function M.append(c,cells,emit,uvFor)
  elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or cropWater(c.ts,c.mid,lid) end
  local fuv=cropWater(c.ts,fm or c.mid,fm and uvFor(c.ts,fm) or uvFor(c.ts,c.mid))
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end -- a notched corner tile: the ridge's clean rock instead
- lid,fuv=coastalUV(c,cells,uvFor,lid,fuv)
+ lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end -- a stone railing: plain floor under it, rock walls, the rail stands on top
  local drops={}

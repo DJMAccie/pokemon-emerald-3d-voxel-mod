@@ -23,3 +23,16 @@ local ts={midToSlot={[0x175]=0},cols=1,imageData=water,overImageData=cap}
 local count=0
 reef.append({cx=0,cy=0,mid=0x175,ts=ts},{},{{0,0},{1,0},{1,1},{0,1}},function()count=count+1 end)
 assert(count==5)
+local cells={}
+for i,mid in ipairs({0x150,0x151,0x158,0x159})do
+ local x,y=(i-1)%2,math.floor((i-1)/2)
+ cells[x..':'..y]={cx=x,cy=y,primary='general',pair='general__test',mid=mid,shape={},base=i*8}
+end
+reef.join(cells)
+cells['2:1']={shape={kind='water'},base=96}
+cells['0:-1']={shape={kind='water'},floor={waterfall=true},base=32}
+reef.settle(cells)
+for _,c in pairs(cells)do if c.shape.reef then assert(c.base==96 and c.shape.level==96) end end
+cells['2:1'].base=0
+reef.settle(cells)
+for _,c in pairs(cells)do if c.shape.reef then assert(c.base==0 and c.shape.level==0) end end
