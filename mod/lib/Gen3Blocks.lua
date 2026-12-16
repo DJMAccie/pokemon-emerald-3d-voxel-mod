@@ -22,6 +22,15 @@ function M.pinned(def)
  return M.enabled and E.BLOCKS_ON and E.PINS_ON and def and def.id and not E.PIN_SKIP[def.id] and PinData and PinData.MAPS[def.id] and true or false
 end
 
+-- A rock tile pinned as a prop ("o<h>") below a ledge and beside its east or west slope is the foot of that ledge, not a loose stone.
+local function ledgeEnd(c,cells)
+ local up=cells[key(c.cx,c.cy-1)]
+ if not (c.shape.kind=='cliff' and up and up.shape and up.shape.kind=='cliff' and up.collision==7 and not (up.floor and up.floor.object)) then return end
+ for dx=-1,1,2 do
+  local n=cells[key(c.cx+dx,c.cy)];local f=n and n.floor
+  if f and f.cls=='FACE' and (f.dir=='E' or f.dir=='W') then return true end
+ end
+end
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)
@@ -30,7 +39,7 @@ function M.prepare(cells,regions,def)
  M.looseStones(cells);Budget.check()
  for _,c in pairs(cells)do
   local s=c.shape
-  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock') and (c.collision==nil or c.collision==7) and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object) and not c.bedPlanter and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
+  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock') and (c.collision==nil or c.collision==7) and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.bedPlanter and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
    local mine=c.boundary and true or false
    if not mine then
     for _,r in ipairs(regions)do
