@@ -106,7 +106,6 @@ return function(mod,Actors,Sheets)
  function P.sprite(species,terrain,shiny,flying)
   species=tonumber(species);if not species then return end
   local water=terrain=='water' and mod.options:get('water_spawns')=='swimming_sprites'
-  if mod.options:get('sprite_style')=='pokedex' and not water then return Actors.front(species)end
   local nat=Pokemon.national and Pokemon.national(species)or species
   local lift=water and OVER_WATER[nat]
   local gid,busy=fromModel(nat,shiny,flying or lift)
@@ -161,7 +160,10 @@ return function(mod,Actors,Sheets)
     return Actors.sprite(nextId,c,w,h,9,hidden and 0 or spr.groundPadding,not hidden and spr.frameCount==9 and spr.groundPaddingByFrame or nil),nextId
    end
    local made,id=variant(source,1)
-   if made and source.hd then made.hd=variant(source.hd,1/source.hd.unit);made.hd.unit=source.hd.unit end
+   if made and source.hd then
+    made.hd=variant(source.hd,1/source.hd.unit)
+    if made.hd then made.hd.unit=source.hd.unit end
+   end
    cache[key]=id or gid
   end
   row.graphicsId=cache[key]

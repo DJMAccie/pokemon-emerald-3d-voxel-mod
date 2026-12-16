@@ -85,6 +85,7 @@ holder(){
   echo "$p $(ps -o args= -p "$p" | awk '{on=0; for(i=1;i<=NF;i++){ if(on){ if($i ~ /^[\/~.]/) break; printf "%s ", $i } else if($i ~ /qa_try\.sh$/) on=1 }}')"
 }
 has(){ case " $2 " in *" $1 "*) return 0;; esac; return 1; }
+[ ! -f "$QI/.tryp_only" ] || rm -rf "$QI"        # the try before this one had no models (QA_ONLY)
 NEW=; [ -d "$QI" ] || NEW=1
 DIRTY=$(cat "$QI/.tryp_swapped" 2>/dev/null)     # this copy's test files of last time
 while :; do
@@ -112,6 +113,11 @@ done
 # 3. the files under test
 echo "$FILES" > "$QI/.tryp_swapped"; basename "$ENG" > "$QI/.tryp_engine"
 for f in $FILES; do mkdir -p "$(dirname "$QI/mods/emerald_3d_voxel_mod/$(rel "$f")")"; cp "$M/$(rel "$f")" "$QI/mods/emerald_3d_voxel_mod/$(rel "$f")"; done
+# QA_ONLY=emerald: a player without Stadium 2 and Colosseum; QA_ONLY=stadium: without Colosseum
+if [ -n "${QA_ONLY:-}" ]; then
+  touch "$QI/.tryp_only"; rm -rf "$QI/mods/emerald_3d_voxel_mod/colosseum" "$QI/mods/emerald_3d_voxel_mod/sprites"
+  [ "$QA_ONLY" = stadium ] || rm -rf "$QI/mods/emerald_3d_voxel_mod/baseroms" "$QI/mod_storage"
+fi
 # 4. room for one more game, then boot under the setup lock
 while :; do
   until mkdir /tmp/emerald-qa.setup 2>/dev/null; do stale /tmp/emerald-qa.setup; sleep 1; done; SETUP=1

@@ -345,7 +345,7 @@ return function(mod)
  -- Have the sprites of this place ready before its Pokemon come in sight: the party first, then who lives here.
  local FLY=19 -- the move
  local function prefetch(g)
-  Sheets.forget();if get('sprite_style')=='pokedex'then return end
+  Sheets.forget()
   local function want(species,shiny,flying)
    species=tonumber(species);local nat=species and Pokemon.national(species)
    if nat then Sheets.get(nat,shiny,true,flying=='water'and Presentation.flies(nat)or flying==true)end

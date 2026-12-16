@@ -24,6 +24,7 @@ return function(mod)
  local STANDS={[143]={5,73,61,77}}
  local M={PAD=2,made=0,FLIGHTS=FLIGHTS}
  local sheets={}  -- name -> {image,hd,side} | 'later' | 'busy' | time to ask again
+ local missing={} -- names that had no model the last time -> seconds until it asks again; no reason to wait for them
  local queue={}   -- names to make, first one first
  local job        -- the model that is being rendered
  local away=0     -- models that the thread has not sent back yet
@@ -42,6 +43,7 @@ return function(mod)
    local full=false;for x=side*2,side*3-1 do local _,_,_,a=data:getPixel(x,row*side+y);if a>.5 then full=true;break end end
    if full then high=side-y;break end
   end end
+  missing[name]=nil
   sheets[name]={hd=half(data,0,side*2,side*18),image=half(data,side*2,side,side*9),side=side,high=high-M.PAD}
   return sheets[name]
  end
@@ -61,21 +63,22 @@ return function(mod)
   end
   return shinyPacks[nat]or false
  end
- -- The sheet of one Pokemon; or nil,true while it is being made; or nil when there is no model (yet).
+ -- The sheet of one Pokemon; or nil,true while it is being made; or nil when there is no model (yet): it asks again
+ -- after 5 to 40 seconds, because the models can still be on their way.
  -- `flying`: the sheet for the air.
  function M.get(nat,shiny,later,flying)
   if not (Sizes[nat]and able())then return end
   local name=('%03d-%s%s'):format(nat,shiny and hasShiny(nat)and'shiny'or'normal',flying and FLIGHTS[nat]and'-fly'or'')
   local sheet=sheets[name]
   if type(sheet)=='table'then return sheet end
-  if sheet=='busy'or sheet=='later'and later then return nil,true end
+  if sheet=='busy'or sheet=='later'and later then return nil,not missing[name]end
   if sheet=='later'then for i,other in ipairs(queue)do if other==name then table.remove(queue,i);break end end
   elseif sheet and love.timer.getTime()<sheet then return end
   if later then sheets[name]='later';queue[#queue+1]=name;return nil,true end
   sheet=saved(name);if sheet then return sheet end
   if broken then sheets[name]=math.huge;return end
-  sheets[name]='busy';table.insert(queue,1,name)
-  return nil,true
+  sheets[name]='busy';table.insert(queue,missing[name]and #queue+1 or 1,name)
+  return nil,not missing[name]
  end
  -- The player is somewhere else now: what was asked for `later` is not needed any more.
  function M.forget()
@@ -83,7 +86,7 @@ return function(mod)
  end
  local told={}
  local function again(name,why)
-  sheets[name]=love.timer.getTime()+5;shinyPacks=nil
+  missing[name]=math.min(40,(missing[name]or 2.5)*2);sheets[name]=love.timer.getTime()+missing[name];shinyPacks=nil
   if why and not told[name]then told[name]=true;print('[sheets] '..name..': '..tostring(why))end
  end
  local function canvasFor(size)

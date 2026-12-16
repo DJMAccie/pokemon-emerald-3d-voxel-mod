@@ -17,7 +17,7 @@
 --   Poke Followers EX -> follow_control, trainer_trail, follower_count
 --                       (+ Leader via party menu hint)
 --   Wilds    -> enabled, spawn_density, random_encounters,
---                       water_spawns, cave_spawns, sprite_style, sprite_fade,
+--                       water_spawns, cave_spawns, sprite_fade,
 --                       town_pokemon, ambient_flyers, all_species, national_dex, pokemon_grass_render_mode,
 --                       wild_silhouettes,
 --                       overworld_catching, catch_throw_key, catch_cycle_key,
@@ -36,17 +36,6 @@ return {
     type = "toggle",
     default = true,
     description = "Spawn visible wild Pokemon in eligible overworld encounter areas.",
-  },
-  {
-    key = "sprite_style",
-    label = "Sprite Style",
-    type = "choice",
-    default = "pokemmo",
-    choices = {
-      { "3D Model Sprites", "pokemmo" },
-      { "Pokedex", "pokedex" },
-    },
-    description = "Overworld sprite style for wild Pokemon and followers. The 3D Model Sprites are made on your computer from your own ROMs, in the size of the Pokedex; without a 3D model you see the menu icon.",
   },
   {
     key = "sprite_fade",

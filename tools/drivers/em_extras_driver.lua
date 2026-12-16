@@ -58,14 +58,25 @@ return function(game)
   if not ok then fail('presentation pass raised',err) end
   -- the sprites made from the 3D models (wilds/lib/gen3/sheets.lua): wait for all of them
   local sheets=0
-  for _=1,24000 do
+  -- QA_ONLY=emerald or stadium (qa_tryp.sh): the others show the icon of the menu, and keep showing it
+  local expect=({emerald=0,stadium=251})[os.getenv('QA_ONLY')or'']or 386
+  for _=1,expect==0 and 900 or 24000 do -- it asks for the missing ones again and again: do not wait for those
    if ex.sheets.waiting()==0 then break end
+   if expect==251 and _%60==0 then local n=0;for i=1,251 do if ex.sheets.get(i,false) then n=n+1 end end;if n==251 then break end end
    for _,r in ipairs(rows) do r.nextMove=1e9 end
    U.wait(1)
   end
   for n=1,386 do if ex.sheets.get(n,false) then sheets=sheets+1 end end
   print('[ext] sheets from models',sheets)
-  if sheets~=386 then fail('sheets from models',sheets) end
+  if sheets~=expect then fail('sheets from models',sheets,'expected',expect) end
+  local gone={}
+  for f=1,expect<386 and 900 or 1 do
+   S.update(1/60)
+   for _,r in ipairs(rows) do r.nextMove=1e9;if not ex.gen3SpriteReady(r.graphicsId) then gone[r.species]=true end end
+   U.wait(1)
+  end
+  local n=0;for _ in pairs(gone) do n=n+1 end
+  print('[ext] species that were invisible for a moment in 15 s',n);if n>0 then fail('invisible species',n) end
   for _,r in ipairs(rows) do
    local spr=ex.gen3Actors.sprites[r.graphicsId]
    if not spr or spr.frameCount~=9 then short[#short+1]=tostring(r.species) end
