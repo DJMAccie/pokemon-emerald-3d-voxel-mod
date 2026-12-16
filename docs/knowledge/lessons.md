@@ -390,3 +390,7 @@ Fix: set type 'flat' with the height (Sky Pillar back walls)
 ### L-128 Sky Pillar entrance on Route 131 was a flat black square on sand
 Cause: the map script always swaps in layout 319 (setmaplayoutindex) with the island; the heightmap was drawn for the base layout (sea)
 Fix: heights for the alt cells in the map's JSON, and Gen3Elevation.ALT_PINS rect: pins there count only on swapped (overridden) cells, so the unswapped neighbour view stays flat sea. Decode alt layouts from native/layouts/alt_<id>.mid
+
+### L-129 Cave door drawn as a slit through the whole wall
+Cause: The heightmap marked the door cell and the cell above it as props at floor height (o0), so the wall had a one-tile gap up to the top (13 doors in Seafloor Cavern, Marine and Terra Cave). A door one level above the floor in front (Ever Grande 18,41) or on a half-level face (Route 114 8,63) also looked wrong: a tall dark slot or a flat dark block.
+Fix: The door cell is the wall's face from the floor in front (N<h>:<h+1>), the cell above the next face (N<h+1>:<h+2>); Gen3Blocks then draws the arch with rock above. sethm.py writes JSON values, and heightmaps.py lifts some maps (Seafloor Room 3 by 2): compare the baked value with hm.py after baking. /tmp/slots.py-style scan: warp cell flat, W and E higher, N not higher.
