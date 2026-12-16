@@ -212,7 +212,8 @@ do
 end
 do
  local p=M.generic_building
- if p then p.fills=p.fills or {};p.fills[0x3CC]=0x3D9;p.fills[0x3CD]=0x3D9 end
+ if p then p.fills=p.fills or {};p.fills[0x3CC]=0x3D9;p.fills[0x3CD]=0x3D9
+  p.fills[0x3E6]=0x3A1;p.fills[0x3E7]=0x3A3 end -- the raft houses' cut-off floor corners
 end
 do
  local p=M.lavaridge_gym

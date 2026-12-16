@@ -131,6 +131,7 @@ function M.field(def)
   M.classes[def.id]=f.classes;return keep(l,f)
  end
  local drop={[0x38]={1,0},[0x39]={-1,0},[0x3A]={0,-1},[0x3B]={0,1}}
+ if l.pair=='building__trainer_hill' then drop={} end -- one-way bars on a level floor
  local pins
  local StairT=V.data('gen3_stair_terraces')
  local gen=StairT[def.id]

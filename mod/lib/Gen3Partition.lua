@@ -12,7 +12,8 @@ M.ROOMS={
    topSwatch={0x388,8,0}},
   {mids={[0x20A]=true,[0x209]=true,[0x210]=true,[0x211]=true,[0x220]=true},side={0x2E0,0x221},endFace=0x221,band=0x20A,mapsOnly=true}},
  trainer_hill={mids={[0x328]=true,[0x320]=true,[0x32F]=true,[0x327]=true},side={0x321,0x329},endFace=0x329,band=0x328,
-  topSwatch={0x328,11,4},cols={[0x328]={8,16},[0x320]={8,16},[0x32F]={0,8},[0x327]={0,8}}},
+  topSwatch={0x328,11,4},cols={[0x328]={8,16},[0x320]={8,16},[0x32F]={0,8},[0x327]={0,8}},
+  other={0x209,side={0x201,0x209},band=0x201}}, -- the floors' walls are yellow, the lobby's are green
 }
 function M.spec(secondary,mid)
  local r=M.ROOMS[secondary or ''];if not r then return end
@@ -20,6 +21,16 @@ function M.spec(secondary,mid)
  for _,s in ipairs(r)do if s.mids[mid] then return s end end
 end
 
+local others=setmetatable({},{__mode='k'})
+local function usesOther(s,cells)
+ local o=others[cells]
+ if o==nil then
+  o=false
+  for _,c in pairs(cells)do if c.mid==s.other[1] then o=true;break end end
+  others[cells]=o
+ end
+ return o
+end
 local function sub(uv,x0,y0,x1,y1)
  local l,t,r,b=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
  local u0,u1=l+(r-l)*x0/16,l+(r-l)*x1/16
@@ -46,7 +57,9 @@ function M.append(c,cells,quad,uvFor)
    topTex={{u,v},{u,v},{u,v},{u,v}} end
  end
  quad({{x0,H,z},{x1,H,z},{x1,H,z+16},{x0,H,z+16}},topTex,1)
- local up,lo=uvFor(ts,s.side[1]),uvFor(ts,s.side[2])
+ local o=s.other and usesOther(s,cells) and s.other
+ local side=o and o.side or s.side
+ local up,lo=uvFor(ts,side[1]),uvFor(ts,side[2])
  for _,d in ipairs({{-1,x0,.72},{1,x1,.78}})do
   if not wall(cells[(c.cx+d[1])..':'..c.cy]) then
    local sx=d[2]
@@ -57,7 +70,7 @@ function M.append(c,cells,quad,uvFor)
    face(H/2,H,up);face(0,H/2,lo)
   end
  end
- local band,endf=uvFor(ts,s.band),uvFor(ts,s.endFace)
+ local band,endf=uvFor(ts,o and o.band or s.band),uvFor(ts,o and side[2] or s.endFace)
  if not wall(cells[c.cx..':'..(c.cy+1)]) then
   local zf=z+16
   quad({{x0,H,zf},{x1,H,zf},{x1,H/2,zf},{x0,H/2,zf}},sub(band,I,0,16-I,16),.86)

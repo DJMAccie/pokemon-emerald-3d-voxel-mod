@@ -296,7 +296,8 @@ function M.geometry(p,side,opened)
     local l
     for a=start,finish,16 do
      local k=math.floor((a+.5)/16)
-     local open=a<finish and not (horizontal and p.voidCells[k..':'..edge] or not horizontal and p.voidCells[edge..':'..k])
+     if finish-a<1 then break end -- the back wall stands .12 forward: no sliver of wall past the last cell
+     local open=not (horizontal and p.voidCells[k..':'..edge] or not horizontal and p.voidCells[edge..':'..k])
      if open and not l then l=a elseif not open and l then part(l,-3,math.min(a,finish),0,3);l=nil end
     end
     if l then part(l,-3,finish,0,3) end
@@ -359,7 +360,8 @@ function M.geometry(p,side,opened)
     local l
     for a=start,finish,16 do
      local k=math.floor((a+.5)/16)
-     local open=a<finish and not (horizontal and isVoid(k,edge) or not horizontal and isVoid(edge,k))
+     if finish-a<1 then break end -- the back wall stands .12 forward: no sliver of wall past the last cell
+     local open=not (horizontal and isVoid(k,edge) or not horizontal and isVoid(edge,k))
      if open and not l then l=a elseif not open and l then run(l,math.min(a,finish));l=nil end
     end
     if l then run(l,finish) end
