@@ -209,6 +209,10 @@ local function bands(c,rows) -- the tile's top `rows` pixel rows are each one co
  return table.concat(sig,';')
 end
 M.void=void
+function M.blackTop(c) -- 2-4 black pixel rows at the tile's top: the void above a room's top wall row (one row is an outline, half a tile is a doorway)
+ if not (c.ts and c.ts.imageData and c.ts.midToSlot[c.mid]) then return end
+ for y=0,15 do for x=0,15 do local r,g,b=pixels(c,y,x);if r+g+b>=.15 then return y>1 and y<5 and y or nil end end end
+end
 function M.plain(c) return c.ts and c.ts.imageData and c.ts.midToSlot[c.mid] and bands(c,16) or nil end -- every pixel row one colour: a plain wall tile
 local function adoptTops(cells)
  local St=V and V.require('Gen3Stairs')

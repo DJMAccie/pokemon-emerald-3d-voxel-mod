@@ -1492,7 +1492,7 @@ local function build(req,cache,previous)
     local step=column.rowStep or column.height/column.walls
     local top=column.height-row*step
     local low=top-step
-    local trimTop=shape.trimTop or (WALL_TRIM[def.id or ''] and WALL_TRIM[def.id][c.mid])
+    local trimTop=shape.trimTop or (WALL_TRIM[def.id or ''] and WALL_TRIM[def.id][c.mid]) or (row==0 and column.indoor and Shapes.blackTop(c))
     if row==0 and trimTop then
      local k=trimTop/16
      top=top-step*k
