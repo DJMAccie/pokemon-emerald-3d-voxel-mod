@@ -370,3 +370,7 @@ Fix: Keep the icon while it asks again (missing[name] in sheets.lua). Test 'with
 ### L-123 A program with a space in its path exits 0 and prints nothing under perl exec
 Cause: perl's 'exec @ARGV' with ONE argument is handed to the shell, which splits 'Emerald 3D.app' at the space; the run looked like a clean exit of the packed app
 Fix: exec {$ARGV[0]} @ARGV; an empty log with exit 0 means the program never started
+
+### L-124 Scenery between the outdoor maps (worldfill) is computed, never drawn or traced
+Cause: the first fill was traced from a fan map of someone else, so it could not be in git or in a release; a player without it saw other map edges than Petya
+Fix: tools/drivers/em_worldfill_driver.lua gives each empty cell the kind (forest, rock, sea) of the nearest map edge and the border trees of that map; run it again when map positions change
