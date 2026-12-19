@@ -1004,6 +1004,18 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
   if fm==0x345 or fm==0x343 or fm==0x33C then faceUV=uvFor(c.ts,0x347) or faceUV end
   return lid,faceUV
  end
+ -- A sea-level edge strip beside open water shows the shallows, not the dry cap.
+ if c.primary=='general' and c.hmap and not c.arrow and c.base==0 and not c.ramp then
+  local m=c.mid
+  if m==0x15E or m==0x15F then
+   local foot=cells[key(c.cx,c.cy+1)]
+   if foot and foot.base==c.base and foot.mid==m+8 then m=foot.mid end
+  end
+  if m==0x166 or m==0x167 or m==0x16E or m==0x16F then
+   local n=cells[key(c.cx+(m%2==0 and -1 or 1),c.cy)]
+   if n and (n.shape.kind=='water' or n.mid==0x19B or n.mid==0x19E) and n.base==c.base then return uvFor(c.ts,0x19E) or lid,faceUV end
+  end
+ end
  local cap,wall,alt=cliffArt(c)
  local special=c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
