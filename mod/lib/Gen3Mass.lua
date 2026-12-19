@@ -311,6 +311,8 @@ local function picture(mass,cells)
    for ly=0,15 do for lx=0,15 do
     if mask[ly*16+lx] then
      local r,g,b,a=pixel(c.ts,ox+lx,oy+ly)
+     -- The neutral grey outline of an olive boulder is its ground shadow.
+     if mass.object and c.pair=='general__fallarbor' and (c.mid==0x238 or c.mid==0x23A or c.mid==0x248 or c.mid==0x24A) and r==g and b>r then a=0 end
      if a>.5 then
       local X,Y=(c.cx-mass.x0)*16+lx,(c.cy-mass.y0)*16+ly
       if mass.seaBoulders and M.isFoam(r,g,b) then
