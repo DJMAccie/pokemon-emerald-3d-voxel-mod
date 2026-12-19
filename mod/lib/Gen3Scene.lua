@@ -1178,7 +1178,7 @@ local function build(req,cache,previous)
   elseif (shape.kind=='caveWall' or shape.kind=='rock') and c.blocks then
    M.cliffCount=M.cliffCount+1
    if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
-  elseif shape.kind=='caveWall' and c.mass and Mass.usable(c.mass,cells) then
+  elseif shape.kind=='caveWall' and c.mass and (c.mass.blocksOwned or Mass.usable(c.mass,cells)) then -- blocksOwned: the height drawing gives this tile its height; usable reads pixels of a tile that may be animated, so it changes per visit
    local g=Mass.ground(c.mass,cells,c) or shape.ground
    plane(b.v,b.i,x,z,uvFor(ts,g) or uvFor(ts,shape.ground) or uv,c.base or 0)
    if c.mass.owner==c and not c.stageHidden then Mass.append(c.mass,cells,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)end
