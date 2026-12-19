@@ -1781,10 +1781,11 @@ local function build(req,cache,previous)
     end
    end
   end
-  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and shape.kind~='cliff' and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and Outdoor.ownsFaces(c)) then
+  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and (shape.kind~='cliff' or c.pinnedStone) and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and Outdoor.ownsFaces(c)) then
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
-   local base=ftree and (c.canopyBottom or base) or base
+   local base=c.pinnedStone and c.base or ftree and (c.canopyBottom or base) or base
+   local uv=c.pinnedStone and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
    if not deck and (c.collision or 0)~=0 then
     for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
@@ -1795,7 +1796,7 @@ local function build(req,cache,previous)
    for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
     local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
     local inBand=n and n.civic and n.shape.kind=='cliff'
-    if n and (n.shape.kind~='cliff' or inBand) and n.shape.kind~='caveWall' and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
+    if n and (n.shape.kind~='cliff' or n.pinnedStone or inBand) and n.shape.kind~='caveWall' and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
      local low=n.base or 0
      if FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and n.shape.kind=='tree' and shape.kind~='tree' and n.cx>=0 and n.cy>=0
       and n.cx<def.midLayout.width and n.cy<def.midLayout.height then low=n.canopyBottom or 0 end
