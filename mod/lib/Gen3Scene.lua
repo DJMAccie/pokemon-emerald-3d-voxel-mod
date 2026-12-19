@@ -1718,6 +1718,7 @@ local function build(req,cache,previous)
    if o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05) else plane(b.v,b.i,x,z,uvFor(ts,c.objGround or o.ground) or uv) end
    if c.objectOwner and not c.stageHidden and not (o.merged and c.mass and Mass.usable(c.mass,cells)) then Standing.append(o,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,function(v,t,shade)quad(leaf,li,v,t,shade,{0,0,0})end) end
   else
+   if shape.planks and deckLow[c] then c.riverLevel=deckLow[c][1] end
    if shape.planks then V.require('Gen3Fence').extrude(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,1,shape.planks)
    elseif not flight then
     local drop=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
@@ -1871,7 +1872,7 @@ local function build(req,cache,previous)
    end
    if deck and lowest then
     local y=base-math.min(DECK_THICKNESS,base-lowest)
-    quad(b.v,b.i,{{x,y,z+16},{x+16,y,z+16},{x+16,y,z},{x,y,z}},uv,.6)
+    if not shape.planks then quad(b.v,b.i,{{x,y,z+16},{x+16,y,z+16},{x+16,y,z},{x,y,z}},uv,.6) end
     if under and shape.underGrass then -- its ground is drawn above
     elseif lowN.shape.kind=='water' then
      plane(b.wv,b.wi,x,z,uvFor(ts,lowN.mid) or uv,lowest+.05)

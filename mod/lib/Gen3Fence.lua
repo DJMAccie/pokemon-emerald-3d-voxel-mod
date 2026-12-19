@@ -173,6 +173,24 @@ function M.extrude(c,cells,quad,uvFor,h,light,cool,maskGround)
  local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
  local function px(x,y)local u=L+(R-L)*(x+.5)/16;local v=T+(B-T)*(y+.5)/16;return {{u,v},{u,v},{u,v},{u,v}} end
  local X,Z=c.cx*16,c.cy*16
+ -- Narrow bike rails stand on the paired posts drawn in the river shadow.
+ if c.shape.planks and c.riverLevel and c.riverLevel<c.base and ts.midToSlot[0x0F5] then
+  local t=uvFor(ts,0x0F5)
+  local u=t[1][1]+(t[3][1]-t[1][1])*3.5/16
+  local v=t[1][2]+(t[3][2]-t[1][2])*5.5/16
+  local tex={{u,v},{u,v},{u,v},{u,v}}
+  local foot=c.riverLevel-c.base
+  local function post(x,z)
+   local function side(a,b,d,e,shade)
+    quad({{X+a,0,Z+b},{X+d,0,Z+e},{X+d,foot,Z+e},{X+a,foot,Z+b}},tex,shade)
+   end
+   side(x,z,x+2,z,.7);side(x+2,z,x+2,z+2,.8)
+   side(x+2,z+2,x,z+2,1);side(x,z+2,x,z,.85)
+  end
+  for _,i in ipairs({3,11})do
+   if on(i,13) then post(i,13) elseif on(7,i) then post(7,i) end
+  end
+ end
  for y=0,15 do
   local x=0
   while x<16 do
@@ -181,6 +199,7 @@ function M.extrude(c,cells,quad,uvFor,h,light,cool,maskGround)
     local b=x
     local u0,u1=L+(R-L)*a/16,L+(R-L)*b/16;local v0,v1=T+(B-T)*y/16,T+(B-T)*(y+1)/16
     quad({{X+a,h,Z+y},{X+b,h,Z+y},{X+b,h,Z+y+1},{X+a,h,Z+y+1}},{{u0,v0},{u1,v0},{u1,v1},{u0,v1}},1)
+    if c.shape.planks then quad({{X+a,0,Z+y+1},{X+b,0,Z+y+1},{X+b,0,Z+y},{X+a,0,Z+y}},{{u0,v1},{u1,v1},{u1,v0},{u0,v0}},.6) end
     local function body(k,step)
      for i=0,3 do local q=k+i*step
       if q>=a and q<b then local r,g,bb=ts.imageData:getPixel(ox+q,oy+y);if lumOf(r,g,bb)>.42 then return px(q,y) end end
