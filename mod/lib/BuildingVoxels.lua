@@ -109,6 +109,14 @@ local function model(name)
    for i,v in ipairs(m.tiles or {})do t[i+d.rows*w]=v end -- the added roof rows take the map's own tiles
    m.tiles=m.tiles and t
   end
+  -- Keep the door fixed and the round hut on its two solid deck rows. Double the narrow finial through the centre.
+  if loaded[name] and name=='pacifidlog_hut' then
+   local q=m.quads
+   local function depth(z)
+    return z+math.max(-3,math.min(3,z+12))+math.min(0,z+15)*.5-3
+   end
+   for i=1,#q,10 do q[i+5],q[i+6]=depth(q[i+5]),depth(q[i+6]) end
+  end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
  end
  return loaded[name] or nil
