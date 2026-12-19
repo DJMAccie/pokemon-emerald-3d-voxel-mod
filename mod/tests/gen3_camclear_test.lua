@@ -47,6 +47,17 @@ local g5=C.new();C.mark(g5,0,16,56,64,40)
 y=C.rise(g5,8,100,8,16,0,48,150)   -- first roof sample at z=58 (u=.58): 16+(40+SLACK-16)/.58
 assert(math.abs(y-(16+(40+C.SLACK-16)/.58))<1e-6,'eye rises to see over the roof: '..y)
 eq(C.rise(g5,8,100,8,16,0,48,60),60,'the cap holds')
+-- a round rock: only the head has to show, and the eye goes at most ROUND_RISE up
+local g6=C.new();C.mark(g6,0,16,56,64,40,'round')
+eq(C.topAt(g6,8,58),0,'a round rock is not a solid top')
+y=C.rise(g6,8,100,8,16,0,48,150)   -- first sample at z=58 (u=.58): 16+HEAD+(40-16-HEAD)/.58
+assert(math.abs(y-math.max(48,16+C.HEAD+(40-16-C.HEAD)/.58))<1e-6,'over a round rock only the head shows: '..y)
+local g7=C.new();C.mark(g7,0,16,8,16,80,'round')   -- a tall rock right behind the player
+eq(C.rise(g7,8,100,8,16,0,48,200),48+C.ROUND_RISE,'a tall round rock close by: the rise stops at ROUND_RISE')
+local g8=C.new();C.mark(g8,0,16,96,104,90,'round')
+eq(C.rise(g8,8,100,8,16,0,48,200),90+C.CLEAR,'the eye never sits inside a round rock')
+-- addQuads: a round vertex range goes to the round grid, not to the solid tops
+local g9=C.new();C.addQuads(g9,v,i,nil,nil,{{0,0,1,4}});eq(C.topAt(g9,168,8),0,'a round range is no solid top')
 -- lift: up fast, down slowly, a new key resets
 local ls={}
 eq(C.lift(ls,0,.016,240,60,'a'),0,'first value')

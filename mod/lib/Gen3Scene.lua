@@ -314,6 +314,8 @@ M.NEAR=14
 M.RISE_TARGET=4 -- overworld: the camera rises until it sees this point of the player (units over the feet)
 M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the ground
 M.RISE_UP,M.RISE_DOWN=240,60 -- overworld: rise speed up / down (units per second)
+-- A test shot shows where the camera ends up: the next frame takes the rise and the arm at once.
+function M.camSettle()camRise.y=nil;camArm.arm=nil end
 M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, so a closer player stays in frame
 M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
 local CROWN={edges=.45,own={[0x026]=true,[0x027]=true}} -- own: the general tileset's secret-base tree (Routes 110-121) stands as its own tree, never a forest crown edge
@@ -820,14 +822,16 @@ local function build(req,cache,previous)
   local kindT0=kinds and os.clock()
   local ts,x,z,shape=c.ts,c.cx*16,c.cy*16,c.shape
   local b=batches[c.pair]
-  if not b then b={pair=c.nativePair,secondary=c.secondary,v={},i={},rv={},ri={},pv={},pi={},wv={},wi={},roofMids={},skipOver={},underSkip={},deckV={},cv={},ci={}};batches[c.pair]=b end
+  if not b then b={pair=c.nativePair,secondary=c.secondary,v={},i={},rv={},ri={},pv={},pi={},wv={},wi={},roofMids={},skipOver={},underSkip={},deckV={},roundV={},cv={},ci={}};batches[c.pair]=b end
   local uv=V.require('Gen3Parapet').floorUV(c,uvFor) or uvFor(ts,c.mid)
   if not c.blocks and V.require('Gen3Blocks').DOOR_BEHAVIOR[c.behavior or -1] and uv then local u=uv;local function at(a,b)local function m(j)return u[1][j]*(1-a)*(1-b)+u[2][j]*a*(1-b)+u[3][j]*a*b+u[4][j]*(1-a)*b end;return {m(1),m(2)} end;uv={at(.3,.3),at(.7,.3),at(.7,.7),at(.3,.7)} end -- a cave threshold: the dark middle of its tile, not the grey step and pale foot row
   local ledgeUV=c.floor and (c.floor.ledge or c.floor.bareDrop) and not c.boundary and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or nil
   if ledgeUV and c.floor.ledge then uv=ledgeUV end
   local column=c.column
   if c.mass and not c.blocks and not c.blocksSkip and not c.stageHidden and Mass.usable(c.mass,cells) then
+   local first=#b.v+1
    Mass.append(c.mass,cells,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor,c)
+   if c.mass.boulder and #b.v>=first then b.roundV[#b.roundV+1]={c.cx,c.cy,first,#b.v} end -- a round rock, see Gen3CamClear
   end
   local starts={#b.v,#b.rv,#b.pv,#b.wv,#leaf}
   PROBE.cell=c
@@ -1183,7 +1187,11 @@ local function build(req,cache,previous)
   elseif shape.kind=='caveWall' and c.mass and (c.mass.blocksOwned or Mass.usable(c.mass,cells)) then -- blocksOwned: the height drawing gives this tile its height; usable reads pixels of a tile that may be animated, so it changes per visit
    local g=Mass.ground(c.mass,cells,c) or shape.ground
    plane(b.v,b.i,x,z,uvFor(ts,g) or uvFor(ts,shape.ground) or uv,c.base or 0)
-   if c.mass.owner==c and not c.stageHidden then Mass.append(c.mass,cells,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)end
+   if c.mass.owner==c and not c.stageHidden then
+    local first=#b.v+1
+    Mass.append(c.mass,cells,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)
+    if c.mass.boulder and #b.v>=first then b.roundV[#b.roundV+1]={c.cx,c.cy,first,#b.v} end
+   end
   elseif shape.kind=='caveWall' and c.caveFlat then
    local top=(c.base or 0)+Mass.FACE
    plane(b.v,b.i,x,z,uv,top)
@@ -1948,7 +1956,7 @@ local function build(req,cache,previous)
    part[name]=mesh
    Budget.check()
   end
-  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.check)
+  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.check,b.roundV)
   CamClear.addQuads(cache.solid,b.rv,b.ri,nil,Budget.check)
   CamClear.addQuads(cache.solid,b.cv,b.ci,nil,Budget.check)
   if #b.underSkip>0 then
@@ -2661,6 +2669,7 @@ function M.draw(game,vw,vh,cam)
     -- A roof, wall or crown between the lens and the player: the camera rises and looks down more
     -- steeply until it sees over it (no cut-outs). Only a top the capped eye cannot clear pulls the arm in.
     local need=Clear.rise(cache.solid,cx-dx*dist,cz-dz*dist,cx,ground+M.RISE_TARGET,tz,ey,ground+M.RISE_CAP)
+    M.camNeed=need-ey
     rise=Clear.lift(camRise,need-ey,love.timer.getDelta(),M.RISE_UP,M.RISE_DOWN,cache)
     dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey+rise,dist),love.timer.getDelta(),90,cache)
    else
