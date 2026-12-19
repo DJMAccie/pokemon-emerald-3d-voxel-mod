@@ -173,7 +173,7 @@ local function hullFor(c,uvFor,mask,stone)
  if #samples==0 then return end
  table.sort(samples,function(a,b)return a.lum<b.lum end)
  local tones={}
- local startIdx=stone and 1 or math.max(1,math.floor(#samples*.35)+1)
+ local startIdx=(stone or c.shape.wet) and 1 or math.max(1,math.floor(#samples*.35)+1)
  for i=startIdx,#samples do
   local k=samples[i].k
   if #tones==0 or tones[#tones]~=k then tones[#tones+1]=k end
@@ -208,7 +208,7 @@ local function hullFor(c,uvFor,mask,stone)
   local u=(r0[1]+r1[1])*.5
   for i=0,segs-1 do
    local a=(i+.5)*2*math.pi/segs
-   local light=.50+.36*u-.24*math.cos(a)-.16*math.sin(a)
+   local light=(c.shape.wet and .21+.61*u or .50+.36*u)-.24*math.cos(a)-.16*math.sin(a)
    local idx=math.max(1,math.min(#tones,math.floor(light*#tones)+1))
    local col=tones[idx]
    local p0,p1,p2,p3=pt(i,r0),pt(i+1,r0),pt(i+1,r1),pt(i,r1)

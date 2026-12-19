@@ -1202,7 +1202,7 @@ local function build(req,cache,previous)
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
    if not c.stageHidden then V.require('Gen3Cave').wall(cells,c,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)end
   elseif shape.kind=='rock' then
-   plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
+   plane(b.v,b.i,x,z,shape.wet and uv or uvFor(ts,shape.ground) or uv)
    if not c.stageHidden then V.require('Gen3Cave').rock(c,function(v,t,shade,anchor)quad(anchor and b.pv or b.v,anchor and b.pi or b.i,v,t,shade,anchor)end,uvFor)end
   elseif c.pinnedStone then
    local owner=c.pinnedStone
