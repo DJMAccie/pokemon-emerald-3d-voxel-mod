@@ -140,6 +140,18 @@ function M.field(def)
     if up and up.height<c.height then c.height,c.pin,c.ledgeLow=up.height,up.height,nil end
    end
   end
+  -- A coastal cap marked as water takes the height of the adjoining centre cap.
+  if spec.primary=='general' then
+   for y=0,l.height-1 do for x=1,l.width-2 do
+    local mid=l:cellAt(x,y).mid
+    if mid==0x15E or mid==0x15F then
+     local c=f.cells[Levels.key(x,y)]
+     local side=x+(mid==0x15E and 1 or -1)
+     local cap=f.cells[Levels.key(side,y)]
+     if c.height==0 and not c.dir and l:cellAt(side,y).mid==0x157 and cap.height>0 and not cap.dir then c.height=cap.height;c.pin=c.height end
+    end
+   end end
+  end
   -- an object pin whose object is gone (plain walkable ground) or a lathe (draws itself whole) takes the ground around it
   local seen={}
   for _,c0 in pairs(f.cells)do if c0.object and not seen[c0] then
