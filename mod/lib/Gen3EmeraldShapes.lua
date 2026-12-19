@@ -265,6 +265,9 @@ for fam,t in pairs(FALLARBOR_TREES)do
  for _,m in ipairs(t.parts)do P[m]='ftree:'..fam..':part' end
 end
 PINS.ever_grande={}
+for _,mid in ipairs({0x232,0x233,0x234,0x235,0x236,0x237,0x23A,0x263,0x273})do PINS.ever_grande[mid]='stoneRail' end
+for _,mid in ipairs({0x22B,0x22C,0x22D,0x22F})do PINS.ever_grande[mid]='railCap' end
+for mid=0x298,0x2A7 do PINS.ever_grande[mid]='railCap' end
 for mid=0x248,0x25F do PINS.ever_grande[mid]='leagueGate' end
 for _,mid in ipairs({0x260,0x264,0x26C})do PINS.ever_grande[mid]='leagueGate' end
 
@@ -325,6 +328,8 @@ function M.of(primary,secondary,mid,behavior,collision)
   end
   return {kind='tree',root=false,ground=t.ground or 0x279,planeOwn=own,reviewedSurface=true}
  end
+ if pin=='stoneRail' then return {kind='fence',stoneRail=true,ground=0x001,reviewedSurface=true} end
+ if pin=='railCap' then return {kind='flat',groundMid=mid>=0x298 and mid-16 or 0x001,reviewedSurface=true} end
  if pin=='fence' then
   local g=({lavaridge=0x271,lilycove=0x001,mauville=0x001})[secondary] or ground
   if secondary=='rustboro' then g=RUSTBORO_RAIL[mid] or g end

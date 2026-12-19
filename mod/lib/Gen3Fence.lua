@@ -214,7 +214,24 @@ function M.overInk(c)
  for y=0,15,2 do for x=0,15,2 do local _,_,_,a=ts.overImageData:getPixel(ox+x,oy+y);if a>.5 then n=n+1 end end end
  return n>=6
 end
+-- The pale coping and the shaded stone face are drawn on different tiles.
+local function stoneRail(c,quad,uvFor)
+ local top,face=uvFor(c.ts,0x232),uvFor(c.ts,0x234)
+ if not top or not face then return end
+ local function crop(t,l,r,a,b)
+  local function at(u,v)return {t[1][1]+(t[3][1]-t[1][1])*u/16,t[1][2]+(t[3][2]-t[1][2])*v/16} end
+  return {at(l,a),at(r,a),at(r,b),at(l,b)}
+ end
+ local x,z,h=c.cx*16,c.cy*16,13
+ local lid,wall=crop(top,1,15,0,16),crop(face,0,16,2,15)
+ quad({{x,h,z},{x+16,h,z},{x+16,h,z+16},{x,h,z+16}},lid,1)
+ quad({{x,h,z+16},{x+16,h,z+16},{x+16,0,z+16},{x,0,z+16}},wall,.88)
+ quad({{x+16,h,z},{x,h,z},{x,0,z},{x+16,0,z}},wall,.66)
+ quad({{x,h,z},{x,h,z+16},{x,0,z+16},{x,0,z}},wall,.76)
+ quad({{x+16,h,z+16},{x+16,h,z},{x+16,0,z},{x+16,0,z+16}},wall,.8)
+end
 function M.append(c,quad,uvFor)
+ if c.shape.stoneRail then return stoneRail(c,quad,uvFor) end
  local kind,s=M.kind(c);if not kind then return end
  local ts=c.ts
  local slot=ts.midToSlot[c.mid];local uv=uvFor(ts,c.mid)
