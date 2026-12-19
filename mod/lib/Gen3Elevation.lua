@@ -114,9 +114,16 @@ function M.field(def)
    if not (zi or a) then cls='OTHER' end
    local c={x=x,y=y,height=h,pin=h,anchor=true,kind=shape.kind,layer=raw.elev,behavior=behaviors[raw.mid],
     floor=zi~=nil and raw.coll~=7,lathe=type(byMap)=='table' and type(byMap[raw.mid])=='table' and byMap[raw.mid].kind=='lathe',cls=cls,waterfall=fall~=nil,object=drawn.objects[k],zone=zi,step=a and a.stairs or false,dir=a and a.dir}
-   if c.step then c.low=a.lo*M.PIN_PX;c.high=a.hi*M.PIN_PX;c.height=c.low;c.stairUp=dirs[a.dir];c.treads=4 end
+   if c.step then c.low=a.lo*M.PIN_PX;c.high=a.hi*M.PIN_PX;c.height=c.low;c.stairUp=dirs[a.dir];c.treads=4
+   elseif a and shape.kind=='ledge' and a.hi>a.lo then c.height=a.hi*M.PIN_PX;c.pin=c.height;c.ledgeLow=a.lo*M.PIN_PX end
    f.cells[Levels.key(x,y)]=c;f.classes[cls]=(f.classes[cls] or 0)+1
   end end
+  for _,c in pairs(f.cells)do
+   if c.ledgeLow and c.dir and dirs[c.dir] then
+    local up=f.cells[Levels.key(c.x+dirs[c.dir][1],c.y+dirs[c.dir][2])]
+    if up and up.height<c.height then c.height,c.pin,c.ledgeLow=up.height,up.height,nil end
+   end
+  end
   -- an object pin whose object is gone (plain walkable ground) or a lathe (draws itself whole) takes the ground around it
   local seen={}
   for _,c0 in pairs(f.cells)do if c0.object and not seen[c0] then

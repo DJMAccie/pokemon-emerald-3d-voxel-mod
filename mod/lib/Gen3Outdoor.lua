@@ -539,6 +539,7 @@ function M.ledge(c,emit,uv)
     local sideTex=sub(uv,0,r0,16,p.l+1)
     emit({{x+st.x0,H,z},{x+st.x0,H,zf},{x+st.x0,yb,zf},{x+st.x0,yb,z}},sideTex,.8)
     emit({{x+st.x1,H,zf},{x+st.x1,H,z},{x+st.x1,yb,z},{x+st.x1,yb,zf}},sideTex,.9)
+    emit({{x+st.x1,H,z},{x+st.x0,H,z},{x+st.x0,yb,z},{x+st.x1,yb,z}},sideTex,.75)
    end
   end
  end
