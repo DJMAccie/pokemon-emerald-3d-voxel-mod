@@ -157,6 +157,45 @@ local function flood(cells,c,seen,merge)
  end
  return members,bank,sea,cross
 end
+-- Complete sea-rock motifs include water corners and sometimes a walkable centre.
+local motifs={
+ [0x15E]={
+  {{0x15E,0x15F},{0x16E,0x16F}},
+  {{0x15E,0x15F},{0x166,0x167},{0x16E,0x16F}},
+  {{0x15E,0x157,0x15F},{0x166,0xDF,0xBF,0x15F},{0x16E,0x79,0x79,0x16F}}},
+ [0x172]={
+  {{0x172,0x17B,0x174},{0x17A,0x71,0x17C},{0x182,0x79,0x184}},
+  {{0x172,0x17B,0x17B,0x174},{0x17A,0x71,0x71,0x17C},{0x182,0x79,0x79,0x184}},
+  {{0,0x172,0x174},{0x172,0xB4,0x17C},{0x182,0x79,0x184}}},
+ [0x175]={
+  {{0x175,0x17B,0x176},{0x17A,0x71,0x17C},{0x182,0x79,0x184}},
+  {{0,0x175,0x17B,0x17B,0x176},{0x175,0xB4,0x71,0x71,0xB4,0x176},{0x182,0x79,0x79,0x79,0x79,0x184}}}
+}
+local function motif(cells,c,rows,seen)
+ local x,y=c.cx-(rows[1][1]==0 and 1 or 0),c.cy
+ local members,water={},nil
+ for j,row in ipairs(rows)do for i,id in ipairs(row)do if id~=0 then
+  local m=cells[key(x+i-1,y+j-1)]
+  if not m or seen[m] or m.mid~=id or m.ts~=c.ts or m.boundary or not m.ts.midToSlot[id] then return end
+  members[#members+1]=m
+  for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
+   local n=cells[key(m.cx+d[1],m.cy+d[2])]
+   if n and n.ts==m.ts and (n.base or 0)==0 then
+    if n.mid==0x19E or n.mid==0x1AE then water=0x19E
+    elseif n.mid==0x170 and not water then water=n.mid end
+   end
+  end
+ end end end
+ if not water or not c.ts.midToSlot[water] then return end
+ local mass={members=members,x0=x,y0=y,x1=x+#rows[#rows]-1,y1=y+#rows-1,ts=c.ts,owner=c,
+  propRock=true,boulder=true,shore=water,groundMid=water,groundWater=true,foot=0}
+ local B=V.require('Gen3Blocks')
+ for _,m in ipairs(members)do
+  seen[m]=true;m.mass=mass
+  if m.blocks then m.blocks=nil;B.count=B.count-1 end
+ end
+ return mass
+end
 function M.prepare(cells,outdoor)
  local list={}
  if not M.enabled then return list end
@@ -166,7 +205,15 @@ function M.prepare(cells,outdoor)
  local seen={}
  -- Flood in map order: pairs() order changes per load and changes the result.
  local order={}
- for _,c in pairs(cells)do if mine(c) then order[#order+1]=c end end
+ for _,c in pairs(cells)do
+  if outdoor and motifs[c.mid] and (c.primary or 'general')=='general' and c.ts and c.ts.imageData then
+   for _,rows in ipairs(motifs[c.mid])do
+    local mass=motif(cells,c,rows,seen)
+    if mass then list[#list+1]=mass;break end
+   end
+  end
+ end
+ for _,c in pairs(cells)do if not seen[c] and mine(c) then order[#order+1]=c end end
  table.sort(order,function(a,b)if a.cy~=b.cy then return a.cy<b.cy end return a.cx<b.cx end)
  do
   local size,done={}, {}
@@ -446,7 +493,18 @@ local function extractDomes(mass,cells)
     end
     mass.foam=keep
    end
-   mass.domes[#mass.domes+1]={set=set,x0=x0,x1=x1,y0=y0,y1=y1}
+   if mass.shore and W>32 then
+    -- Overlap adjoining crowns by half a tile on each side.
+    local count=math.ceil(W/32)
+    for i=1,count do
+     local a,b=math.max(x0,math.floor((i-1)*W/count)-8),math.min(x1,math.floor(i*W/count)+7)
+     local part,l,h={},H,-1
+     for k,p in pairs(set)do if k%W>=a and k%W<=b then
+      local y=math.floor(k/W);part[k]=p;l=math.min(l,y);h=math.max(h,y)
+     end end
+     if h>=l then mass.domes[#mass.domes+1]={set=part,x0=a,x1=b,y0=l,y1=h} end
+    end
+   else mass.domes[#mass.domes+1]={set=set,x0=x0,x1=x1,y0=y0,y1=y1} end
   end
  end
 end
@@ -511,6 +569,7 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
  local tall=d.y1-d.y0+1
  local ox,oz=mass.x0*16,mass.y0*16
  local zc=oz+d.y1+1
+ if mass.shore then zc=oz+mass.H/2 end
  if mass.seaBoulders then base=base-tall/2 end
  local cx=(d.x0+d.x1+1)/2
  local function span(y)local r=rows[y] and rows[y][1];if r then return (r.l+r.r+1)/2,(r.r-r.l+1)/2 end end
@@ -654,6 +713,7 @@ local function emitDome(mass,d,emit,uvOf,base)
  end
  local ox,oz=mass.x0*16,mass.y0*16
  local zc=oz+d.y1+1
+ if mass.shore then zc=oz+mass.H/2 end
  local tall=d.y1-d.y0+1
  if mass.seaBoulders and d.solid then base=base-tall/2 end
  local lean=tall>=M.BIG_FROM and M.LEAN_BIG or tall>=M.LEAN_FROM and M.LEAN or 1
@@ -738,6 +798,7 @@ local function build(mass,cells)
  local cols={}
  local low=mass.object or (mass.seaBoulders and mass.sea)
  local function floorFor(X,yb)
+  if mass.shore then return 0 end
   local base=mass.foot or 0
   if cells and not mass.object then
    local cx=mass.x0+math.floor(X/16)

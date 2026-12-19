@@ -526,6 +526,7 @@ end
 
 local function floorOf(n)return n.floorHigh or n.base or 0 end
 function besideHeight(n)
+ if n and n.mass and n.mass.shore then return 0 end
  if not (n and n.shape) then return nil end
  if n.blocks then return n.base or 0 end
  local k=n.shape.kind

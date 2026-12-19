@@ -841,7 +841,10 @@ local function build(req,cache,previous)
    quad(b.v,b.i,{{x,w.top,w.front},{x+16,w.top,w.front},{x+16,w.low,w.front},{x,w.low,w.front}},t)
   end
   local flight=flightAxis(c,cells)
-  if c.bedPlanter then
+  if c.mass and c.mass.shore and Mass.usable(c.mass,cells) then
+   shape={kind='cliff'}
+   plane(b.wv,b.wi,x,z,uvFor(ts,c.mass.shore),.05)
+  elseif c.bedPlanter then
    if not c.stageHidden then V.require('Gen3Planter').appendBed(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,function(p,t,sh)quad(b.cv,b.ci,p,t,sh)end,uvFor,cells)end
   elseif shape.kind=='deckFace' or shape.kind=='deckBack' or shape.kind=='deckMixed' or shape.kind=='deckFloor' or shape.kind=='deckEdge' or shape.kind=='deckHead' or shape.kind=='deckRamp' then
    if not c.stageHidden then Decks.append(def,c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,cells) end
