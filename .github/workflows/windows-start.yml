@@ -1,0 +1,87 @@
+# Start test of the Windows package on a real Windows machine, without a ROM (a ROM never goes into CI).
+# 1. package: builds the package like a release does (app/build_win.sh) plus a copy with tools/ci/start_hook.lua.
+# 2. start:   the copy must draw the launcher (log + picture); the real exe must start and stay up.
+# The runner has no graphics card and no sound card: Mesa gives software OpenGL, OpenAL gets a null device.
+name: Windows start test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'tools/ci/**'
+      - 'mod/manifest.json'
+      - '.github/workflows/windows-start.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine and LÖVE 11.5 for Windows
+        run: |
+          TAG=$(sed -n 's/.*TAG=\(v[0-9.]*\).*/\1/p' app/assemble.sh | head -1)
+          git clone --quiet --depth 1 --branch "$TAG" https://github.com/bryanthaboi/gen1recomp.git gen1recomp
+          curl -fsSL -o "$RUNNER_TEMP/love.zip" https://github.com/love2d/love/releases/download/11.5/love-11.5-win64.zip
+          unzip -q "$RUNNER_TEMP/love.zip" -d "$RUNNER_TEMP/love"
+          mkdir -p app/love-11.5 && mv "$RUNNER_TEMP/love/love-11.5-win64" app/love-11.5/win64
+      - name: Build the package and the test copy
+        run: tools/ci/build_start_test.sh "$RUNNER_TEMP/art"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: ${{ runner.temp }}/art
+          retention-days: 3
+
+  start:
+    needs: package
+    runs-on: windows-latest
+    env:
+      ALSOFT_DRIVERS: 'null'
+      SDL_AUDIODRIVER: dummy
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-package
+          path: art
+      - name: Software OpenGL
+        shell: cmd
+        run: |
+          curl -L --output mesa.7z --url https://github.com/pal1000/mesa-dist-win/releases/download/24.2.4/mesa3d-24.2.4-release-msvc.7z
+          7z x mesa.7z -o*
+          powershell.exe mesa\systemwidedeploy.cmd 1
+      - name: The launcher comes up without a ROM
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'e3d'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          $env:E3D_OUT = $out
+          $dir = Resolve-Path 'art\start-test'
+          $p = Start-Process -FilePath (Join-Path $dir 'start-test.exe') -WorkingDirectory $dir -PassThru
+          if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; Write-Host '::error::no result after 120 s' }
+          $log = Join-Path $out 'start.log'
+          if (Test-Path $log) { Get-Content $log } else { Write-Host '::error::the test wrote no log: the game did not start' }
+          if (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern '\[start\] PASS' -Quiet))) { exit 1 }
+      - name: The real package starts and stays up
+        shell: pwsh
+        run: |
+          Expand-Archive 'art\package.zip' -DestinationPath pkg
+          $exe = Get-ChildItem -Recurse -Path pkg -Filter 'Emerald 3D.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Host '::error::no Emerald 3D.exe in the package'; exit 1 }
+          $p = Start-Process -FilePath $exe.FullName -WorkingDirectory $exe.DirectoryName -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) { Write-Host "::error::the app stopped by itself, exit code $($p.ExitCode)"; exit 1 }
+          $mark = Get-ChildItem -Path $env:APPDATA -Recurse -Depth 3 -Filter 'emerald-3d.started' -ErrorAction SilentlyContinue | Select-Object -First 1
+          Stop-Process -Id $p.Id -Force
+          if (-not $mark) { Write-Host '::error::the app wrote nothing to its save folder'; exit 1 }
+          Write-Host "up after 25 s; save folder: $($mark.DirectoryName)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-start-result
+          path: ${{ runner.temp }}/e3d
+          retention-days: 14
