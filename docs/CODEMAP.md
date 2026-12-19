@@ -30,8 +30,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `TerrainLevels` 399: Presentation-only floor topology
 ### Terrain, rock, water edges
 - `Gen3AshPine` 127: Mt
-- `Gen3Blocks` 1276: Gen3Blocks
-  - key@15 pinned@20 ledgeEnd@26 prepare@34 set@76 isStone@81 looseStones@85 stone@172 roundEnd@209 arrowRamps@225 restoreHeights@284 buildRamps@288 liftSpots@407 lowerArches@435 buildSlopes@451 floorOf@500 besideHeight@501 lumOf@511 massStats@522 faceLike@539 faceMid@548 grassTop@582 notRock@598 edgeCrop@601 impure@631 grey@649 lidDirty@666 cropWater@667 shoreArt@678 ledgeFaceUV@682 topLike@724 wet@730 lidUV@747 lidUV0@752 insetAt@782 radius@793 face@799 rampWall@873 stairFlight@902 stairSide@922 cliffArt@948 flipUV@971 coastalUV@972 appendRamp@996 darkHole@1049 append@1066
+- `Gen3Blocks` 1284: Gen3Blocks
+  - key@15 pinned@20 ledgeEnd@26 prepare@34 set@84 isStone@89 looseStones@93 stone@180 roundEnd@217 arrowRamps@233 restoreHeights@292 buildRamps@296 liftSpots@415 lowerArches@443 buildSlopes@459 floorOf@508 besideHeight@509 lumOf@519 massStats@530 faceLike@547 faceMid@556 grassTop@590 notRock@606 edgeCrop@609 impure@639 grey@657 lidDirty@674 cropWater@675 shoreArt@686 ledgeFaceUV@690 topLike@732 wet@738 lidUV@755 lidUV0@760 insetAt@790 radius@801 face@807 rampWall@881 stairFlight@910 stairSide@930 cliffArt@956 flipUV@979 coastalUV@980 appendRamp@1004 darkHole@1057 append@1074
 - `Gen3Cave` 335: Cave masses and boulders use their native palette and silhouette
 - `Gen3Decks` 379: Stepped decks the cartridge rates flat
 - `Gen3Hills` 559: Sand hills
@@ -40,8 +40,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - key@39 isFoam@40 lum@44 pixel@46 origin@53 newBuild@58 colours@60 solidKind@77 mine@84 markRim@93 sameMass@106 seaObject@111 inBox@117 flood@120 prepare@148 seaGround@210 picture@222 foot@300 sub@311 components@317 roundish@349 extractDomes@366 solidSet@442 emitLoft@497 emitDome@580 build@720 ground@817 usable@879 emitMass@885 door@1052 append@1060 appendObject@1077
 - `Gen3Parapet` 200: Sootopolis' stone railings (bars along the ledges, posts beside the stairs) stand up as low walls
 - `Gen3Reef` 211: Brown coastal ridges in the General tileset. Work in map pixels so a ridge crossing a metatile edge has the sa
-- `Gen3Rock` 936: Terrain rock as real rock
-  - key@51 walk@52 lum@56 cave@79 bluff@87 handles@95 tile@162 isFace@195 floorOf@197 sideFloor@201 prepare@212 sub@447 groundSet@454 groundCount@482 occupancy@497 cleanPatch@519 segment@552 smoothPrep@589 flat@681 append@693 checkFloat@900
+- `Gen3Rock` 941: Terrain rock as real rock
+  - key@51 walk@52 lum@56 isCave@79 cave@85 bluff@92 handles@100 tile@167 isFace@200 floorOf@202 sideFloor@206 prepare@217 sub@452 groundSet@459 groundCount@487 occupancy@502 cleanPatch@524 segment@557 smoothPrep@594 flat@686 append@698 checkFloat@905
 - `Gen3RockSprites` 375: Overworld rocks that are actors
 - `Gen3Stairs` 219: Interior stairs: source-textured flights, back-wall doorways, steps and ladders
 - `Gen3Terrain` 158: Native General cliff masses

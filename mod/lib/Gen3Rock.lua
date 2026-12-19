@@ -76,11 +76,16 @@ M.CAVE_MAXH=32
 M.CAVE_RISE=8
 M.CAVE_EXTRA=24 -- at most this much
 M.CAVE_SOFT=false -- soft rock in caves too
-function M.cave(def)
+function M.isCave(def)
  local id=def and def.id
- if not id or M.CAVE_SKIP[id] or id:find('ABANDONED_SHIP') or id:find('NEW_MAUVILLE') then return end
- if tonumber(def.mapType)==9 then M.OWN_FACE[id]=true end
- if tonumber(def.mapType)==4 or tonumber(def.mapType)==9 or (tonumber(def.mapType)==5 and id:find('^EM_UNDERWATER')) then M.CAVES[id]=true end
+ if not id or M.CAVE_SKIP[id] or id:find('ABANDONED_SHIP') or id:find('NEW_MAUVILLE') then return false end
+ local t=tonumber(def.mapType)
+ return t==4 or t==9 or (t==5 and id:find('^EM_UNDERWATER')~=nil)
+end
+function M.cave(def)
+ if not M.isCave(def) then return end
+ if tonumber(def.mapType)==9 then M.OWN_FACE[def.id]=true end
+ M.CAVES[def.id]=true
 end
 local tile
 M.BLUFF_MAPS={EM_ROUTE115=true}
