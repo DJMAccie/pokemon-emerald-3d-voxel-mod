@@ -1285,7 +1285,11 @@ function M.append(c,cells,emit,uvFor)
   local e=ends(3,2,1);local f0=drops[3]
   face(emit,uvFor(c.ts,c.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,f0+16,e)
   local n=nb[4]
-  if T>f0+31.75 and n and n.mid then
+  -- 2FE is already the arch. The next tile north is often plateau, not wall.
+  if c.pair=='general__cave' and c.mid==0x2FE and below and below.mid==0x306 then
+   if T>f0+16.25 then face(emit,uvFor(c.ts,0x2F9) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0+16,T,e) end
+   f0=T
+  elseif T>f0+31.75 and n and n.mid then
    face(emit,uvFor(n.ts or c.ts,n.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0+16,f0+32,e);f0=f0+32
   else f0=f0+16 end
   if T>f0+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,T,e) end
