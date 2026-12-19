@@ -42,6 +42,10 @@ eq(C.ease(st,60,.016,90,'b'),60,'a new scene starts at the wanted arm')
 -- rise: a 40-high roof between the eye and the player lifts the eye until the line clears it
 local g4=C.new();C.mark(g4,0,16,40,48,10)   -- a low fence at z 40..48, under the target point
 eq(C.rise(g4,8,100,8,16,0,48,150),48,'a low fence: the normal eye')
+local g4b=C.new();C.mark(g4b,0,16,8,16,25)   -- a 13-high stone rail right beside the player (target point 12+4)
+eq(C.rise(g4b,8,100,8,16,0,48,150),48,'a rail under the head: the normal eye')
+local g4c=C.new();C.mark(g4c,0,16,8,16,28)   -- one full course (16) over the feet is a wall
+assert(C.rise(g4c,8,100,8,16,0,48,150)>48,'a course-high wall lifts the eye')
 eq(C.rise(C.new(),8,100,8,16,0,48,150),48,'an empty grid keeps the eye')
 local g5=C.new();C.mark(g5,0,16,56,64,40)
 y=C.rise(g5,8,100,8,16,0,48,150)   -- first roof sample at z=58 (u=.58): 16+(40+SLACK-16)/.58

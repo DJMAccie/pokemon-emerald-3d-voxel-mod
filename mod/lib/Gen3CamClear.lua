@@ -92,7 +92,7 @@ end
 -- A sloped roof marks its mean height, so the line keeps M.SLACK over every top.
 M.NEAR_SKIP=6
 M.SLACK=8
-M.LOW=4 -- a ledge this far over the target hides nothing
+M.LOW=10 -- a top this far over the target (a ledge, a rail, a low fence) still leaves the head in view
 M.HEAD=14 -- over a crown only the head has to show, or the camera bobs all through a forest
 -- Over a round rock only the head has to show too, and the eye goes at most this far up: right behind a
 -- tall rock the player stays hidden even from straight above, so a bird's-eye view gains nothing.
