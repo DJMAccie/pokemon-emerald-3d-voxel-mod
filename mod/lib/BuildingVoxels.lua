@@ -79,6 +79,22 @@ local function deepen(m,d)
  return out
 end
 
+-- Wrap the gym facade's plain panel strip around the walls instead of the export's diagonal dither.
+local function gymPanels(m)
+ for _,tile in ipairs(m.tiles or {})do
+  if tile[3]==0x1BA and tile[1]==2 and m.x1-m.x0==5 then
+   local q=m.quads
+   for i=1,#q,10 do
+    local f,h=q[i],q[i+3]
+    if h<26 and (f==2 or ((f==4 or f==5) and (q[i+1]<8 or q[i+1]>88))) then
+     q[i+7],q[i+8]=tile[1]*16+6,tile[2]*16+38-h
+    end
+   end
+   return
+  end
+ end
+end
+
 local loaded={}
 -- Vertex lists are a pool: a build that yields mid-mesh never shares one.
 local pool={}
@@ -93,7 +109,7 @@ local function model(name)
    for i,v in ipairs(m.tiles or {})do t[i+d.rows*w]=v end -- the added roof rows take the map's own tiles
    m.tiles=m.tiles and t
   end
-  if loaded[name] then m.quads=V.require('BuildingRoof').build(m) end
+  if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
  end
  return loaded[name] or nil
 end
