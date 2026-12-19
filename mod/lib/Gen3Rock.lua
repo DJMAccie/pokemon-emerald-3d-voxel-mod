@@ -99,6 +99,7 @@ local function bluff(mass)
 end
 function M.handles(mass,cells)
  if mass and mass.owner and mass.owner.looseStone then return false end
+ if mass and mass.propRock then mass.boulder=true;return false end -- Gen3Blocks.objectRocks: the height drawing pins this small rock as a prop, so it is one boulder
  if not (M.enabled and mass and not mass.object and not (mass.bank and not V.require('Gen3Hills').bankOk(mass))) then return false end
  if not (M.MAPS[mass.mapId or ''] or M.CAVES[mass.mapId or '']) then return false end
  if V.require('Gen3Hills').claims(mass,cells) then return true end

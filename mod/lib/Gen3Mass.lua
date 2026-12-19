@@ -112,6 +112,18 @@ local function seaObject(c)
  local o=c.object or c.objectTop
  return o and o.water and c.ts and c.ts.imageData and c.ts.midToSlot[c.mid] and true or false
 end
+-- The ends of a rock in the general art: 15E/15F are the west and east end of its cap row, 166/167 of a middle
+-- row, 16E/16F of its foot row. Nothing of a rock lies beyond its own ends. So a rock tile west of a west end, east
+-- of an east end or north of a cap is another rock that stands against it: two boulders side by side are two
+-- boulders, not one wide rock.
+M.ROCK_END={[0x15E]=-1,[0x166]=-1,[0x16E]=-1,[0x15F]=1,[0x167]=1,[0x16F]=1}
+M.ROCK_CAP={[0x15E]=true,[0x15F]=true}
+local function beyondEnd(a,b)
+ if not (a.mid<0x200 and (a.primary or 'general')=='general') then return false end
+ local dx,dy=b.cx-a.cx,b.cy-a.cy
+ return (dy==0 and M.ROCK_END[a.mid]==dx) or (dy==-1 and M.ROCK_CAP[a.mid]) or false
+end
+local function twoRocks(p,n)return beyondEnd(p,n) or beyondEnd(n,p) end
 M.SPLIT_GENERAL={EM_ROUTE112=true}
 M.SPLIT_BOX={EM_SKY_PILLAR_OUTSIDE={14,9,21,13}}
 local function inBox(c,B)return c.cx>=B[1] and c.cx<=B[3] and c.cy>=B[2] and c.cy<=B[4] end
@@ -131,7 +143,7 @@ local function flood(cells,c,seen,merge)
     local split=M.SPLIT_GENERAL[V.require('Gen3Rock').mapId or ''] and ((p.mid>=0x068 and p.mid<=0x0BF)~=(n.mid>=0x068 and n.mid<=0x0BF))
     local B=M.SPLIT_BOX[V.require('Gen3Rock').mapId or '']
     if B and inBox(p,B)~=inBox(n,B) then split=true end
-    if split or (p.looseStone or false)~=(n.looseStone or false) then
+    if split or (p.looseStone or false)~=(n.looseStone or false) or twoRocks(p,n) then
     elseif mine(n) then
      if merge then take=(not mine(p)) or sameMass(p,n)
       if take and M.LONE_SEA_ROCK[n.mid] and not M.LONE_SEA_ROCK[c.mid] and not (c.shape.sea or c.shape.bank) then take=false end
@@ -879,6 +891,7 @@ end
 function M.usable(mass,cells)
  if V.require('Gen3Rock').handles(mass,cells) then return true end
  local cols=build(mass,cells)
+ if cols and mass.boulder and #mass.domes>0 then return true end -- a boulder is its dome: it has no wall columns to be tall enough
  return cols and (not mass.wally or mass.tall>=M.MINTALL) and true or false
 end
 
@@ -1066,6 +1079,7 @@ function M.append(mass,cells,emit,uvFor,cell)
  end
  if Rock.handles(mass,cells) then return Rock.append(mass,cells,emit,uvFor,cell) end
  if not build(mass,cells) then return false end
+ if mass.groundMid==nil then M.ground(mass,cells) end -- a boulder's skin leaves out the colours of its ground: know the ground before its first piece is drawn
  mass.uvs=mass.uvs or {}
  local uvs=mass.uvs
  return emitMass(mass,emit,function(c)

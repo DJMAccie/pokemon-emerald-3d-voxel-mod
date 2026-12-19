@@ -31,6 +31,25 @@ local function ledgeEnd(c,cells)
   if f and f.cls=='FACE' and (f.dir=='E' or f.dir=='W') then return true end
  end
 end
+-- A small rock that the height drawing pins as a prop ("o<h>": its foot row stands on the ground) is one object.
+-- The drawing leaves its cap row at that ground height. As blocks those cells are a flat lid painted with rock, and
+-- the rock itself stops at the row border. So the cells of such a rock at or below its foot are no blocks: the
+-- drawer of the rock takes them and the ground runs on under them. Runs after Gen3Mass.prepare.
+M.ROCK_W,M.ROCK_H=2,3 -- the largest loose rock in the art, in tiles
+function M.objectRocks(masses)
+ for _,mass in ipairs(masses)do
+  if mass.x1-mass.x0<M.ROCK_W and mass.y1-mass.y0<M.ROCK_H then
+   local foot
+   for _,m in ipairs(mass.members)do
+    if m.mass==mass and not m.blocks and m.floor and m.floor.object then foot=math.max(foot or -1e9,m.base or 0) end
+   end
+   if foot and not mass.seaBoulders then mass.propRock=true end -- read by Gen3Rock.handles
+   for _,m in ipairs(mass.members)do
+    if foot and m.mass==mass and m.blocks and m.shape.kind=='cliff' and (m.base or 0)<=foot+.5 then m.blocks=nil;M.count=M.count-1 end
+   end
+  end
+ end
+end
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)

@@ -157,7 +157,9 @@ local function hullFor(c,uvFor,mask,stone)
  for sy=minY,maxY-1 do for sx=minX,maxX-1 do
   if mask[sy*16+sx] then
    local r,g,b,a=c.ts.imageData:getPixel(px+sx,py+sy)
-   if (a or 1)>.5 then
+   -- a stone in the water: the foam ring round its foot and the water are in its outline, but they are no stone colours
+   local foam=c.shape.wet and (((r+g+b)/3>.8 and math.max(r,g,b)-math.min(r,g,b)<.16) or (b>r+.18 and b>g+.06))
+   if (a or 1)>.5 and not foam then
     local k=math.floor(r*255+.5)*65536+math.floor(g*255+.5)*256+math.floor(b*255+.5)
     if not paints[k] then
      local uvx,uvy=unpack(tex(sx+.5,sy+.5))

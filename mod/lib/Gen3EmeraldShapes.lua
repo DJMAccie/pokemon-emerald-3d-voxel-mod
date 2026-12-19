@@ -44,7 +44,7 @@ local stones={
   [0x22B]={0x279,5},[0x255]={0x241,3},[0x26F]={0x001,3},[0x2AF]={0x314,4},
   [0x2B7]={0x314,5},[0x2BF]={0x314,4},[0x2C7]={0x314,5}},
  general={[0x0C5]={0x0C0,6},[0x0CD]={0x0C8,6},[0x0E0]={0x001,3},[0x0E1]={0x071,3},
-  [0x0E2]={0x11C,3},[0x18C]={0x170,6},[0x194]={0x157,6}},
+  [0x0E2]={0x11C,3},[0x18C]={0x170,6},[0x194]={0x19E,6}}, -- 194 stands in the shallows (19E); 157 is the top of a brown rock
  lavaridge={[0x30D]={0x308,3}},
  lilycove={[0x288]={0x1AE,6},[0x31A]={0x002,3}},
  mauville={[0x3B1]={0x113,3}},
@@ -284,7 +284,7 @@ function M.of(primary,secondary,mid,behavior,collision)
  local stoneSet=stones[mid<0x200 and primary or secondary]
  local stone=stoneSet and stoneSet[mid]
  if stone then
-  return {kind='rock',ground=stone[1],stoneMask=silhouettes[stone[2]],height=16,noFurniture=true,reviewedSurface=true}
+  return {kind='rock',ground=stone[1],stoneMask=silhouettes[stone[2]],height=16,noFurniture=true,reviewedSurface=true,wet=G.rockInWater[mid] or nil}
  end
  local sec=S[secondary]
  local ground=(sec and sec.ground) or G.grass

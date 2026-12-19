@@ -725,9 +725,11 @@ local function build(req,cache,previous)
  end
  mark('settle')
  local bedPlanter=V.require('Gen3Planter').prepare(cells,def);Budget.check()
- M.massCount=#Mass.prepare(cells,Pairs.outdoor(def));Budget.check()
+ local masses=Mass.prepare(cells,Pairs.outdoor(def));Budget.check()
+ M.massCount=#masses
  V.require('Gen3Planter').restore(bedPlanter)
  if Decks.MAPS[def.id or ''] then for _,c in pairs(cells)do c.mass=nil end end
+ V.require('Gen3Blocks').objectRocks(masses)
  if def and (tonumber(def.mapType)==4 or tonumber(def.mapType)==9) and V.require('Gen3Blocks').pinned(def) then for _,c in pairs(cells)do if c.mass and not c.blocks and not c.looseStone then c.mass.blocksOwned=true end end end
  cache.floorRegions=regions
  do
