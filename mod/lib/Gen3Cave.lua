@@ -195,6 +195,8 @@ local function hullFor(c,uvFor,mask,stone)
  local rx,rz=math.max(1,hw/2),math.max(1,hh/2)
  -- Smooth elliptical dome mesh from the rock's mask footprint and native luminance tones.
  local rings={{0,1},{.26,.96},{.54,.84},{.78,.64},{.94,.36},{1,0}}
+ -- Keep the one-pixel foam rim outside the wet stone's contact patch.
+ if c.shape.wet then rx,rz=math.max(1,rx-1),math.max(1,rz-1) end
  local segs=12
  local phase=(hw*7+hh*11)%13
  local function pt(i,rg)
