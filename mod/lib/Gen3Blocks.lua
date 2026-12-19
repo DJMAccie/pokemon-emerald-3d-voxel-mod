@@ -999,6 +999,11 @@ local function cliffArt(c)
 end
 local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
+ if c.pair=='general__navel_rock' and c.shape.kind=='caveWall' and c.mid>=0x340 and c.mid<=0x36F then
+  if lid==uvFor(c.ts,0x345) or lid==uvFor(c.ts,0x343) or lid==uvFor(c.ts,0x33C) then lid=uvFor(c.ts,0x34C) or lid end
+  if fm==0x345 or fm==0x343 or fm==0x33C then faceUV=uvFor(c.ts,0x347) or faceUV end
+  return lid,faceUV
+ end
  local cap,wall,alt=cliffArt(c)
  local special=c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
