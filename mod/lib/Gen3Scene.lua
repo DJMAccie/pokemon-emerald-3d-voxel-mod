@@ -1207,7 +1207,7 @@ local function build(req,cache,previous)
   elseif c.pinnedStone then
    local owner=c.pinnedStone
    local om=owner.stoneOrigin and owner.stoneOrigin[3] or owner.mid
-   local ground=om==0x253 and 0x241 or om==0x0A3 and 0x121 or 0x071
+   local ground=om==0x26B and 0x001 or om==0x253 and 0x241 or om==0x0A3 and 0x121 or 0x071
    plane(b.v,b.i,x,z,uvFor(ts,ground) or uv,c.base)
    if c==owner and not c.stageHidden then
     V.require('Gen3Blocks').stone(c,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)

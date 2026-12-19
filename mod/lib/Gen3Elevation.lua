@@ -120,6 +120,20 @@ function M.field(def)
    elseif a and shape.kind=='ledge' and a.hi>a.lo then c.height=a.hi*M.PIN_PX;c.pin=c.height;c.ledgeLow=a.lo*M.PIN_PX end
    f.cells[Levels.key(x,y)]=c;f.classes[cls]=(f.classes[cls] or 0)+1
   end end
+  -- A closed four-tile peak has one foot, even where it touches a cliff.
+  local peak=spec.secondary=='fallarbor' and 0x253 or spec.secondary=='lavaridge' and 0x26B
+  if peak then
+   local right=peak==0x26B and 2 or 1
+   for y=0,l.height-2 do for x=0,l.width-2 do
+    if l:cellAt(x,y).mid==peak and l:cellAt(x+1,y).mid==peak+right and l:cellAt(x,y+1).mid==peak+8 and l:cellAt(x+1,y+1).mid==peak+8+right then
+     local a=drawn.arrows[x..':'..y]
+     if a then for j=y,y+1 do for i=x,x+1 do
+      local c=f.cells[Levels.key(i,j)]
+      c.height=a.lo*M.PIN_PX;c.pin=c.height;c.object=true;c.cls='MASS';c.dir=nil
+     end end end
+    end
+   end end
+  end
   for _,c in pairs(f.cells)do
    if c.ledgeLow and c.dir and dirs[c.dir] then
     local up=f.cells[Levels.key(c.x+dirs[c.dir][1],c.y+dirs[c.dir][2])]

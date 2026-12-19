@@ -119,9 +119,9 @@ function M.looseStones(cells)
  local function stoneOrigin(c)
   if not (c.floor and c.floor.object and c.primary=='general' and c.shape and c.shape.kind=='cliff' and c.collision==7 and not c.boundary) then return end
   local m=c.mid
-  local bases=c.pair=='general__fallarbor' and {0x093,0x0A3,0x253} or {0x093,0x0A3}
+  local bases=c.pair=='general__fallarbor' and {0x093,0x0A3,0x253} or c.pair=='general__lavaridge' and {0x093,0x0A3,0x26B} or {0x093,0x0A3}
   for _,b in ipairs(bases)do
-   local d=m-b
+   local d=m-b;if b==0x26B and (d==2 or d==10) then d=d-1 end
    if d==0 then return b,c.cx,c.cy
    elseif d==1 then return b,c.cx-1,c.cy
    elseif d==8 then return b,c.cx,c.cy-1
@@ -137,7 +137,7 @@ function M.looseStones(cells)
      checked[okey]=true
      local loaded,ok={},true
      for i=1,4 do
-      local em=baseMid+(i>2 and 8 or 0)+(i-1)%2
+      local em=baseMid+(i>2 and 8 or 0)+(i-1)%2*(baseMid==0x26B and 2 or 1)
       if not (c.ts and c.ts.midToSlot[em]) then ok=false;break end
       local q=cells[key(ox+(i-1)%2,oy+(i>2 and 1 or 0))]
       if not q then
@@ -211,7 +211,7 @@ function M.stone(c,emit,uvFor)
  for i=0,15 do
   local quarter=math.floor(i/4) -- 0 south-east, 1 south-west, 2 north-west, 3 north-east
   local east,south=quarter==0 or quarter==3,quarter<2
-  local tile=uvFor(c.ts,mid+(east and 1 or 0)+(south and 8 or 0))
+  local tile=uvFor(c.ts,mid+(east and (mid==0x26B and 2 or 1) or 0)+(south and 8 or 0))
   local function tex(j,t)
    local a=j*math.pi/8
    local u=math.cos(a)*t[3]*REACH_X+(east and 0 or 16)
