@@ -53,6 +53,8 @@ N=; SETUP=; G=
 cleanup(){
   [ -n "$G" ] && kill "$G" 2>/dev/null
   [ -n "$SETUP" ] && rmdir /tmp/emerald-qa.setup 2>/dev/null
+  # every run starts a new save, and the mod keeps a battle cache per save (118 MB): no later run reads it
+  [ -n "$N" ] && [ -n "${QI:-}" ] && [ "${QA_ONLY:-}" != stadium ] && rm -rf "$QI/mod_storage/emerald"
   [ -n "$N" ] && rm -rf /tmp/emerald-qa.prun.$N /tmp/emerald-qa.pcopy.$N
 }
 trap cleanup EXIT
