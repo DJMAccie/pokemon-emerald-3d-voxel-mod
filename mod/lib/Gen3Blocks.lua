@@ -1037,7 +1037,7 @@ local function appendRamp(c,cells,emit,uvFor)
     local qA,qB=h,h
     if n.ramp then qA,qB=n.ramp[NV[i][1]],n.ramp[NV[i][2]] end
     rampWall(emit,fuv,M.SHADE[i],ax,az,bx,bz,r[RV[i][1]],r[RV[i][2]],qA,qB,n.blocks and true or false)
-    local fl=M.STAIR_SIDES and stairFlight(n,cells)
+    local fl=M.STAIR_SIDES and not n.blocks and stairFlight(n,cells)
     if fl then stairSide(emit,fuv,M.SHADE[i],n,fl,ax,az,bx,bz,r[RV[i][1]],r[RV[i][2]]) end
    end
   end
@@ -1086,7 +1086,7 @@ function M.append(c,cells,emit,uvFor)
   local n=cells[key(c.cx+d[1],c.cy+d[2])];nb[i]=n
   local h=besideHeight(n);top[i]=h
   if h and n and not n.ramp then
-   local fl=stairFlight(n,cells)
+   local fl=not n.blocks and stairFlight(n,cells) -- a wall tile with a ladder on it is drawn as rock at its own height, not as a flight
    if fl and fl.foot<h then h=fl.foot end
    if n.slope then
     local lo=(n.base or 0)+math.min(n.slope[1],n.slope[2],n.slope[3],n.slope[4])
