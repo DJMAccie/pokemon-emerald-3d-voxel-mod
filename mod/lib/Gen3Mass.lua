@@ -541,7 +541,10 @@ local function emitDome(mass,d,emit,uvOf,base)
   local key2=k*4096+px
   local v=cache[key2];if v then return v end
   local a=rowDepth(k-1,px);local b=rowDepth(k,px)
-  if mass.seaBoulders and d.solid then a=(rowDepth(k-2,px)+a*2+b)/4;b=(a*0+rowDepth(k+1,px)+b*2+rowDepth(k-1,px))/4 end
+  if d.solid then
+   local a0,b0=a,b
+   a=(rowDepth(k-2,px)+a0*2+b0)/4;b=(rowDepth(k+1,px)+b0*2+a0)/4
+  end
   local up=d.y1+1-k
   v=(a+b)/2*math.min(1,up/M.FOOT)
   cache[key2]=v;return v
@@ -552,17 +555,27 @@ local function emitDome(mass,d,emit,uvOf,base)
  if mass.seaBoulders and d.solid then base=base-tall/2 end
  local lean=tall>=M.BIG_FROM and M.LEAN_BIG or tall>=M.LEAN_FROM and M.LEAN or 1
  if d.solid then lean=math.min(lean,M.STONE_LEAN) end
- local round=mass.seaBoulders and d.solid
+ local round=d.solid
  local cx=(d.x0+d.x1+1)/2
  local function crown(k)
   local t=(k-d.y0)/math.max(1,tall*.35)
   if t>=1 then return 1 end
-  return math.max(.3,math.sqrt(1-(1-t)*(1-t)))
+  return math.max(.45,math.sqrt(1-(1-t)*(1-t)))
  end
  local function point(px,k,sign)
   local dd=depth(k,px)
   local up=d.y1+1-k
-  if round then local c=crown(k);dd=dd*c;px=cx+(px-cx)*math.max(.55,c) end
+  if round then
+   local c=crown(k);dd=dd*c;px=cx+(px-cx)*math.max(.55,c)
+   if tall>=16 then
+    local topBand=tall*.25
+    local dTop=k-d.y0
+    if dTop<topBand then
+     local u=1-dTop/topBand
+     up=up-topBand*.28*u*u
+    end
+   end
+  end
   local y=base+up+sign*dd*lean
   if y<base then y=base end
   return ox+px,y,zc+sign*dd

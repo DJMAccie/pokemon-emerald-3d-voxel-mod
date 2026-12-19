@@ -50,6 +50,10 @@ local SHADER = [[
   varying vec3 vModelSun;     // optional Stadium model-shadow view
   varying LOVE_HIGHP_OR_MEDIUMP vec3 vFoliageRay;
   varying float vFog;         // distance/height haze from Viridian Forest
+  varying vec2 vWorldXZ;
+  varying float vHorizonPeak;
+  uniform vec4 fogBounds;     // FULL: actual loaded rectangle with scenery margin
+  uniform float horizonMode;  // 0 off, 1 foreground with horizon, 2 distant horizon
 #ifdef VERTEX
 ]] .. V.require("CanopyBillboard").shader .. [[
   uniform mat4 vp;
@@ -61,7 +65,6 @@ local SHADER = [[
   uniform vec3 eye;
   uniform float pull;
   uniform float openAir;
-  uniform vec4 fogBounds;     // FULL: actual loaded rectangle with scenery margin
   uniform vec3 fogOrigin;     // optional ground-centred distance budget
   uniform vec4 fogInfo;       // density, start, heightK; density 0 = clear
   attribute float VertexShade;
@@ -85,6 +88,8 @@ local SHADER = [[
     vec4 w = faceCanopy(model,vertex_position,eye);
     vFoliageRay = w.xyz - eye;
     vWorldY = w.y;
+    vWorldXZ = w.xz;
+    vHorizonPeak = 0.0;
     weatherDistance = max(0.0, length(w.xyz-eye)-300.0);
     // All four vertices of a marked facade lie on one Z plane, so this is
     // constant across its fragments. Work it out here where `eye` belongs;
@@ -109,7 +114,7 @@ local SHADER = [[
     vFog = 0.0;
     if (fogInfo.x > 0.0) {
       float fogDistance = fogInfo.w > 0.5 ? length(w.xz - fogOrigin.xz) : length(w.xyz - eye);
-      if (fogInfo.w > 1.5) {
+      if (fogInfo.w > 1.5 && fogInfo.w < 2.5) {
         vec2 side = mix(fogOrigin.xz - fogBounds.xy, fogBounds.zw - fogOrigin.xz, step(fogOrigin.xz,w.xz));
         vec2 progress = abs(w.xz - fogOrigin.xz) / max(side,vec2(1.0));
         fogDistance = max(progress.x,progress.y);
@@ -122,9 +127,14 @@ local SHADER = [[
         float air = .24*smoothstep(90.,380.,rangeXZ) + .30*smoothstep(320.,820.,rangeXZ);
         // In the full tour, keep raised terrain visible farther into the
         // final fade. Still hide the boundary of the loaded rectangle.
-        if (fogInfo.w > 1.5) {
-          float peak = smoothstep(32.,112.,w.y-eye.y);
-          vFog = mix(vFog, smoothstep(.83,1.,fogDistance), peak);
+        if (fogInfo.w > 1.5 && fogInfo.w < 2.5) {
+          float peak = smoothstep(24.,72.,max(w.y,w.y-eye.y+48.0));
+          if (horizonMode > 0.5) {
+            vFog = mix(vFog, 0.0, peak);
+            vHorizonPeak = peak;
+          } else {
+            vFog = mix(vFog, smoothstep(.83,1.,fogDistance), peak);
+          }
         }
         vFog = mix(vFog, 1.0, air);
       }
@@ -163,6 +173,8 @@ local SHADER = [[
   uniform float modelSunDark;
   uniform float modelSunBias;
   uniform vec2 modelSunTexel;
+  uniform float waterCalm;
+  uniform vec2 waterTexel;
 
   // the two-channel pack ShadowMap writes: high byte, then low
   float sunDepth(vec2 uv) {
@@ -320,6 +332,18 @@ local SHADER = [[
   vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     if (interiorCut > 0.5 && (vFoliageRay.x < interiorBounds.x+0.03 || vFoliageRay.z < interiorBounds.y+0.03
       || vFoliageRay.x > interiorBounds.z-0.03 || vFoliageRay.z > interiorBounds.w-0.03)) discard;
+#ifndef UNLIT_ONLY
+    if (lightOn > 0.5) {
+      if (horizonMode > 1.5) {
+        if (vWorldXZ.x > fogBounds.x+24.0 && vWorldXZ.x < fogBounds.z-24.0
+          && vWorldXZ.y > fogBounds.y+24.0 && vWorldXZ.y < fogBounds.w-24.0) discard;
+      } else if (horizonMode > 0.5 && vHorizonPeak > 0.05) {
+        vec2 edgeD = min(vWorldXZ - fogBounds.xy, fogBounds.zw - vWorldXZ);
+        float rim = min(edgeD.x, edgeD.y);
+        if (rim < 24.0 && (1.0 - max(rim, 0.0) / 24.0) * vHorizonPeak > foliageThreshold(sc)) discard;
+      }
+    }
+#endif
     if (battleCutOn > 0.5 && vFoliageRay.y > battleCutFloor
         && (battleBlocked(vFoliageRay,battleCutA) || battleBlocked(vFoliageRay,battleCutB))) discard;
     if (foliageCutOn > 0.5) {
@@ -342,6 +366,27 @@ local SHADER = [[
     // ordinary positive shade values and remain double-sided.
     if (vFacadeBack > 0.5) discard;
     vec4 p = Texel(tex, tc);
+#ifndef UNLIT_ONLY
+    if (waterCalm > 0.5 && debugView < 2.5 && waterTexel.x > 0.0) {
+      float wDist = length(vFoliageRay.xz);
+      float wFoot = length(fwidth(vFoliageRay.xz));
+      float calm = max(smoothstep(90.0, 320.0, wDist), smoothstep(1.2, 3.2, wFoot)) * 0.62;
+      if (calm > 0.01) {
+        vec2 wTile = waterTexel * 16.0;
+        vec2 wOrg = floor(tc / wTile) * wTile;
+        vec2 wLo = wOrg + waterTexel * 0.5;
+        vec2 wHi = wOrg + wTile - waterTexel * 0.5;
+        vec2 wOff = waterTexel * 4.0;
+        vec3 avg = (Texel(tex, clamp(tc + vec2(wOff.x, 0.0), wLo, wHi)).rgb
+                  + Texel(tex, clamp(tc - vec2(wOff.x, 0.0), wLo, wHi)).rgb
+                  + Texel(tex, clamp(tc + vec2(0.0, wOff.y), wLo, wHi)).rgb
+                  + Texel(tex, clamp(tc - vec2(0.0, wOff.y), wLo, wHi)).rgb) * 0.25;
+        p.rgb = mix(p.rgb, avg, calm);
+      }
+      float swell = sin(dot(vWorldXZ, vec2(0.024, 0.017))) * cos(dot(vWorldXZ, vec2(-0.015, 0.027)));
+      p.rgb *= 1.0 + swell * 0.04 * smoothstep(64.0, 220.0, wDist);
+    }
+#endif
     if (surfaceDetail > 0.5 && debugView < 2.5) {
       vec3 cell=floor(vFoliageRay.xyz*2.0);
       float grain=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453)-0.5;
@@ -979,12 +1024,14 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
   pcall(sh.send, sh, "weatherMul", weather.tint and weather.tint.multiplier or {1,1,1})
   pcall(sh.send, sh, "weatherAdd", weather.tint and weather.tint.additive or {0,0,0})
   local fog = Voxel3D.fog
+  local fogMode = fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0
   pcall(sh.send, sh, "fogColor", (fog and fog.color) or { 0, 0, 0 })
   pcall(sh.send, sh, "fogBounds", (fog and fog.bounds) or {0,0,0,0})
   pcall(sh.send, sh, "fogOrigin", (fog and fog.origin) or {0,0,0})
   pcall(sh.send, sh, "fogInfo", fog and
-        { fog.density or 0, fog.start or 0, fog.heightK or 0, fog.bounds and 2 or fog.origin and 1 or 0 }
+        { fog.density or 0, fog.start or 0, fog.heightK or 0, fogMode }
         or { 0, 0, 0, 0 })
+  pcall(sh.send, sh, "horizonMode", fog and (fog.horizon and 2 or fog.horizonActive and 1) or 0)
   local mask = Voxel3D.glassMask or GlassMask.blank()
   if mask then
     pcall(sh.send, sh, "glassMask", mask)
@@ -1191,6 +1238,11 @@ function Voxel3D.draw(mesh, texture, model, pull, sunModel)
   local sh = activeShader
   if not sh then return end
   drawUniforms.send(sh,"surfaceDetail",Voxel3D.surfaceDetail and 1 or 0)
+  drawUniforms.send(sh,"waterCalm",Voxel3D.waterCalm and 1 or 0)
+  if Voxel3D.waterCalm and texture and texture.getDimensions then
+    local tw,th=texture:getDimensions()
+    if tw>0 and th>0 then pcall(sh.send,sh,"waterTexel",{1/tw,1/th}) end
+  end
   drawUniforms.send(sh,"nearCut",Voxel3D.nearCut or 0)
   drawUniforms.send(sh,"canopyFacing",Voxel3D.canopyFacing and 1 or 0)
   drawUniforms.send(sh,"battleCutOn",battleCutScope and 1 or 0)
@@ -1211,6 +1263,20 @@ function Voxel3D.battleOcclusion(arena,ground,textures)
   battleCutScope=V.require("BattleOcclusion").build(Voxel3D.eye,arena,ground,textures)
 end
 
+
+function Voxel3D.setFog(fog)
+  Voxel3D.fog = fog
+  if not (active and activeShader) then return end
+  local sh = activeShader
+  local fogMode = fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0
+  pcall(sh.send, sh, "fogColor", (fog and fog.color) or { 0, 0, 0 })
+  pcall(sh.send, sh, "fogBounds", (fog and fog.bounds) or {0,0,0,0})
+  pcall(sh.send, sh, "fogOrigin", (fog and fog.origin) or {0,0,0})
+  pcall(sh.send, sh, "fogInfo", fog and
+        { fog.density or 0, fog.start or 0, fog.heightK or 0, fogMode }
+        or { 0, 0, 0, 0 })
+  pcall(sh.send, sh, "horizonMode", fog and (fog.horizon and 2 or fog.horizonActive and 1) or 0)
+end
 
 function Voxel3D.dayTint(tint)
   if not (active and activeShader) then return end

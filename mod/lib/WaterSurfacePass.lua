@@ -31,7 +31,10 @@ function M.draw(draws,cast,planarCast)
   paint();R.endWater()
  end
  if not reflected then
-  for _,d in ipairs(draws)do R.draw(d[1],d[2],d[3])end
+  R.waterCalm=true
+  local ok,err=pcall(function()for _,d in ipairs(draws)do R.draw(d[1],d[2],d[3])end end)
+  R.waterCalm=nil
+  if not ok then error(err,0)end
  end
  return reflected
 end

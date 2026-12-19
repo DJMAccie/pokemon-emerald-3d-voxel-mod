@@ -628,7 +628,8 @@ vec4 effect(mediump vec4 color, Image tex, mediump vec2 tc, mediump vec2 sc) {
   // takes from the neighbours it stands beside -- rather than an invented
   // wobble, so the sky and the sun break along the bars instead of across
   // them. Opened up by the lean, which is about to squash it (see below).
-  vec3 n = waveNormal(col, waveSlope * (1.0 + lean * waveSlopeLean));
+  float slopeDamp = 1.0 / (1.0 + length(sheet.xz - eye.xz) * 0.003);
+  vec3 n = waveNormal(col, waveSlope * slopeDamp * (1.0 + lean * waveSlopeLean));
   vec3 r = reflect(view, n);
   // the same reflection off a LEVEL surface, which is what the lean below
   // moves: the difference between the two is this column's own contribution

@@ -484,7 +484,8 @@ function M.bind(cells,regions)
     local d=(c.cx-r.x-x)^2+(c.cy-r.y-y)^2
     if not distance or d<distance then
      local q=r.floorField and r.floorField.cells[Levels.key(x,y)]
-     if q and q.cls and r.floorField.classes and c.boundary then
+     if c.primary=='general' and c.mid==0x0A1 then q={height=0}
+     elseif q and q.cls and r.floorField.classes and c.boundary then
       local want=(c.boundary=='mountain') and 'rock' or (c.boundary=='water') and 'water' or 'floor'
       local function fam(cell)
        if not cell then return nil end

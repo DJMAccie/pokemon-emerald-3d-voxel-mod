@@ -343,6 +343,9 @@ function M.of(primary,secondary,mid,behavior,collision)
  local mountain=false
  if behavior then
   if behavior==B.MUDDY_SLOPE then return {kind='steps',height=6} end
+  if secondary=='underwater' and (behavior==B.SEAWEED or behavior==B.SEAWEED_NO_SURFACING) then
+   return {kind='grass',ground=0x216,height=9,ownGround=true,kelp=true}
+  end
   if isSurfable(behavior) then return {kind='water',reviewedSurface=true,behavior=behavior} end
   if jumpSouth(behavior) then
    return {kind='ledge',ground=ground,left=behavior==B.JUMP_SOUTHWEST or nil,right=behavior==B.JUMP_SOUTHEAST or nil}

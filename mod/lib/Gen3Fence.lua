@@ -276,15 +276,18 @@ function M.append(c,quad,uvFor)
      if votes[k]>bn then bn=votes[k];bodySw=swatch(x,y) end end
    end end end
   end
+  local foot=0
+  for y=0,s.foot do for x=0,15 do if fence(x,y) then foot=y;break end end end
+  if foot==0 then foot=s.foot end
   for x=0,15 do
    local top
-   for y=0,s.foot do if fence(x,y) then top=top or y end end
+   for y=0,foot do if fence(x,y) then top=top or y end end
    if top then
     local rows=0
-    for y=top,s.foot do if fence(x,y) then rows=rows+1 end end
-    local post=rows>=(s.foot-top+1)-1
-    for y=top,s.foot do if fence(x,y) then
-     local h1=s.foot-y+1
+    for y=top,foot do if fence(x,y) then rows=rows+1 end end
+    local post=rows>=(foot-top+1)-1
+    for y=top,foot do if fence(x,y) then
+     local h1=foot-y+1
      local d=post and M.POST or M.RAIL
      local dp=s.deep and s.deep[c.mid]
      local deepCol=dp and x>=dp[1] and x<=dp[2]
@@ -299,7 +302,7 @@ function M.append(c,quad,uvFor)
       box(X+x,h1-1,zf-d,X+x+1,h1,zf,swatch(x,y))
       if y==top then
        local lit
-       for yy=top,math.min(s.foot,top+3) do
+       for yy=top,math.min(foot,top+3) do
         if fence(x,yy) then local r,g,b=pix(x,yy)
          if lumOf(r,g,b)>.42 then lit=swatch(x,yy);break end
         end

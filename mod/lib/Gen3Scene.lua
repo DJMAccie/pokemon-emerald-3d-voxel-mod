@@ -187,8 +187,9 @@ local function flightTreads(c,fl,cells,b,uv)
    local sw=side[1]
    local n=across and cells[(c.cx)..':'..(c.cy+(sw==0 and -1 or 1))] or cells[(c.cx+(sw==0 and -1 or 1))..':'..c.cy]
    local nb=n and n.base or 0
-   if n and nb<H-.5 and not (n.shape and n.shape.kind=='cliff') then
-    local low=nb
+   local isCliff=n and n.shape and n.shape.kind=='cliff'
+   if n and (nb<H-.5 or isCliff) then
+    local low=isCliff and B or nb
     if low<H then
      local px0,py0,pz0=P(t0,sw,low);local px1,py1,pz1=P(t1,sw,low)
      local px2,py2,pz2=P(t1,sw,H);local px3,py3,pz3=P(t0,sw,H)
@@ -581,6 +582,9 @@ local function build(req,cache,previous)
  M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3TreeStamps').claim(cells);Budget.check()
  Elevation.bind(cells,regions);Budget.check()
+ if not replay and not cam.battle and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not OPEN_SKY[def.id] and (walkGate(cam) or not req.budget) then
+  V.require('Gen3Horizon').prepare(cache,regions,req.world or Map.world);Budget.check()
+ end
  -- PLATEAU RULE: on hand-drawn maps Gen3Blocks builds the rock; hill/rock/mass builders skip it.
  M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def);Budget.check()
  for _,c in pairs(cells)do if c.shape and c.shape.level and c.base~=c.shape.level then c.base=c.shape.level;c.floorHigh=nil end end
@@ -1185,7 +1189,8 @@ local function build(req,cache,previous)
    if not c.stageHidden then V.require('Gen3Cave').rock(c,function(v,t,shade,anchor)quad(anchor and b.pv or b.v,anchor and b.pi or b.i,v,t,shade,anchor)end,uvFor)end
   elseif c.pinnedStone then
    local owner=c.pinnedStone
-   local ground=owner.mid==0x253 and 0x241 or owner.mid==0x0A3 and 0x121 or 0x071
+   local om=owner.stoneOrigin and owner.stoneOrigin[3] or owner.mid
+   local ground=om==0x253 and 0x241 or om==0x0A3 and 0x121 or 0x071
    plane(b.v,b.i,x,z,uvFor(ts,ground) or uv,c.base)
    if c==owner and not c.stageHidden then
     V.require('Gen3Blocks').stone(c,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)
@@ -1245,7 +1250,25 @@ local function build(req,cache,previous)
     if not wet and not level and cb>=8 then gu=uv end
     local rh=c.mass.rock and c.mass.rock.H and c.mass.rock.H[c]
     local under=(rh and math.abs(rh-cb)<.5) and .3 or 0
-    if wet then plane(b.wv,b.wi,x,z,gu,seaUnder and .05-cb or .05) else plane(b.v,b.i,x,z,gu,cb-under) end
+    if wet then plane(b.wv,b.wi,x,z,gu,.05) else plane(b.v,b.i,x,z,gu,cb-under) end
+    if (wet or seaUnder) and cb>.5 then
+     local suv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
+     for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
+      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
+      local nb=n and n.shape and n.shape.kind=='water' and 0 or (n and n.base or 0)
+      if n and n.mass~=c.mass and nb<cb-.5 then
+       local ax,az=x+(d[1]>0 and 16 or 0),z+(d[2]>0 and 16 or 0)
+       local bx,bz=ax+(d[1]==0 and 16 or 0),az+(d[2]==0 and 16 or 0)
+       local y1=cb
+       while y1>nb+.01 do
+        local y0=math.max(nb,y1-16);local rows=y1-y0
+        local v0=suv[3][2]-(suv[3][2]-suv[1][2])*rows/16;local vb=suv[3][2]
+        quad(b.v,b.i,{{ax,y0,az},{bx,y0,bz},{bx,y1,bz},{ax,y1,az}},{{suv[1][1],vb},{suv[2][1],vb},{suv[2][1],v0},{suv[1][1],v0}},.82)
+        y1=y0
+       end
+      end
+     end
+    end
     if not seaUnder and not wet then
      for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
       local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
@@ -1280,10 +1303,10 @@ local function build(req,cache,previous)
     end
    elseif not shape.bank then plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv) end
    if shape.seaRock then
-    local wmid
+    local wmid,wbase
     for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
-     if n and n.shape and n.shape.kind=='water' and n.ts==ts then wmid=n.mid;break end end
-    if wmid then plane(b.wv,b.wi,x,z,uvFor(ts,wmid) or uv,.05) end
+     if n and n.shape and n.shape.kind=='water' and n.ts==ts then wmid,wbase=n.mid,n.base or 0;break end end
+    if wmid then plane(b.wv,b.wi,x,z,uvFor(ts,wmid) or uv,wbase+.05) end
    end
    if c.mass and Mass.usable(c.mass,cells) then
    else
@@ -1683,6 +1706,7 @@ local function build(req,cache,previous)
     local drop=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
     if drop then b.skipOver[#b.skipOver+1]=#b.v end
     plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uv,drop or nil) end
+   if c.floorDetail and not c.stageHidden then Reef.appendDetail(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end) end
    if shape.underWater then plane(b.wv,b.wi,x,z,uvFor(ts,shape.underWater) or uv,.05+(c.riverLevel or 0)-(c.base or 0)) end
   end
   if shape.underGrass then
@@ -1767,7 +1791,7 @@ local function build(req,cache,previous)
       ::found::
      end
      if ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
-     elseif low<=base-8 and not deck and not ftree and not c.boundary and c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid) then -- a grass plateau drops as rock (Lilycove beach)
+     elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or n.shape.kind=='water' or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
      if low<base then
@@ -2596,11 +2620,11 @@ function M.draw(game,vw,vh,cam)
  if Pairs.outdoor then indoor=not Pairs.outdoor(def)
  else indoor=def.environment=='INDOOR' or def.mapType==8 or def.mapType==4 end
  if def.id and OPEN_SKY[def.id] then indoor=false end
- local nativeBackground=def.mapType==4 and {.045,.030,.034,1} or Interior.background
+ local nativeBackground=tonumber(def.mapType)==5 and {.08,.24,.42,1} or def.mapType==4 and {.045,.030,.034,1} or Interior.background
  local background=Options.environment(indoor,indoor and nativeBackground or {.60,.79,.82,1})
  local plate=cam.battle and cam.plate
  if plate then background=plate.color end
- if not indoor and not cam.battle and not R.debugView and tonumber(def.mapType)~=6 then background.outdoors=true end
+ if not indoor and not cam.battle and not R.debugView and tonumber(def.mapType)~=5 then background.outdoors=true end
  local S=V.require('VoxelState')
  S.level=cam.level;S.angle=math.rad(S.ANGLES_DEG[cam.level+1] or 35)
  R.canopyFacing=cam.battle or cam.level>=6
@@ -2682,9 +2706,14 @@ function M.draw(game,vw,vh,cam)
  Interior.setOpenings(room,cache.openings)
  Interior.configure(room)
  local bounds=built and M.distance.bounds
- R.fog=not indoor and bounds and Distance.haze(background,M.fadeExtent,{cx,0,cz},
-  {bounds[1]*16,bounds[2]*16,(bounds[3]+1)*16,(bounds[4]+1)*16})or nil
- R.fog=atmosphere.fog(atmosphereMap) or R.fog
+ local fogBounds=bounds and {bounds[1]*16,bounds[2]*16,(bounds[3]+1)*16,(bounds[4]+1)*16} or nil
+ local atmosFog=atmosphere.fog(atmosphereMap)
+ local showHorizon=built and not indoor and not cam.battle and not cam.replay and not flying and not R.debugView
+  and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not OPEN_SKY[def.id] and not atmosFog and fogBounds~=nil
+  and cache.horizon and #cache.horizon>0
+ R.fog=not indoor and fogBounds and Distance.haze(background,M.fadeExtent,{cx,0,cz},fogBounds) or nil
+ if showHorizon and R.fog and R.fog.bounds then R.fog.horizonActive=true end
+ R.fog=atmosFog or R.fog
  if flying then R.fog=Fly.fog(background,R.fog,cx,cz)end
  R.glassNight=(not indoor) and V.require('DayNight').windowLight() or 0
  R.glassMask=nil
@@ -2698,6 +2727,10 @@ function M.draw(game,vw,vh,cam)
   Options.underlay(indoor,cx,cz,background)
   Interior.draw(room)
   if built then terrain(R.draw)end
+  if showHorizon then
+   local w=V.companion and V.companion.atmosphereSnapshot and V.companion:atmosphereSnapshot()
+   V.require('Gen3Horizon').draw(cache,fogBounds,background,cx,cz,w and w.haze and w.haze.density or 0)
+  end
   if flying then Fly.drawGround(R.draw)end
  end
  local water=not plate and built and waterMeshes()or {}
@@ -2751,7 +2784,7 @@ function M.blowUp(small,width,height)
  love.graphics.pop()
  return bigCanvas
 end
-function M.invalidate()M.lastFieldCanvas=nil;Boundary.clear();stream:clear();cache={}end
+function M.invalidate()M.lastFieldCanvas=nil;Boundary.clear();V.require('Gen3Horizon').release();stream:clear();cache={}end
 function M.release()
  M.lastFieldCanvas=nil
  -- The debug radius override must not outlive the scene that set it.
@@ -2764,7 +2797,7 @@ function M.release()
  spriteMeshes={}
  Landmarks.release()
  Roof.release();Outdoor.release()
- R.invalidate();Shadow.invalidate();V.require('GlassMask').invalidate();V.require('Gen3Lamp').invalidate()
+ R.invalidate();Shadow.invalidate();V.require('GlassMask').invalidate();V.require('Gen3Lamp').invalidate();V.require('Gen3Horizon').release()
  V.require('Gen3SceneOptions').release()
 end
 return M

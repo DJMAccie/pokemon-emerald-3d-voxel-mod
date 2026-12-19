@@ -1,11 +1,11 @@
 -- Gen3Blocks
 local V=...
 local Budget=V.require('BuildBudget')
-local M={enabled=true,LEAN=.05,FILLET=4,FILLET_CUTS={.5,1,1.5,2,3,4},SEAM=.25}
+local M={enabled=true,LEAN=.065,FILLET=5,FILLET_CUTS={.4,1,1.8,2.8,4,5},SEAM=.25}
 M.UP_FACES=true
 M.LID_REACH=3
 M.TOP_LUM=.06
-M.SHADE={[1]=.78,[2]=.78,[3]=.84,[4]=.72} -- east, west, south, north faces
+M.SHADE={[1]=.83,[2]=.81,[3]=.89,[4]=.77} -- east, west, south, north faces
 M.RAMPS=true
 M.STEPS=true -- an arrow tile is one step (wall art 1:1) instead of a 45-degree wedge (stretches the art 1.41x; Petya: no stretched tiles)
 M.STAIR_SIDES=false
@@ -86,24 +86,45 @@ function M.looseStones(cells)
  if not M.LOOSE then return end
  local function stone(c)local s=c and c.shape
   return s and (s.kind=='cliff' or s.kind=='rock') and (c.collision==nil or c.collision==7) and not s.stoneMask and not s.seaRock and c.ts and c.ts.midToSlot[c.mid] and M.isStone(c) end
- -- A complete 2x2 boulder on four object pins owns its footprint even
- -- beside a higher terrace. Keep it out of the neighbouring cliff flood.
- local seen={}
+ -- A 2x2 boulder on four object pins owns its footprint even beside a higher
+ -- terrace or straddling a load boundary (missing cells outside loaded bounds).
+ local seen,checked={},{}
+ local function stoneOrigin(c)
+  if not (c.floor and c.floor.object and c.primary=='general' and c.shape and c.shape.kind=='cliff' and c.collision==7 and not c.boundary) then return end
+  local m=c.mid
+  local bases=c.pair=='general__fallarbor' and {0x093,0x0A3,0x253} or {0x093,0x0A3}
+  for _,b in ipairs(bases)do
+   local d=m-b
+   if d==0 then return b,c.cx,c.cy
+   elseif d==1 then return b,c.cx-1,c.cy
+   elseif d==8 then return b,c.cx,c.cy-1
+   elseif d==9 then return b,c.cx-1,c.cy-1 end
+  end
+ end
  for _,c in pairs(cells)do
-  if c.floor and c.floor.object and c.primary=='general' and
-   (c.mid==0x093 or c.mid==0x0A3 or c.mid==0x253 and c.pair=='general__fallarbor') then
-   local x,y=c.cx,c.cy
-   local group={c,cells[key(x+1,y)],cells[key(x,y+1)],cells[key(x+1,y+1)]}
-   local complete=true
-   for i=1,4 do
-    local q=group[i]
-    if not (q and q.ts==c.ts and q.mid==c.mid+(i>2 and 8 or 0)+(i-1)%2
-     and q.floor and q.floor.object and q.base==c.base and not q.boundary
-     and q.ts and q.ts.midToSlot[q.mid] and not (q.prop or q.object or q.objectTop)
-     and q.shape and q.shape.kind=='cliff' and q.collision==7) then complete=false;break end
-   end
-   if complete then
-    for _,q in ipairs(group)do seen[q]=true;q.looseStone=true;q.pinnedStone=c;q.floorHigh=nil end
+  if not seen[c] then
+   local baseMid,ox,oy=stoneOrigin(c)
+   if baseMid then
+    local okey=key(ox,oy)
+    if not checked[okey] then
+     checked[okey]=true
+     local loaded,ok={},true
+     for i=1,4 do
+      local em=baseMid+(i>2 and 8 or 0)+(i-1)%2
+      if not (c.ts and c.ts.midToSlot[em]) then ok=false;break end
+      local q=cells[key(ox+(i-1)%2,oy+(i>2 and 1 or 0))]
+      if not q then
+      elseif q.ts==c.ts and q.mid==em and q.floor and q.floor.object and q.base==c.base and not q.boundary
+       and not (q.prop or q.object or q.objectTop) and q.shape and q.shape.kind=='cliff' and q.collision==7 then
+       loaded[#loaded+1]=q
+      else ok=false;break end
+     end
+     if ok and #loaded>0 then
+      local owner=loaded[1]
+      if owner.cx~=ox or owner.cy~=oy then owner.stoneOrigin={ox,oy,baseMid} end
+      for _,q in ipairs(loaded)do seen[q]=true;q.looseStone=true;q.pinnedStone=owner;q.floorHigh=nil end
+     end
+    end
    end
   end
  end
@@ -137,10 +158,12 @@ end
 -- One low, asymmetric stone spanning the four object pins. Wrap the inner
 -- columns of its native front around the belly, keeping the painted shadow
 -- off the sides. The light upper tiles cover the shoulders and crown.
-local profile={{0,13,12},{4,15,8},{11,13.8,0},{15,11,-5},{17,7,-9},{18,0,-12}}
+local profile={{0,13,12},{2,14.4,10},{5,15,7},{8.5,14.5,3},{11,13.8,0},{13.5,12.5,-2.5},{15.5,10.5,-5},{17,7,-7},{18,0,-9}}
 function M.stone(c,emit,uvFor)
- local x,z=c.cx*16+16,c.cy*16+16
- local phase=(c.cx*7+c.cy*11)%13
+ local o=c.stoneOrigin
+ local cx,cy,mid=o and o[1] or c.cx,o and o[2] or c.cy,o and o[3] or c.mid
+ local x,z=cx*16+16,cy*16+16
+ local phase=(cx*7+cy*11)%13
  local rise=.94+.09*math.cos(phase)
  local function point(i,t)
   local a=i%16*math.pi/8
@@ -153,9 +176,11 @@ function M.stone(c,emit,uvFor)
   for k=1,#profile-1 do
    local a,b=profile[k],profile[k+1]
    local bottom=a[3]>0
-   local tile=uvFor(c.ts,c.mid+side+(bottom and 8 or 0))
+   local tile=uvFor(c.ts,mid+side+(bottom and 8 or 0))
    local function tex(j,t)
-    local u=side==0 and 5+j*5.5 or j*5.5
+    -- Taper upper-tile U inward toward the stone's centre seam near the crown so corner ground pixels stay off the apex.
+    local s=bottom and 1 or math.max(.25,math.min(1,t[2]/11))
+    local u=side==0 and (16-(11-j*5.5)*s) or (j*5.5*s)
     local v=t[3]+(bottom and 0 or 16)
     return {tile[1][1]+u*(tile[2][1]-tile[1][1])/16,tile[1][2]+v*(tile[3][2]-tile[1][2])/16}
    end
@@ -676,6 +701,13 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   if best then break end
  end
  if best and shoreArt(c,best) then best=lid and 0x071 or 0x0A9;ts=c.ts end
+ if not best and c.primary=='general' and c.ts then
+  local fb=c.pair=='general__fallarbor' and (lid and 0x241 or 0x264)
+   or c.pair=='general__lavaridge' and (lid and 0x271 or 0x27A)
+   or c.pair=='general__sootopolis' and (lid and 0x2D9 or 0x2E1)
+   or (lid and 0x071 or 0x0A9)
+  if c.ts.midToSlot[fb] then best,ts=fb,c.ts end
+ end
  local uv=best and cropWater(ts,best,uvFor(ts,best)) or nil
  c[slot]=uv or false
  return uv
@@ -905,26 +937,44 @@ end
 -- Use their matching interior texels for the separate 3D surfaces. A base
 -- entrance or cave mouth keeps its own front, never a neighbour's side.
 local function cliffArt(c)
- if c.primary~='general' or c.shape.kind~='cliff' then return end
+ if c.primary~='general' then return end
  local m=c.mid
+ if c.pair=='general__sootopolis' and (c.shape.kind=='cliff' or c.shape.kind=='rock') and m>=0x2CD and m<=0x2FD then
+  return 0x2D9,0x2E1
+ end
+ if c.pair=='general__mossdeep' and (c.shape.kind=='cliff' or c.shape.kind=='rock')
+   and ((m>=0x2A8 and m<=0x2BA) or (m>=0x338 and m<=0x33A) or (m>=0x340 and m<=0x34F)) then
+  return 0x2B1,0x349
+ end
+ if c.shape.kind~='cliff' then return end
  if c.pair=='general__fallarbor' and
    (m>=0x238 and m<=0x24D or m>=0x253 and m<=0x255 or m>=0x25B and m<=0x25C
     or m>=0x263 and m<=0x265 or m==0x233 or m==0x234) then
   return 0x241,0x264,0x265
  end
- if c.pair=='general__lavaridge' and m>=0x268 and m<=0x27B then return 0x271,0x274 end
+ if c.pair=='general__lavaridge' and m>=0x268 and m<=0x27B then return 0x271,0x27A,0x30F end
  if m>=0x068 and m<=0x06D or m>=0x070 and m<=0x07D or m>=0x080 and m<=0x082
    or m>=0x088 and m<=0x08C or m>=0x090 and m<=0x094 or m==0x09B or m==0x09C
    or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or c.shape.coastalRidge then
   return 0x071,0x0A9,0x07C
  end
 end
+local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
  local cap,wall,alt=cliffArt(c)
- if cap and not (c.doorArch or c.ramp) then
-  -- Alternate clean centre motifs without depending on traversal order.
+ local special=c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))
+ if cap and not special then
+  -- Alternate clean centre motifs and mirror horizontally across columns to break wide-terrace repetition.
   if alt and (c.cx*7+c.cy*13)%11<4 then wall=alt end
-  return uvFor(c.ts,cap) or lid,uvFor(c.ts,wall) or faceUV
+  local wuv=uvFor(c.ts,wall) or faceUV
+  if wuv and (c.cx*17+c.cy*31)%2==1 then wuv=flipUV(wuv) end
+  if c.ramp then return c.ramp.slope and wuv or lid,wuv end
+  return uvFor(c.ts,cap) or lid,wuv
+ end
+ if not special and c.primary=='general' and c.shape.kind=='cliff' and (shoreArt(c,c.mid) or (c.mid<0x200 and c.ts and wet(c.ts,c.mid)>.005)) then
+  local wuv=uvFor(c.ts,0x0A9) or faceUV
+  if wuv and (c.cx*17+c.cy*31)%2==1 then wuv=flipUV(wuv) end
+  return uvFor(c.ts,0x071) or lid,wuv
  end
  if fm and shoreArt(c,fm) then faceUV=uvFor(c.ts,0x0A9) or faceUV end
  if c.shape.coastalRidge then return uvFor(c.ts,0x071) or lid,uvFor(c.ts,0x0A9) or faceUV end
@@ -942,6 +992,9 @@ local function appendRamp(c,cells,emit,uvFor)
  elseif c.ts and c.mid and wet(c.ts,c.mid)>.005 then lid=lidUV0(c,cells,uvFor,c.mass and massStats(c.mass) or nil,true) or lid -- a water notch in the lid art
  elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or lid end
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
+ if c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) and fuv and (c.cx*17+c.cy*31)%2==1 then
+  fuv=flipUV(fuv)
+ end
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end
  if r.cone then
@@ -991,11 +1044,11 @@ function darkHole(ts,mid)
   v=false
   local slot=ts.imageData and ts.midToSlot and ts.midToSlot[mid]
   if slot then
-   local gx,gy,l=slot%ts.cols*16,math.floor(slot/ts.cols)*16,0
-   for y=12,14 do for x=7,8 do local r,g,b=ts.imageData:getPixel(gx+x,gy+y);l=l+.3*r+.59*g+.11*b end end
-   local l2=0 -- an opening whose foot row is a grey shadow line (Route 105/111 mounds) is still dark higher up
-   for y=8,10 do for x=7,8 do local r,g,b=ts.imageData:getPixel(gx+x,gy+y);l2=l2+.3*r+.59*g+.11*b end end
-   v=l/6<.25 or l2/6<.25
+   local gx,gy,l,m=slot%ts.cols*16,math.floor(slot/ts.cols)*16,0,0
+   for y=12,14 do for x=7,8 do local r,g,b=ts.imageData:getPixel(gx+x,gy+y);l=l+.3*r+.59*g+.11*b;m=m+math.max(r,g,b) end end
+   local l2,m2=0,0 -- an opening whose foot row is a grey shadow line (Route 105/111 mounds) is still dark higher up
+   for y=8,10 do for x=7,8 do local r,g,b=ts.imageData:getPixel(gx+x,gy+y);l2=l2+.3*r+.59*g+.11*b;m2=m2+math.max(r,g,b) end end
+   v=(l/6<.25 and m/6<.30) or (l2/6<.25 and m2/6<.30) -- real openings are dark in all channels, not saturated dark-red volcanic rock
   end
   ts.blocksHole[mid]=v
  end
@@ -1013,6 +1066,9 @@ function M.append(c,cells,emit,uvFor)
  local fuv=cropWater(c.ts,fm or c.mid,fm and uvFor(c.ts,fm) or uvFor(c.ts,c.mid))
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end -- a notched corner tile: the ridge's clean rock instead
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
+ if c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) and fuv and (c.cx*17+c.cy*31)%2==1 then
+  fuv=flipUV(fuv)
+ end
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end -- a stone railing: plain floor under it, rock walls, the rail stands on top
  local drops={}
@@ -1020,6 +1076,14 @@ function M.append(c,cells,emit,uvFor)
  for i,d in ipairs(DIRS)do
   local n=cells[key(c.cx+d[1],c.cy+d[2])];nb[i]=n
   local h=besideHeight(n);top[i]=h
+  if h and n and not n.ramp then
+   local fl=stairFlight(n,cells)
+   if fl and fl.foot<h then h=fl.foot end
+   if n.slope then
+    local lo=(n.base or 0)+math.min(n.slope[1],n.slope[2],n.slope[3],n.slope[4])
+    if lo<h then h=lo end
+   end
+  end
   if h and n.ramp then
    local qA,qB=n.ramp[NV[i][1]],n.ramp[NV[i][2]]
    top[i]=math.min(h,qA,qB)
@@ -1076,11 +1140,13 @@ function M.append(c,cells,emit,uvFor)
  local function ins(i,j)if not drops[i] then return (top[i] and top[i]>T+.25) and -1 or 0 end;local o=endAt(i,j)(T);return o-M.SEAM end
  c.roundSea=nil
  local function convex(i,j)
-  if not drops[i] or not drops[j] or T-math.max(drops[i],drops[j])<7.99 or door or c.doorArch or par or c.boundary or c.primary~='general' or c.shape.kind~='cliff' then return end
+  if not drops[i] or not drops[j] or T-math.max(drops[i],drops[j])<7.99 or door or c.doorArch or par or c.boundary or c.primary~='general' or (c.shape.kind~='cliff' and c.shape.kind~='caveWall' and not (c.shape.kind=='rock' and cliffArt(c))) then return end
   local a,b=nb[i],nb[j]
   if a.ramp or b.ramp or a.stairs or b.stairs or a.doorArch or b.doorArch then return end
   if M.DOOR_BEHAVIOR[a.behavior] or M.DOOR_BEHAVIOR[b.behavior] then return end
+  if (a.ts and a.mid and darkHole(a.ts,a.mid)) or (b.ts and b.mid and darkHole(b.ts,b.mid)) then return end
   local q=cells[key(c.cx+DIRS[i][1]+DIRS[j][1],c.cy+DIRS[i][2]+DIRS[j][2])]
+  if q and M.DOOR_BEHAVIOR[q.behavior] then return end
   if q and not q.ramp and (besideHeight(q) or T)<=math.max(drops[i],drops[j]) then return M.SHADE[j] end
  end
  local function sea(i,j)

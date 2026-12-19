@@ -182,6 +182,39 @@ function M.plant(c,emit,uv,uvFor,cells,emitLeaf)
    return true
   end
  end
+ if c.shape.kelp then
+  M.registerPlant(c.ts.pair,c.mid,c.shape.ground)
+  local function kh(a,b,d)local n=math.sin(a*12.9898+b*78.233+d*37.719)*43758.5453;return n-math.floor(n) end
+  local groundUv=uvFor(c.ts,c.shape.ground) or uv
+  emit({{x,.025,z},{x+16,.025,z},{x+16,.025,z+16},{x,.025,z+16}},groundUv,1)
+  local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
+  local function kelpUV(u0,u1,v0,v1)
+   return {{L+(R-L)*u0,T+(B-T)*v0},{L+(R-L)*u1,T+(B-T)*v0},{L+(R-L)*u1,T+(B-T)*v1},{L+(R-L)*u0,T+(B-T)*v1}}
+  end
+  for k,p in ipairs({{3.2,3.5},{11.8,4.2},{7.5,8.2},{3.8,12.8},{12.4,12.2}})do
+   local seed=c.cx*83+c.cy*149+k*29
+   local bx=x+math.max(1.5,math.min(14.5,p[1]+(kh(seed,1,3)-.5)*4.2))
+   local bz=z+math.max(1.5,math.min(14.5,p[2]+(kh(seed,2,5)-.5)*4.2))
+   local H=8.5+kh(seed,3,7)*7.5
+   local an={bx,bz,.001}
+   for f=0,1 do
+    local a=(kh(seed,f+4,11)+f*.5)*math.pi
+    local dx,dz=math.cos(a),math.sin(a)
+    local lean=(kh(seed,f+6,13)-.5)*3.4
+    local lx,lz=-dz*lean,dx*lean
+    local w=2.4+kh(seed,f+8,17)*1.2
+    local hm=H*.55
+    local u0=(k*3+f*5)%11/16;local u1=math.min(1,u0+5/16)
+    local mx,mz=bx+lx*.35,bz+lz*.35
+    local tx,tz=bx+lx,bz+lz
+    local wt=w*.55
+    local sh=.80+kh(seed,f+10,19)*.20
+    emit({{mx-dx*w*.85,hm,mz-dz*w*.85},{mx+dx*w*.85,hm,mz+dz*w*.85},{bx+dx*w,0,bz+dz*w},{bx-dx*w,0,bz-dz*w}},kelpUV(u0,u1,.45,1),sh*.88,an)
+    emit({{tx-dx*wt,H,tz-dz*wt},{tx+dx*wt,H,tz+dz*wt},{mx+dx*w*.85,hm,mz+dz*w*.85},{mx-dx*w*.85,hm,mz-dz*w*.85}},kelpUV(u0,u1,0,.5),sh,an)
+   end
+  end
+  return true
+ end
  if c.shape.kind=='grass' and (c.shape.height or 4)>=8 then
   emit({{x,.025,z},{x+16,.025,z},{x+16,.025,z+16},{x,.025,z+16}},uv,1)
   local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]

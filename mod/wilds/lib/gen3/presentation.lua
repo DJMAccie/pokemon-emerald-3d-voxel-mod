@@ -3,6 +3,7 @@
 return function(mod,Actors,Sheets)
  local Pokemon=require('src.core.game3.pokemon')
  local Collision=require('src.core.game3.collision')
+ local Map=require('src.core.game3.map')
  local Dex=require('src.core.game3.dex')
  local cache,nextId={},Actors.base+10000
  local P={}
@@ -105,7 +106,9 @@ return function(mod,Actors,Sheets)
  -- `flying`: the sprite for a bird in the sky (wings out, sheets.lua)
  function P.sprite(species,terrain,shiny,flying)
   species=tonumber(species);if not species then return end
-  local water=terrain=='water' and mod.options:get('water_spawns')=='swimming_sprites'
+  local def=Map.currentDef and Map.currentDef()
+  local underwater=def~=nil and tonumber(def.mapType)==5
+  local water=terrain=='water' and not underwater and mod.options:get('water_spawns')=='swimming_sprites'
   local nat=Pokemon.national and Pokemon.national(species)or species
   local lift=water and OVER_WATER[nat]
   local gid,busy=fromModel(nat,shiny,flying or lift)

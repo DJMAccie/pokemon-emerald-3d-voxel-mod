@@ -869,11 +869,15 @@ function M.append(o,emit,emitLeaf)
  if cols==1 and #o.tops>0 and not o.grove then depth=4 end
  local cx=(o.x0+o.x1+1)*8
  local cz=(o.y0+o.y1+1)*8
- local n=stackQuads and stackQuads(depth,function(v)return {cx+v[1],v[2]*scale,cz+v[3]}end)
+ -- Ground horizontal standing objects (e.g. 0x03E fences whose ink ends mid-tile) so they rest at y=0 instead of floating.
+ local maxPy=-1
+ for py=0,h-1 do for px=0,w-1 do local _,_,_,a=sample(px,py);if a and a>.5 then maxPy=py;break end end end
+ local drop=(maxPy>=0 and maxPy<h-1) and (h-1-maxPy) or 0
+ local n=stackQuads and stackQuads(depth,function(v)return {cx+v[1],math.max(0,v[2]-drop)*scale,cz+v[3]}end)
  if n then return n end
  local faces=hull(o,ts,w,h,sample,depth,'h')
  for _,q in ipairs(faces)do
-  local p={};for _,v in ipairs(q)do p[#p+1]={cx+v[1],v[2]*scale,cz+v[3]}end
+  local p={};for _,v in ipairs(q)do p[#p+1]={cx+v[1],math.max(0,v[2]-drop)*scale,cz+v[3]}end
   local t={q.u,q.v};emit(p,{t,t,t,t},q.shade)
  end
  return #faces

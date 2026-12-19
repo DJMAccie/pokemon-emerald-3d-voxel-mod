@@ -20,6 +20,7 @@ function M.kind(map)
  local native=map.nativeGeneration==3 or type(map.cellCollision)=='function'
  if not native then return end
  if id:match('^EM_MT_PYRE_') then return 'pyre' end
+ if id:match('^EM_UNDERWATER_') then return 'underwater' end
  local def=map.def or {}
  if def.environment=='CAVE' or map.nativeType==4 then return 'cave' end
 end
@@ -27,12 +28,17 @@ local function profile(map)
  local kind=M.kind(map);if not kind then return end
  local key=tostring(map.id)..':'..kind
  if not configured[key]then
-  F.setOverride(map.id,{canopyY=32,fadeTo=16,fog={density=.002,start=56,heightK=.06},
-   rays={strength=0,reach=280},motes={count=48},fireflies={count=0},seed=0x51D})
+  if kind=='underwater' then
+   F.setOverride(map.id,{canopyY=32,fadeTo=16,fog={density=.0028,start=96,heightK=0},
+    rays={strength=0,reach=280},motes={count=36},fireflies={count=0},seed=0x51E})
+  else
+   F.setOverride(map.id,{canopyY=32,fadeTo=16,fog={density=.002,start=56,heightK=.06},
+    rays={strength=0,reach=280},motes={count=48},fireflies={count=0},seed=0x51D})
+  end
   configured[key]=true
  end
  local opt={level='off',speed=1}
- if kind=='pyre' then opt.level='full';opt.particleLevel=1 end
+ if kind=='pyre' or kind=='underwater' then opt.level='full';opt.particleLevel=1 end
  return kind,opt
 end
 local function misty(kind)return kind=='pyre' end
@@ -41,7 +47,7 @@ function M.fog(map)
  local part=kind=='pyre' and tostring(map.id):match('_(%u+)$')
  if part=='EXTERIOR' or part=='SUMMIT' then return end
  local f=F.frame(map,nil,opt);if not f then return end
- f.fog.color=misty(kind) and {.32,.30,.40} or {.26,.29,.32}
+ f.fog.color=kind=='underwater' and {.08,.24,.42} or misty(kind) and {.32,.30,.40} or {.26,.29,.32}
  return f.fog
 end
 function M.mistLayout(map)

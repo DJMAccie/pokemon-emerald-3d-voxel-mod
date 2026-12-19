@@ -6,6 +6,7 @@ return function(mod)
  local Player=require('src.core.game3.player')
  local Map=require('src.core.game3.map')
  local Collision=require('src.core.game3.collision')
+ local MB=require('src.core.game3.mb')
  local Objects=require('src.core.game3.objects')
  local Encounter=require('src.core.game3.encounters')
  local Pokemon=require('src.core.game3.pokemon')
@@ -76,6 +77,17 @@ return function(mod)
   local hi=math.min(100,tonumber(entry.maxLevel or entry.level or entry[2])or lo)
   return Identity.assign({species=species,level=love.math.random(lo,math.max(lo,hi)),behavior=Rules.behavior(get,love.math.random)})
  end
+ local SEAWEED={[MB.id('SEAWEED')or 0x22]=true,[MB.id('SEAWEED_NO_SURFACING')or 0x12A]=true}
+ local function isUnderwaterMap(def)
+  def=def or Map.currentDef()
+  return def~=nil and(tonumber(def.mapType)==5 or tostring(def.id or''):sub(1,14)=='EM_UNDERWATER_')
+ end
+ local function terrainAt(x,y)
+  local beh=Collision.behavior and Collision.behavior(x,y)
+  if isUnderwaterMap()then return SEAWEED[beh]and'water'or nil end
+  if SEAWEED[beh]then return'water'end
+  return Encounter.terrainAt(x,y)
+ end
  function S.remove(row)S.spawns[row.id]=nil;Actors.rows[row.id]=nil end
  function S.spawn(species,level,x,y,terrain,opts)
   if S.shared and S.shared.role=='guest' then return nil,'host owns visible spawns' end
@@ -84,7 +96,7 @@ return function(mod)
   S.nextId=S.nextId+1;local row=Actors.add(S.nextId,Map.current,x,y,gid)
   row.networkId=(S.shared and S.shared.session or 'offline')..':'..Map.current..':'..S.nextId
   row.personality=identity.personality;row.shiny=identity.shiny
-  row.species=species;row.level=level;row.terrain=terrain or Encounter.terrainAt(x,y);row.nextMove=1+love.math.random()*2
+  row.species=species;row.level=level;row.terrain=terrain or terrainAt(x,y);row.nextMove=1+love.math.random()*2
   row.behavior=opts and opts.behavior or Rules.behavior(get,love.math.random)
   row.ambient=opts and opts.ambient;row.scenery=opts and opts.scenery
   S.spawns[row.id]=row;return row
@@ -146,7 +158,7 @@ return function(mod)
    local x,y
    if fresh then x,y=Player.cellX+love.math.random(-10,10),Player.cellY+love.math.random(-8,8)
    else x,y=Player.cellX+love.math.random(-RING_X,RING_X),Player.cellY+love.math.random(-RING_Y,RING_Y)end
-   local key=x..':'..y;local terrain=Encounter.terrainAt(x,y)
+   local key=x..':'..y;local terrain=terrainAt(x,y)
    local scenery=cave and terrain~='water'and not connected[key]
    local allowScenery=get('cave_spawns')=='mixed'and scenery and love.math.random()<.2
    if not occupied[key]and math.abs(x-Player.cellX)+math.abs(y-Player.cellY)>2 and(fresh or math.abs(x-Player.cellX)>VIEW_X or math.abs(y-Player.cellY)>VIEW_Y)then
@@ -182,9 +194,13 @@ return function(mod)
   for _,list in ipairs({def.warps or {},def.objects or {}})do
    for _,e in ipairs(list)do if e.x and e.y then excluded[e.x..':'..e.y]=true end end
   end
+  local underwater=isUnderwaterMap(def)
   return function(x,y)
    if x<0 or y<0 or x>=layout.width or y>=layout.height or excluded[x..':'..y]then return end
    local coll=layout:collAt(x,y)
+   local beh=Collision.behaviorOn and Collision.behaviorOn(def,x,y)
+   if underwater then return coll==0x29 and SEAWEED[beh]and'water'or nil end
+   if coll==0x29 and SEAWEED[beh]then return'water'end
    local t=types and types[layout:midAt(x,y)]
    -- Native game3.scripting.collision emits these COLL bytes from the
    -- imported FRLG metatile attributes. No Gen 2 module or live grid swap.
@@ -333,7 +349,7 @@ return function(mod)
    row.nextMove=.05
   end
   local x,y=row.cellX+d[1],row.cellY+d[2]
-  local same=row.ambient and not Encounter.terrainAt(x,y)or Encounter.terrainAt(x,y)==row.terrain
+  local same=row.ambient and not terrainAt(x,y)or terrainAt(x,y)==row.terrain
   local free=same and validCell(x,y,row.terrain)and not(Collision.directionallyImpassable and Collision.directionallyImpassable(row.cellX,row.cellY,x,y,d[3]))
   if x==Player.cellX and y==Player.cellY then
    if row.chasing then S.encounter(row)end

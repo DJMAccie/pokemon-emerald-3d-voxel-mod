@@ -189,74 +189,30 @@ local function hullFor(c,uvFor,mask,stone)
   end
   rowL[z],rowR[z]=l,r
  end
- local ny=math.max(4,math.floor(hh*.6+.5))
+ local ny=math.max(4,math.floor(hh*.62+.5))
  local rx,rz=math.max(1,hw/2),math.max(1,hh/2)
- local vox={}
- for y=0,ny-1 do
-  local u=(y+.5)/ny
-  local s=1.15*u-.15
-  local scale=math.sqrt(math.max(0,1-s*s))
-  for z=0,hh-1 do
-   local l,r=rowL[z],rowR[z]
-   if l<=r then
-    local rcx,rrx=(l+r+1)/2,(r-l+1)/2
-    local dz=(z+.5-hh/2)/rz
-    for x=0,hw-1 do
-     local dxRow=(x+.5-rcx)/math.max(1,rrx+.35)
-     local dx=(x+.5-hw/2)/rx
-     local rad2=math.max(dx*dx+dz*dz,dxRow*dxRow*.85+dz*dz*.85)
-     if rad2<=scale*scale then
-      local light=.52+.34*u-.26*dx-.18*dz
-      local idx=math.max(1,math.min(#tones,math.floor(light*#tones)+1))
-      vox[(y*hw+x)*hh+z]=tones[idx]
-     end
-    end
-   end
-  end
+ -- Smooth elliptical dome mesh from the rock's mask footprint and native luminance tones.
+ local rings={{0,1},{.26,.96},{.54,.84},{.78,.64},{.94,.36},{1,0}}
+ local segs=12
+ local phase=(hw*7+hh*11)%13
+ local function pt(i,rg)
+  local a=(i%segs)*2*math.pi/segs
+  local f=rg[2]*(.96+.04*math.sin(3*a+phase))
+  return {rx*f*math.cos(a),ny*rg[1],rz*f*math.sin(a)}
  end
  local hull={}
- local strides={hh,hw*hh,1}
- local limits={hw,ny,hh}
- for axis=1,3 do for _,sign in ipairs({-1,1})do
-  local uaxis=axis%3+1;local vaxis=(axis+1)%3+1
-  local sa,su,sv=strides[axis],strides[uaxis],strides[vaxis]
-  local nw,nh=limits[uaxis],limits[vaxis]
-  for plane=0,limits[axis]-1 do
-   if not (axis==2 and sign<0 and plane==0) then
-    local grid={}
-    local inside=plane+sign>=0 and plane+sign<limits[axis]
-    local across=sign*sa
-    for v=0,nh-1 do local rowk=plane*sa+v*sv;for u=0,nw-1 do
-     local k=rowk+u*su
-     local col=vox[k]
-     if col and not (inside and vox[k+across]) then grid[v*nw+u]=col end
-    end end
-    for v=0,nh-1 do for u=0,nw-1 do
-     local col=grid[v*nw+u]
-     if col then
-      local ww,hh2=1,1
-      while u+ww<nw and grid[v*nw+u+ww]==col do ww=ww+1 end
-      while v+hh2<nh do
-       local whole=true
-       for du=0,ww-1 do if grid[(v+hh2)*nw+u+du]~=col then whole=false;break end end
-       if not whole then break end;hh2=hh2+1
-      end
-      for dv=0,hh2-1 do for du=0,ww-1 do grid[(v+dv)*nw+u+du]=nil end end
-      local q={u=paints[col][1],v=paints[col][2],shade=axis==2 and (sign>0 and 1 or .68) or axis==1 and .85 or .94}
-      for _,uvc in ipairs({{u,v},{u+ww,v},{u+ww,v+hh2},{u,v+hh2}})do
-       local p={}
-       p[axis]=plane+(sign>0 and 1 or 0)
-       p[uaxis]=uvc[1];p[vaxis]=uvc[2]
-       p[1]=p[1]-hw/2;p[3]=p[3]-hh/2
-       q[#q+1]=p
-      end
-      if sign<0 then q[2],q[4]=q[4],q[2] end
-      hull[#hull+1]=q
-     end
-    end end
-   end
+ for k=1,#rings-1 do
+  local r0,r1=rings[k],rings[k+1]
+  local u=(r0[1]+r1[1])*.5
+  for i=0,segs-1 do
+   local a=(i+.5)*2*math.pi/segs
+   local light=.50+.36*u-.24*math.cos(a)-.16*math.sin(a)
+   local idx=math.max(1,math.min(#tones,math.floor(light*#tones)+1))
+   local col=tones[idx]
+   local p0,p1,p2,p3=pt(i,r0),pt(i+1,r0),pt(i+1,r1),pt(i,r1)
+   hull[#hull+1]={p0,p1,p2,p3,u=paints[col][1],v=paints[col][2],shade=.76+.24*u}
   end
- end end
+ end
  return {hull=hull,ox=ox,oz=oz,card=false,scale=stone and 1 or nil}
 end
 local function rockHull(c,uvFor)

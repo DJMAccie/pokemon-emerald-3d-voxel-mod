@@ -35,4 +35,17 @@ function RenderDistance.haze(color,extent,origin,bounds)
  local edge=math.max(96,radius-96)
  return {color=color,start=edge*.9,density=7/(edge*.1),heightK=0,origin=origin}
 end
+function RenderDistance.horizonHaze(color,origin,bounds,weatherDensity,weatherId)
+ local start,density=960,0.00145
+ if weatherId==6 or weatherId==8 or weatherId==9 then
+  start,density=520,0.0032
+ elseif weatherId==3 or weatherId==5 or weatherId==7 or weatherId==13 then
+  start,density=760,0.0022
+ end
+ if (weatherDensity or 0)>0 then
+  start=math.min(start,math.max(520,960-weatherDensity*220000))
+  density=math.max(density,0.00145+weatherDensity*0.8)
+ end
+ return {color=color,start=start,density=density,heightK=0,origin=origin,bounds=bounds,horizon=true}
+end
 return RenderDistance
