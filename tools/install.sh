@@ -35,7 +35,11 @@ if [ -z "${EM_SKIP_TESTS:-}" ] && [ -d "$E/gen1recomp" ]; then
   out=$(cd "$E/mod" && tools/run_tests.sh "$E/gen1recomp" 2>&1) || {
     printf '%s\n' "$out" | grep -Ev '^PASS'; echo "Tests rood: niet geinstalleerd (cd mod && tools/run_tests.sh ../gen1recomp)."; exit 1; }
 fi
-if pgrep -f "MacOS/love" >/dev/null; then echo "Het spel (of een testrun) draait: sluit het eerst."; exit 1; fi
+# Een testrun in een eigen kopie (identiteit pokemon-love2d-rseqa-p<N>) schrijft nooit in deze mappen terug.
+for p in $(pgrep -f "MacOS/love" || true); do
+  ps eww -o command= -p "$p" 2>/dev/null | grep -q 'POKEPORT_IDENTITY=pokemon-love2d-rseqa-p[0-9]' && continue
+  echo "Het spel (of een testrun) draait: sluit het eerst."; exit 1
+done
 for t in "${TARGETS[@]}"; do
   mkdir -p "$t/mods/$ID"
   legacy "$t" | while IFS= read -r old; do
