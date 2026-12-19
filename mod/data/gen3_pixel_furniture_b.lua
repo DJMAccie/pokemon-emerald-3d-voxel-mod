@@ -414,7 +414,7 @@ return {
 {"em_herb_side_shelf","shop",{{786},{563},{788}},{{1,15,38,9,true,0,nil,nil,true,nil,nil,nil,true}},{616,624},nil,9,nil,{lift=0}},
 {"em_herb_planter_2DF","shop",{{735,615},{609,610}},{{0,31,22,9,true,9,nil,nil,true}},{616,624},nil,9},
 {"em_herb_planter_266","shop",{{614,602},{609,610}},{{0,31,22,9,true,9,nil,nil,true}},{616,624},nil,9},
-{"em_lava_sand_pit","lavaridge",{{664},{672}},{{1,15,20,2,true,7,nil,"disc"}},{680},nil,2,nil,{lift=0,primary="general"}},
+{"em_lava_sand_pit","lavaridge",{{664},{672}},{{1,15,20,2,true,7,nil,"disc",true}},{680},nil,2,nil,{lift=0,primary="general"}},
 {"em_lavapc_plant_2B8","pokemon_center",{{688},{696},{704}},{{3,13,34,4,true,27,nil,"disc"},{0,16,22,8,true,11,nil,"disc",nil,nil,4}},{514},{{0,1},{0,4},{0,5},{0,7},{0,8},{12,7},{11,8},{12,9},{0,0},{2,0},{0,16},{2,16},{0,24}},4,24},
 {"em_lavapc_plant_2BA","pokemon_center",{{690},{698},{706}},{{3,13,34,4,true,27,nil,"disc"},{0,16,22,8,true,11,nil,"disc",nil,nil,4}},{514},{{0,1},{0,4},{0,5},{0,7},{0,8},{12,7},{11,8},{12,9},{0,0},{2,0},{0,16},{2,16},{0,24}},4,24},
 {"em_lan_cabinet","lab",{{544},{552}},{{0,15,17,14,true,9,nil,nil,true}},{514},nil,14,nil,{back=true,lift=0}},
