@@ -186,7 +186,7 @@ end
 -- above: the crown takes the middle of the four tiles, the front belly the dark lower tiles and the back
 -- the lit peak. Each quarter of the stone reads one tile. (A wrap round the belly showed the peak four
 -- times and drew a star on the crown.)
-local profile={{0,13},{2,14.4},{5,15},{8.5,14.5},{11,13.8},{13.5,12.5},{15.5,10.5},{17,7},{18,0}}
+local profile={{0,13},{2,14.4},{5,15},{9,14},{13,12.4},{16,10.5},{18.5,7.5},{20,4},{21,0}}
 do local len=0 -- [3] = distance from the crown along the surface, 0..1
  for k=#profile,1,-1 do local a,b=profile[k],profile[k+1]
   if b then len=len+math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2) end
@@ -201,7 +201,7 @@ function M.stone(c,emit,uvFor)
  local cx,cy,mid=o and o[1] or c.cx,o and o[2] or c.cy,o and o[3] or c.mid
  local x,z=cx*16+16,cy*16+16
  local phase=(cx*7+cy*11)%13
- local rise=.94+.09*math.cos(phase)
+ local rise=.98+.04*math.cos(phase)
  local function point(i,t)
   local a=i%16*math.pi/8
   local h,r=t[1],t[2]
