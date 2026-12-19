@@ -17,6 +17,7 @@ return function(game)
  local export=assert((game.mods and game.mods.exports or {}).emerald_3d_voxel_mod,'mod not loaded')
  local C=assert((export.gen3 or export.firered).camera,'no gen3 camera');local Scene=export.lib.require('Gen3Scene')
  if os.getenv('EM_TOUR') then export.lib.require('Gen3SceneOptions').tour:setIndex(2,game) end
+ if os.getenv('EM_HOUR') and export then local h=tonumber(os.getenv('EM_HOUR'));export.lib.require('DayNight').hours=function()return h end end -- EM_HOUR=13: daylight whatever the clock says
  local Map=require('src.core.game3.map');local Player=require('src.core.game3.player');local Coll=require('src.core.game3.collision')
  local maps=game.data.maps;local all={}
  for id,def in pairs(maps) do if type(id)=='string' and id:match('^EM_') and type(def)=='table' then all[#all+1]=id end end
@@ -53,7 +54,7 @@ return function(game)
     pcall(Player.reset,x,y,'down')
     if v[1]~='dark' and (game.session.flashLevel or 0)>0 then local F=require('src.core.game3.field_view');F.setFlashLevel(0);F.setFlashRadius(5000);game.session.flashLevel=0 end
     for n,level in ipairs(v[1]=='dark' and {levels[1]} or levels) do
-     C.setLevel(level,game);C.yaw=0;U.wait(2)
+     C.setLevel(level,game);C.yaw=tonumber(os.getenv('EM_YAW')) or 0;U.wait(2)
      local ready=0;local native=Scene.nativeRequired(game)
      while not C.active and ready<(native and 120 or 900) do U.wait(1);ready=ready+1 end
      U.wait(tonumber(os.getenv('EM_SETTLE')) or n==1 and 50 or 25);native=Scene.nativeRequired(game)

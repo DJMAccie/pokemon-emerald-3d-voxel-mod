@@ -491,6 +491,92 @@ local function solidSet(d,W,reject)
  end end
  return any and out or nil
 end
+-- A solid stone as one smooth skin: a ring for each pixel row, and its drawing wrapped round it (front, flank,
+-- back, flank), so it is the same rock from every side. Stacked rows showed their ends as bands from the side.
+local HALF=math.sqrt(.5)
+local function emitLoft(mass,d,rows,emit,uvOf,base)
+ local W=mass.W
+ local tall=d.y1-d.y0+1
+ local ox,oz=mass.x0*16,mass.y0*16
+ local zc=oz+d.y1+1
+ if mass.seaBoulders then base=base-tall/2 end
+ local cx=(d.x0+d.x1+1)/2
+ local function span(y)local r=rows[y] and rows[y][1];if r then return (r.l+r.r+1)/2,(r.r-r.l+1)/2 end end
+ local function rad(y)local _,v=span(y);return v or 0 end
+ local widest=0
+ for y=d.y0,d.y1 do widest=math.max(widest,rad(y)) end
+ local n=math.max(4,math.min(12,2*math.ceil(HALF*widest/3))) -- segments on each of the four sides (even)
+ local ring={}
+ for k=d.y0,d.y1+1 do
+  local ca,ra=span(k-1);local cb,rb=span(k)
+  local c,r
+  if ca and cb then c,r=(ca+cb)/2,(ra+rb)/2 else c,r=ca or cb,ra or rb end
+  local up=d.y1+1-k
+  local depth=(rad(k-2)+3*rad(k-1)+3*rad(k)+rad(k+1))/8*M.BULGE*math.min(1,up/M.FOOT)
+  local t=(k-d.y0)/math.max(1,tall*.35)
+  local crown=t>=1 and 1 or math.max(.45,math.sqrt(1-(1-t)*(1-t)))
+  local squeeze=math.max(.55,crown)
+  if tall>=16 then
+   local band=tall*.25
+   if k-d.y0<band then local u=1-(k-d.y0)/band;up=up-band*.28*u*u end
+  end
+  local C,R,D,Y=ox+cx+(c-cx)*squeeze,r*squeeze,depth*crown,base+math.max(0,up)
+  local g={}
+  for side=1,4 do
+   local pts={}
+   for j=0,n do
+    local a=HALF*(2*j/n-1);local b=math.sqrt(1-a*a)
+    if side==1 then pts[j]={C+R*a,Y,zc+D*b}
+    elseif side==2 then pts[j]={C+R*b,Y,zc-D*a}
+    elseif side==3 then pts[j]={C-R*a,Y,zc-D*b}
+    else pts[j]={C-R*b,Y,zc+D*a} end
+   end
+   g[side]=pts
+  end
+  ring[k]=g
+ end
+ local function mix(p,q,s)return {p[1]+(q[1]-p[1])*s,p[2]+(q[2]-p[2])*s,p[3]+(q[3]-p[3])*s} end
+ for y=d.y0,d.y1 do
+  local run=rows[y][1]
+  local c,r=span(y)
+  local top,bottom=ring[y],ring[y+1]
+  for side=1,4 do
+   local flip=(side==2 or side==4) and -1 or 1
+   for j=0,n-1 do
+    local a0,a1=HALF*(2*j/n-1),HALF*(2*(j+1)/n-1)
+    local u0,u1=c+flip*r*a0,c+flip*r*a1 -- the art columns this piece shows
+    local am=(a0+a1)/2
+    local facing=side==1 and math.sqrt(1-am*am) or side==2 and -am or side==3 and -math.sqrt(1-am*am) or am
+    local shade=.84+.16*facing
+    local t0,t1,b0,b1=top[side][j],top[side][j+1],bottom[side][j],bottom[side][j+1]
+    local lo,hi=math.min(u0,u1),math.max(u0,u1)
+    local x=lo
+    repeat
+     local px=math.max(run.l,math.min(run.r,math.floor(x+1e-6)))
+     local p=d.set[y*W+px]
+     local xe=math.min(hi,px+1)
+     local last=p
+     while xe<hi-1e-6 do -- take the next pixel too while it is the next texel of the same tile
+      local q=d.set[y*W+math.floor(xe+1e-6)]
+      if q and q[4]==p[4] and q[6]==p[6] and q[5]==last[5]+1 then last=q;xe=math.min(hi,math.floor(xe+1e-6)+1) else break end
+     end
+     local sa,sb=hi>lo and (x-u0)/(u1-u0) or 0,hi>lo and (xe-u0)/(u1-u0) or 1
+     local ta,tb=p[5]+math.max(0,x-px),p[5]+math.min(xe-px,last[5]-p[5]+1)
+     emit({mix(t0,t1,sa),mix(t0,t1,sb),mix(b0,b1,sb),mix(b0,b1,sa)},sub(uvOf(p[4]),ta,p[6],tb,p[6]+1),shade)
+     x=xe
+    until x>=hi-1e-6
+   end
+  end
+ end
+ -- the top ring closes in a low point (a flat lid looked sawn off from above)
+ local g=ring[d.y0]
+ local c=span(d.y0)
+ local p=d.set[d.y0*W+math.max(rows[d.y0][1].l,math.min(rows[d.y0][1].r,math.floor(c)))]
+ local uv=sub(uvOf(p[4]),p[5]+.25,p[6]+.25,p[5]+.75,p[6]+.75)
+ local east,west,south=g[2][n/2],g[4][n/2],g[1][n/2]
+ local tip={(east[1]+west[1])/2,east[2]+.3*math.min((east[1]-west[1])/2,south[3]-zc),zc}
+ for side=1,4 do for j=0,n-1 do emit({g[side][j],g[side][j+1],tip,tip},uv,1) end end
+end
 local function emitDome(mass,d,emit,uvOf,base)
  local W=mass.W
  if M.SOLID_STONES and (mass.seaBoulders or mass.boulder) and not d.solid then
@@ -522,6 +608,11 @@ local function emitDome(mass,d,emit,uvOf,base)
    else x=x+1 end
   end
   rows[y]=runs
+ end
+ if d.solid then
+  local single=true
+  for y=d.y0,d.y1 do if #rows[y]~=1 then single=false;break end end
+  if single then return emitLoft(mass,d,rows,emit,uvOf,base) end
  end
  local function rowDepth(y,px)
   for _,r in ipairs(rows[y] or {})do

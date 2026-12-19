@@ -323,7 +323,7 @@ function M.prepare(cells,outdoor)
   local x0,y0,x1,y1=start.cx,start.cy,start.cx,start.cy
   local member={};for _,c in ipairs(list)do member[c]=true
    x0,y0,x1,y1=math.min(x0,c.cx),math.min(y0,c.cy),math.max(x1,c.cx),math.max(y1,c.cy) end
-  local votes={};Budget.check()
+  local votes,sea,seaLevel={},{},nil;Budget.check()
   for _,c in ipairs(list)do
    for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
     local n=cells[key(c.cx+d[1],c.cy+d[2])]
@@ -333,10 +333,15 @@ function M.prepare(cells,outdoor)
       if n.shape and n.shape.kind=='water' then vote(votes,n);votes[n.mid]=(votes[n.mid] or 0)+100 end
      elseif walkableGround(n) then
       vote(votes,n)
+     elseif n.shape and n.shape.kind=='water' then
+      vote(sea,n);seaLevel=math.min(seaLevel or 1e9,n.base or 0)
      end
     end
    end
   end
+  -- An object with water and no ground round it stands in the sea: the water is what its art is cut from,
+  -- and the water level is its floor (a drawn height under it made a box in the sea).
+  if not opts.ground and next(votes)==nil and seaLevel then votes=sea else seaLevel=nil end
   if opts.ground then votes[opts.ground]=(votes[opts.ground] or 0)+100 end
   local ground,best=nil,0
   for mid,n in pairs(votes)do if n>best or (n==best and mid<ground) then ground,best=mid,n end end
@@ -413,6 +418,7 @@ function M.prepare(cells,outdoor)
   end
   o.top=top
   for _,c in ipairs(list)do c.object=o end
+  if seaLevel then o.seaLevel=seaLevel end
   local owner=list[1]
   for _,c in ipairs(list)do if c.cy>owner.cy or (c.cy==owner.cy and c.cx<owner.cx) then owner=c end end
   owner.objectOwner=true;o.owner=owner

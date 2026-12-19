@@ -252,10 +252,15 @@ PINS.fallarbor={}
 local FALLARBOR_TREES={
  green={art={{0x206,0x207},{0x20E,0x20F}},roots={0x20F,0x26B,0x274},parts={0x206,0x207,0x20E,0x26C,0x273,0x214,0x215}},
  ash={art={{0x204,0x205},{0x20C,0x20D}},roots={0x20D,0x26D,0x276},parts={0x204,0x205,0x20C,0x26E,0x275}},
+ -- the round ash-covered tree of the volcano tileset: the same two-by-two stamp; a row of them shares tiles with the next row.
+ -- Its crown is drawn in the ground layer, so no row is a tip that only the top layer fills (tip=0).
+ round={set='lavaridge',ground=0x271,tip=0,art={{0x2C0,0x2C1},{0x2C8,0x2C9}},roots={0x2C9,0x2CB,0x2B7,0x2BE},
+  parts={0x2C0,0x2C1,0x2C2,0x2C3,0x2CE,0x2CF,0x2C8,0x2CA,0x2B6}},
 }
 for fam,t in pairs(FALLARBOR_TREES)do
- for _,m in ipairs(t.roots)do PINS.fallarbor[m]='ftree:'..fam..':root' end
- for _,m in ipairs(t.parts)do PINS.fallarbor[m]='ftree:'..fam..':part' end
+ local P=PINS[t.set or 'fallarbor']
+ for _,m in ipairs(t.roots)do P[m]='ftree:'..fam..':root' end
+ for _,m in ipairs(t.parts)do P[m]='ftree:'..fam..':part' end
 end
 PINS.ever_grande={}
 for mid=0x248,0x25F do PINS.ever_grande[mid]='leagueGate' end
@@ -312,10 +317,11 @@ function M.of(primary,secondary,mid,behavior,collision)
  if type(pin)=='string' and pin:sub(1,6)=='ftree:' then
   local fam,role=pin:match('ftree:(%a+):(%a+)')
   local t=FALLARBOR_TREES[fam]
+  local own=not t.ground or nil -- Fallarbor keeps its own tile under the tree; the volcano tree stands on plain ash
   if role=='root' then
-   return {kind='tree',root=true,ground=0x279,planeOwn=true,anchorX=0,anchorZ=10,art=t.art,artTipRows=1,reviewedSurface=true}
+   return {kind='tree',root=true,ground=t.ground or 0x279,planeOwn=own,anchorX=0,anchorZ=10,art=t.art,artTipRows=t.tip or 1,reviewedSurface=true}
   end
-  return {kind='tree',root=false,ground=0x279,planeOwn=true,reviewedSurface=true}
+  return {kind='tree',root=false,ground=t.ground or 0x279,planeOwn=own,reviewedSurface=true}
  end
  if pin=='fence' then
   local g=({lavaridge=0x271,lilycove=0x001,mauville=0x001})[secondary] or ground

@@ -809,7 +809,8 @@ function M.append(mass,cells,emit,uvFor,cell)
      else
       local function hh(s,t)local a=h00+(h10-h00)*s/S;local b=h01+(h11-h01)*s/S;return a+(b-a)*t/S end
       local gxs=(h10-h00+h11-h01)/(2*S);local gzs=(h01-h00+h11-h10)/(2*S)
-      local sh=math.abs(gxs)>=math.abs(gzs) and (gxs>0 and SHADE.west or SHADE.east) or (gzs>0 and SHADE.north or SHADE.south)
+      local alongZ=math.abs(gxs)>=math.abs(gzs) -- a slope that faces east or west reads its art along z, else every slice repeats the same strip
+      local sh=alongZ and (gxs>0 and SHADE.west or SHADE.east) or (gzs>0 and SHADE.north or SHADE.south)
       for k=0,S-1 do
        local hm0,hm1=(hh(0,k)+hh(0,k+1))/2,(hh(S,k)+hh(S,k+1))/2
        local cuts={0,S}
@@ -823,7 +824,7 @@ function M.append(mass,cells,emit,uvFor,cell)
         if sb-sa>.01 then
          local base=math.floor((hm0+(hm1-hm0)*(sa+sb)/2/S)/16)*16
          local ys={hh(sa,k),hh(sb,k),hh(sb,k+1),hh(sa,k+1)}
-         local cols={i*S+sa,i*S+sb,i*S+sb,i*S+sa}
+         local cols=alongZ and {j*S+k,j*S+k,j*S+k+1,j*S+k+1} or {i*S+sa,i*S+sb,i*S+sb,i*S+sa}
          facePiece({{x0+sa,ys[1],z0+k},{x0+sb,ys[2],z0+k},{x0+sb,ys[3],z0+k+1},{x0+sa,ys[4],z0+k+1}},cols,ys,base,sh)
         end
        end

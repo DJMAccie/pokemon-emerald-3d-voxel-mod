@@ -122,6 +122,13 @@ local SHADER = [[
       float fogRun = max(0.0, fogDistance - fogInfo.y);
       vFog = (1.0 - exp(-fogInfo.x * fogRun))
              * exp(-max(w.y, 0.0) * fogInfo.z);
+      // Distant terrain rises out of the haze. Its low land is haze, by the same measure that
+      // hides low land at the rim of the loaded rectangle; without this, far plains and coasts
+      // showed as thin slabs floating over the haze.
+      if (fogInfo.w > 2.5) {
+        vHorizonPeak = smoothstep(24.,72.,max(w.y,w.y-eye.y+48.0));
+        vFog = mix(1.0, vFog, vHorizonPeak);
+      }
       if (openAir > 0.5) {
         float rangeXZ = length(w.xz-eye.xz);
         float air = .24*smoothstep(90.,380.,rangeXZ) + .30*smoothstep(320.,820.,rangeXZ);
@@ -337,6 +344,8 @@ local SHADER = [[
       if (horizonMode > 1.5) {
         if (vWorldXZ.x > fogBounds.x+24.0 && vWorldXZ.x < fogBounds.z-24.0
           && vWorldXZ.y > fogBounds.y+24.0 && vWorldXZ.y < fogBounds.w-24.0) discard;
+        // Land that is all haze is not drawn: the sky behind it is not one flat colour.
+        if (vHorizonPeak < 0.02) discard;
       } else if (horizonMode > 0.5 && vHorizonPeak > 0.05) {
         vec2 edgeD = min(vWorldXZ - fogBounds.xy, fogBounds.zw - vWorldXZ);
         float rim = min(edgeD.x, edgeD.y);

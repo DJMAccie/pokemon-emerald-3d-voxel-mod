@@ -679,6 +679,10 @@ local function build(req,cache,previous)
    if o and c.shape and c.shape.seaRock then low[o]=math.min(low[o] or 1e9,c.base or 0) end end
   for _,c in pairs(cells)do local o=c.object or c.objectTop
    if o and low[o] and c.shape and c.shape.seaRock then c.base=low[o];c.floorHigh=nil end end
+  -- An object that stands in the sea has the sea as its floor; a drawn height under it made a box in the water.
+  for _,c in pairs(cells)do local o=c.object
+   if o and o.seaLevel then c.base=o.seaLevel;c.floorHigh=nil
+    if c.hmap then c.heightmapBase=o.seaLevel;c.heightmapHigh=nil end end end
  end
  V.require('Gen3CyclingRoad').settle(cells);Budget.check()
  Budget.check();Elevation.daisSettle(cells,def)

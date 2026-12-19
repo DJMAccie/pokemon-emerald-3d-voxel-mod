@@ -155,10 +155,20 @@ function M.looseStones(cells)
   end end
  end end
 end
--- One low, asymmetric stone spanning the four object pins. Wrap the inner
--- columns of its native front around the belly, keeping the painted shadow
--- off the sides. The light upper tiles cover the shoulders and crown.
-local profile={{0,13,12},{2,14.4,10},{5,15,7},{8.5,14.5,3},{11,13.8,0},{13.5,12.5,-2.5},{15.5,10.5,-5},{17,7,-7},{18,0,-9}}
+-- One low, asymmetric stone spanning the four object pins. Its art lies over it once, as seen from
+-- above: the crown takes the middle of the four tiles, the front belly the dark lower tiles and the back
+-- the lit peak. Each quarter of the stone reads one tile. (A wrap round the belly showed the peak four
+-- times and drew a star on the crown.)
+local profile={{0,13},{2,14.4},{5,15},{8.5,14.5},{11,13.8},{13.5,12.5},{15.5,10.5},{17,7},{18,0}}
+do local len=0 -- [3] = distance from the crown along the surface, 0..1
+ for k=#profile,1,-1 do local a,b=profile[k],profile[k+1]
+  if b then len=len+math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2) end
+  a[3]=len end
+ for _,t in ipairs(profile)do t[3]=t[3]/len end
+end
+-- Art pixels from the middle of the 2x2 art to the foot of the stone: sideways, to the front and to the
+-- back. The back is short because the floor behind the peak is in the upper tiles.
+local REACH_X,REACH_FRONT,REACH_BACK=12,12,8
 function M.stone(c,emit,uvFor)
  local o=c.stoneOrigin
  local cx,cy,mid=o and o[1] or c.cx,o and o[2] or c.cy,o and o[3] or c.mid
@@ -172,21 +182,20 @@ function M.stone(c,emit,uvFor)
   return {x+f*math.cos(a)+h*.05,c.base+h*rise+(h>0 and .1 or 0)*f*math.sin(a+phase),z+.9*f*math.sin(a)}
  end
  for i=0,15 do
-  local side=math.floor(i/2)%2
+  local quarter=math.floor(i/4) -- 0 south-east, 1 south-west, 2 north-west, 3 north-east
+  local east,south=quarter==0 or quarter==3,quarter<2
+  local tile=uvFor(c.ts,mid+(east and 1 or 0)+(south and 8 or 0))
+  local function tex(j,t)
+   local a=j*math.pi/8
+   local u=math.cos(a)*t[3]*REACH_X+(east and 0 or 16)
+   local v=math.sin(a)*t[3]*(south and REACH_FRONT or REACH_BACK)+(south and 0 or 16)
+   u,v=math.max(.05,math.min(15.95,u)),math.max(.05,math.min(15.95,v))
+   return {tile[1][1]+u*(tile[2][1]-tile[1][1])/16,tile[1][2]+v*(tile[3][2]-tile[1][2])/16}
+  end
   for k=1,#profile-1 do
    local a,b=profile[k],profile[k+1]
-   local bottom=a[3]>0
-   local tile=uvFor(c.ts,mid+side+(bottom and 8 or 0))
-   local function tex(j,t)
-    -- Taper upper-tile U inward toward the stone's centre seam near the crown so corner ground pixels stay off the apex.
-    local s=bottom and 1 or math.max(.25,math.min(1,t[2]/11))
-    local u=side==0 and (16-(11-j*5.5)*s) or (j*5.5*s)
-    local v=t[3]+(bottom and 0 or 16)
-    return {tile[1][1]+u*(tile[2][1]-tile[1][1])/16,tile[1][2]+v*(tile[3][2]-tile[1][2])/16}
-   end
-   local j=i%2
    emit({point(i,a),point(i+1,a),point(i+1,b),point(i,b)},
-    {tex(j,a),tex(j+1,a),tex(j+1,b),tex(j,b)},.72+k*.052)
+    {tex(i,a),tex(i+1,a),tex(i+1,b),tex(i,b)},.72+k*.052)
   end
  end
 end

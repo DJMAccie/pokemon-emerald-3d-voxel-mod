@@ -16,6 +16,7 @@ return function(game)
  print('[EM QA] gen3 camera:',C and 'yes' or 'NO')
 
  if os.getenv('EM_TOUR') and export then export.lib.require('Gen3SceneOptions').tour:setIndex(2,game) end -- TOUR as in the player's game
+ if os.getenv('EM_HOUR') and export then local h=tonumber(os.getenv('EM_HOUR'));export.lib.require('DayNight').hours=function()return h end end -- EM_HOUR=13: daylight whatever the clock says
  local Map=require('src.core.game3.map');local Player=require('src.core.game3.player')
  local cases=os.getenv('EM_CASES') and dofile(os.getenv('EM_CASES')) or {{'EM_LITTLEROOT_TOWN',10,10}}
  for _,case in ipairs(cases) do
