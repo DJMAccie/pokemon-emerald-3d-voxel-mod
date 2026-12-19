@@ -137,7 +137,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 ### Other
 - `CommunityVisuals` 21: Native-map checks and cache invalidation shared by the atmosphere modules
 - `Gen3DryDock` 146: Slateport's dry-dock boat: the 3x2 metatiles beside the shipyard stood up as a hull on two props
-- `Gen3Horizon` 348: Simplified distant terrain / mountain horizon built from aligned floorFields
+- `Gen3Horizon` 349: Simplified distant terrain / mountain horizon built from aligned floorFields
 - `Gen3OctaHall` 95: The League champion's room: an eight-sided glass hall with a raised eight-sided platform, built whole from one
 - `Gen3TrainerBody` 56: The player's back picture ends at the waist. Draws it on the 3D picture (not cut at the old 240 pixels) with t
 - `Generation` 42: Which cart is running, asked once and answered the same way everywhere

@@ -153,4 +153,52 @@ assert(rainHaze.start < clearHaze.start and rainHaze.density > clearHaze.density
 assert(fogHaze.start < rainHaze.start and fogHaze.density > rainHaze.density, "sandstorm/fog must contract horizon further")
 assert(modHaze.start < clearHaze.start and modHaze.density > clearHaze.density, "companion weather mod must contract horizon")
 
-print("7/7 checks passed")
+-- 8. A scene that is still drawn keeps its meshes: the cache may forget a mesh, never release one in use.
+do
+  local made = 0
+  local H2 = assert(loadfile("lib/Gen3Horizon.lua"))({
+    require = function(n)
+      if n == "TerrainLevels" then return Levels end
+      if n == "Gen3Tilesets" then return Pairs end
+      if n == "RenderDistance" then return Distance end
+      if n == "BuildBudget" then return { check = function() end } end
+      if n == "Gen3Elevation" then return { field = fieldFn } end
+      if n == "Mat4" then return { translate = function(x, y, z) return { x, y, z } end } end
+      if n == "Voxel3D" then
+        return {
+          FACE_SHADE = { [1]=0.84,[2]=0.72,[3]=1.0,[5]=0.90,[6]=0.68 },
+          newMesh = function()
+            made = made + 1
+            return { n = made, release = function(self) self.released = true end }
+          end,
+        }
+      end
+      return {}
+    end,
+  })
+  H2.KEEP = 2
+  local function hill(id)
+    local f = makeField(8, 8, function(x) return { height = x < 4 and 0 or 48, floor = true, cls = "PLATEAU", kind = "flat" } end)
+    return makeMap(id, 8, 8, "general__fallarbor", f, 3)
+  end
+  local function scene(def)
+    local c = {}
+    H2.prepare(c, { { def = def, x = 0, y = 0, w = 8, h = 8, floorField = def._field, floorOffset = 0 } }, {})
+    return c
+  end
+  local m1, m2, m3, m4 = hill("A"), hill("B"), hill("C"), hill("D")
+  local first = scene(m1)
+  assert(#first.horizon == 1 and made == 1, "one mesh for one hill map")
+  local mesh1 = first.horizon[1].mesh
+  scene(m2); scene(m3); scene(m4)
+  assert(not mesh1.released, "a mesh in a prepared scene must outlive its place in the cache")
+  scene(m3)
+  assert(made == 4, "a cached map is not built twice")
+  local again = scene(m4)
+  scene(m3); scene(m1)
+  assert(made == 5, "the map used last stays cached: only the forgotten map is built again")
+  assert(not again.horizon[1].mesh.released, "the newest scenes keep their meshes")
+  H2.release()
+end
+
+print("8/8 checks passed")

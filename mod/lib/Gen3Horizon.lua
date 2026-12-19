@@ -277,28 +277,29 @@ function M.buildGeometry(field, secondary, step, layout)
   return verts, idx, mapMax
 end
 
+-- A prepared scene keeps drawing its horizon list while later scenes are prepared. So the cache
+-- only lets go of a mesh it no longer needs: the mesh lives until no list holds it any more, and
+-- the collector frees it then. Releasing it here drew a released mesh after ~32 maps in one game.
 local meshCache, recent = {}, {}
+local function touch(L)
+  for i = #recent, 1, -1 do
+    if recent[i] == L then table.remove(recent, i); break end
+  end
+  recent[#recent + 1] = L
+end
 local function cachedMesh(def, field)
   local L = def and def.midLayout
   if not (L and field) then return nil, 0 end
   local sig = field.signature or ""
   local hit = meshCache[L]
-  if hit and hit.sig == sig then return hit.mesh, hit.maxH end
+  if hit and hit.sig == sig then touch(L); return hit.mesh, hit.maxH end
   local spec = Pairs.resolve(L.pair, require("src.import.gba.versions").TILESET_PAIRS)
   local verts, idx, maxH = M.buildGeometry(field, spec and spec.secondary, M.STEP, L)
   if Budget and Budget.check then Budget.check() end
   local mesh = verts and Voxel3D.newMesh(verts, idx) or nil
-  if hit and hit.mesh then pcall(hit.mesh.release, hit.mesh) end
-  if not hit then
-    recent[#recent + 1] = L
-    if #recent > M.KEEP then
-      local oldL = table.remove(recent, 1)
-      local old = meshCache[oldL]
-      if old and old.mesh then pcall(old.mesh.release, old.mesh) end
-      meshCache[oldL] = nil
-    end
-  end
   meshCache[L] = { sig = sig, mesh = mesh, maxH = maxH }
+  touch(L)
+  while #recent > M.KEEP do meshCache[table.remove(recent, 1)] = nil end
   return mesh, maxH
 end
 
