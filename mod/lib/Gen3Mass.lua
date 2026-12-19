@@ -592,6 +592,11 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
    if k-d.y0<band then local u=1-(k-d.y0)/band;up=up-band*.28*u*u end
   end
   local C,R,D,Y=ox+cx+(c-cx)*squeeze,r*squeeze,depth*crown,base+math.max(0,up)
+  if mass.shore and tall>36 then
+   local h=up/tall
+   local taper=1-.27*h*h
+   C=C+1.6*math.sin(5*h);R=R*taper;D=D*taper
+  end
   local g={}
   for side=1,4 do
    local pts={}
