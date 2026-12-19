@@ -633,14 +633,17 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
      local px=math.max(run.l,math.min(run.r,math.floor(x+1e-6)))
      local p=d.set[y*W+px]
      local xe=math.min(hi,px+1)
+     -- The bright stripe in a tall shore stone is a front highlight, not four stripes round its sides.
+     local flank=mass.shore and tall>36 and side~=1
+     local tone=flank and math.min(1,.48/math.max(.01,lum(p[1],p[2],p[3]))) or 1
      local last=p
      while xe<hi-1e-6 do -- take the next pixel too while it is the next texel of the same tile
       local q=d.set[y*W+math.floor(xe+1e-6)]
-      if q and q[4]==p[4] and q[6]==p[6] and q[5]==last[5]+1 then last=q;xe=math.min(hi,math.floor(xe+1e-6)+1) else break end
+      if q and (not flank or q[1]==p[1] and q[2]==p[2] and q[3]==p[3]) and q[4]==p[4] and q[6]==p[6] and q[5]==last[5]+1 then last=q;xe=math.min(hi,math.floor(xe+1e-6)+1) else break end
      end
      local sa,sb=hi>lo and (x-u0)/(u1-u0) or 0,hi>lo and (xe-u0)/(u1-u0) or 1
      local ta,tb=p[5]+math.max(0,x-px),p[5]+math.min(xe-px,last[5]-p[5]+1)
-     emit({mix(t0,t1,sa),mix(t0,t1,sb),mix(b0,b1,sb),mix(b0,b1,sa)},sub(uvOf(p[4]),ta,p[6],tb,p[6]+1),shade)
+     emit({mix(t0,t1,sa),mix(t0,t1,sb),mix(b0,b1,sb),mix(b0,b1,sa)},sub(uvOf(p[4]),ta,p[6],tb,p[6]+1),shade*tone)
      x=xe
     until x>=hi-1e-6
    end
