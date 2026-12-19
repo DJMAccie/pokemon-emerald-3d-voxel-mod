@@ -1193,7 +1193,7 @@ function M.append(c,cells,emit,uvFor)
   end
  end
  local function ins(i,j)if not drops[i] then return (top[i] and top[i]>T+.25) and -1 or 0 end;local o=endAt(i,j)(T);return o-M.SEAM end
- c.roundSea=nil
+ c.roundSea,c.roundShallow=nil,nil
  local function convex(i,j)
   if not drops[i] or not drops[j] or T-math.max(drops[i],drops[j])<7.99 or door or c.doorArch or par or c.boundary or c.primary~='general' or (c.shape.kind~='cliff' and c.shape.kind~='caveWall' and not (c.shape.kind=='rock' and cliffArt(c))) then return end
   local a,b=nb[i],nb[j]
@@ -1205,7 +1205,13 @@ function M.append(c,cells,emit,uvFor)
   if q and not q.ramp and (besideHeight(q) or T)<=math.max(drops[i],drops[j]) then return M.SHADE[j] end
  end
  local function sea(i,j)
-  return drops[i]==drops[j] and nb[i].shape.kind=='water' and nb[j].shape and nb[j].shape.kind=='water' and c.ts.midToSlot[0x170]
+  if drops[i]~=drops[j] then return end
+  local function wetMid(n)
+   if n.shape and n.shape.kind=='water' then return 0x170 end
+   if n.ts==c.ts and n.base==0 and (n.mid==0x19B or n.mid==0x19E or n.mid==0x1AE) then return 0x19E end
+  end
+  local a,b=wetMid(nb[i]),wetMid(nb[j])
+  if a and b and c.ts.midToSlot[math.max(a,b)] then return math.max(a,b) end
  end
  if not (convex(2,4) or convex(4,1) or convex(1,3) or convex(3,2)) then
   emit({{x+ins(2,4),T,z+ins(4,2)},{x+16-ins(1,4),T,z+ins(4,1)},{x+16-ins(1,3),T,z+16-ins(3,1)},{x+ins(2,3),T,z+16-ins(3,2)}},lid,1)
@@ -1217,9 +1223,11 @@ function M.append(c,cells,emit,uvFor)
    local dx,dz=(k==2 or k==3) and -1 or 1,k>=3 and -1 or 1
    local ix,iz=ins(dx==1 and 2 or 1,dz==1 and 4 or 3),ins(dz==1 and 4 or 3,dx==1 and 2 or 1)
    local bend=convex(i,j)
-   if bend and sea(i,j) then
+   local water=bend and sea(i,j)
+   if water then
     c.roundSea=c.roundSea or {}
     c.roundSea[k]=drops[i]
+    if water==0x19E then c.roundShallow=c.roundShallow or {};c.roundShallow[k]=true end
    end
    local r=bend and radius(T,drops[i],T,false,drops[j]) or 0
    for t=1,bend and #arc or 1 do

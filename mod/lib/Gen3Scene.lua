@@ -1216,8 +1216,8 @@ local function build(req,cache,previous)
    M.cliffCount=M.cliffCount+1
    if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
    if c.roundSea and not c.stageHidden then
-    local t=uvFor(ts,0x170)
     for k,h in pairs(c.roundSea)do
+     local t=uvFor(ts,c.roundShallow and c.roundShallow[k] and 0x19E or 0x170)
      local dx,dz=(k==2 or k==3) and 8 or 0,k>=3 and 8 or 0
      local function at(i,j)return {x+dx+i,h+.05,z+dz+j} end
      local function tex(i,j)return {t[1][1]+(dx+i)*(t[2][1]-t[1][1])/16,t[1][2]+(dz+j)*(t[3][2]-t[1][2])/16} end
