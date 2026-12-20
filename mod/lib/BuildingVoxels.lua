@@ -208,6 +208,22 @@ local function model(name)
    lid(141,143,-89,-41,63,12);lid(143,144,-89,-41,16,1)
    lid(16,56,-95,-89,8,98);lid(86,122,-95,-89,8,98)
   end
+  -- Extend the straight course behind the observatory domes, repeating the central roof vents.
+  if loaded[name] and name=='weather_institute' then
+   local q=m.quads
+   for i=1,#q,10 do
+    local a,b=q[i+5],q[i+6]
+    if q[i]==3 and a==-41 then
+     for z=-73,-42 do for x=q[i+1],q[i+2]-1 do
+      local n=#q
+      for j=0,9 do q[n+1+j]=q[i+j] end
+      q[n+2],q[n+3],q[n+6],q[n+7]=x,x+1,z,z+1
+      q[n+8],q[n+9]=80+x%8,16+(z+41)%8
+     end end
+    elseif a<=-41 then q[i+5]=a-32 end
+    if b<=-41 then q[i+6]=b-32 end
+   end
+  end
   -- Centre the round eaves on the walls and close the underside across each roof strip.
   if loaded[name] and name=='pacifidlog_hut' then
    local q,out=m.quads,{}
