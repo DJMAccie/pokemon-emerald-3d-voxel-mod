@@ -253,7 +253,7 @@ function wallColumn(ts,mid,fallback)
  cache[mid]=best or false
  return best or fallback
 end
-local AMBIENT={dust=true,feet_water=true,ripple=true,splash=true,tracks=true,hot_springs=true,emote=true}
+local AMBIENT={flash_level=true,dust=true,feet_water=true,ripple=true,splash=true,tracks=true,hot_springs=true,emote=true}
 function M.nativeEffects(anims)
  for _,a in ipairs(anims or {})do if type(a)~='table' or not AMBIENT[a.kind] then return true end end
  return false
@@ -271,7 +271,7 @@ function M.nativeRequired(game)
  local escalator=Warp.isEscalatorActive and Warp.isEscalatorActive()
  return (Transition and Transition.isActive and Transition.isActive())
   or (Special.isActive and Special.isActive() and not (escalator or Special.isEscalatorMoving and Special.isEscalatorMoving())) or M.nativeEffects(Fx._anims)
-  or (Shop.isShopCamera and Shop.isShopCamera()) or (def.cave==1 and (game.session.flashLevel or 0)>0)
+  or (Shop.isShopCamera and Shop.isShopCamera()) or false
 end
 local function releaseGeometry(cache)
  for _,part in ipairs(cache.parts or {})do
@@ -2907,6 +2907,8 @@ function M.draw(game,vw,vh,cam)
  local background=Options.environment(indoor,indoor and nativeBackground or {.60,.79,.82,1})
  local plate=cam.battle and cam.plate
  if plate then background=plate.color end
+ local lantern=not cam.battle and not cam.replay and V.require('Gen3Cave').lantern(cx,cz)
+ if lantern then background={0,0,0,1} end
  if not indoor and not cam.battle and not R.debugView and tonumber(def.mapType)~=5 then background.outdoors=true end
  local S=V.require('VoxelState')
  S.level=cam.level;S.angle=math.rad(S.ANGLES_DEG[cam.level+1] or 35)
@@ -2999,6 +3001,7 @@ function M.draw(game,vw,vh,cam)
  if showHorizon and R.fog and R.fog.bounds then R.fog.horizonActive=true end
  R.fog=atmosFog or R.fog
  if flying then R.fog=Fly.fog(background,R.fog,cx,cz)end
+ if lantern then R.fog=lantern end
  R.glassNight=(not indoor) and V.require('DayNight').windowLight() or 0
  R.glassMask=nil
  local begun=R.beginScene(renderWidth,renderHeight,cx,cz,vw,vh,background,'firered')

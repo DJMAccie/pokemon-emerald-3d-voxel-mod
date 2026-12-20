@@ -285,6 +285,14 @@ M.CAP={general__pacifidlog={[0x23C]=1}}
 M.BOULDER_FLOOR={general__pacifidlog={[0x207]=0x235,[0x20F]=0x234,[0x217]=0x234,[0x21F]=0x234}}
 M.UNDERWATER_MAXH=16
 local baseMaxh
+-- A dark cave before Flash: a soft pool of light round the player, black beyond it. Flash widens the pool while it plays.
+function M.lantern(cx,cz)
+ local F=require('src.core.game3.field_view')
+ local r=F.flashRadius and F.flashRadius()
+ if not r or r>=160 then return end
+ r=math.max(r,16)
+ return {origin={cx,0,cz},color={0,0,0},density=.8/r,start=r*(1.5+(r/60)^2),heightK=0}
+end
 -- Tiles that only paint the sky hold no ground: nothing is drawn there.
 local AIR={general__navel_rock=0x33C}
 function M.air(cells)
