@@ -592,7 +592,7 @@ return function(game)
       'prop', c.prop and tostring(c.prop.kind or 'y') or '-',
       c.ramp and 'ramp' or '-',
       'sm', s.stoneMask and '1' or '0',
-      'gr', s.ground and string.format('%03X', s.ground) or '-',
+      'gr', type(s.ground) == 'number' and string.format('%03X', s.ground) or s.ground and 'tbl' or '-',
       tostring(c.pair or '-'),
       c.boundary and 'bnd' or '-',
       'hm', c.hmap and '1' or '0',
@@ -601,6 +601,9 @@ return function(game)
       'fh', tostring(c.floorHigh or '-'),
       'solid', c.solid and '1' or '0',
       'low', tostring(c.low or '-'),
+      -- Owner of the cell: a building model (name@x,y+WxD) or a tile-rule column group (id@left,back,right,front in px).
+      'bld', c.bldModel and (tostring(c.bldModel.name) .. '@' .. c.bldModel.cx .. ',' .. c.bldModel.cy .. '+' .. c.bldModel.width .. 'x' .. c.bldModel.depth) or '-',
+      'cg', c.column and c.column.group and (tostring(c.column.groupId) .. '@' .. c.column.group.left .. ',' .. c.column.group.back .. ',' .. c.column.group.right .. ',' .. c.column.group.front .. ',' .. tostring(c.column.height)) or '-',
      }, ' ')
      print(line)
      rows[#rows + 1] = line
