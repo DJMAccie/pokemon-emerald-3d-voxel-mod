@@ -1018,6 +1018,7 @@ end
 local function cliffArt(c)
  if c.primary~='general' then return end
  local m=c.mid
+ if c.pair=='general__mossdeep' and m==0x345 then return 0x071,0x0A9 end
  if c.pair=='general__sootopolis' and (c.shape.kind=='cliff' or c.shape.kind=='rock') and m>=0x2CD and m<=0x2FD then
   return 0x2D9,0x2E1
  end
