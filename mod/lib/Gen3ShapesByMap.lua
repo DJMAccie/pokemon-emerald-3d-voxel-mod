@@ -93,7 +93,7 @@ do
  shapes.EM_ROUTE104=R
 end
 do
- local R={[0x2BD]={kind='flat',reviewedSurface=true}}
+ local R={[0x2BD]={kind='flat',reviewedSurface=true},[0x21C]={kind='flat',reviewedSurface=true}} -- the lava and its bubbles
  shapes.EM_MT_CHIMNEY=R
 end
 do

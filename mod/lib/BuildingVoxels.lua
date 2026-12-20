@@ -7,7 +7,7 @@ local M={}
 M.REPAINT_GROUND=8
 M.REPAINT_SHARE=.05
 
-M.MODELS={'frontier_gate','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
+M.MODELS={'frontier_gate','meteorite_machine','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
 M.FAMILY={pokemon_center=true,poke_mart=true,fortree_treehouse=true,sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true,pacifidlog_hut=true}
 -- Door and window variants of a house share its roof row: match that row only, and take the facade art from the map cells.
 M.LOOSE={sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true}
@@ -511,7 +511,7 @@ function M.prepare(cells,def,claim,regions)
     end
    end
    -- A sealed cave has plain rock where its arch opens later.
-   if m.mound then
+   if m.closed then
     local c=cells[(m.x0+dx+2)..':'..(m.y1+dy)]
     if c and c.mid~=0x0A7 then
      m.shut=m.shut or setmetatable({quads=m.closed},{__index=m})
@@ -576,6 +576,10 @@ function M.prepare(cells,def,claim,regions)
     if m.mound then
      bld.mound={}
      for _,c in ipairs(bld.claimed)do c.shape={kind='flat',reviewedSurface=true};bld.mound[#bld.mound+1]=c end
+    end
+    -- Rock goes on behind the meteorite machine, where its pod is drawn.
+    if name=='meteorite_machine' then
+     local c=cells[bld.cx..':'..bld.cy];if c then c.mid=0x31C end
     end
     -- The mound on its islet has the sea behind it, where its crown is drawn.
     if name=='regi_mound_sea' then

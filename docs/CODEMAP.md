@@ -57,8 +57,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `BuildingModels` 841: BuildingModels
   - claim@566 prepare@584 compose@703 mesh@755
 - `BuildingRoof` 201: 
-- `BuildingVoxels` 865: BuildingVoxels
-  - raise@31 deepen@52 gymPanels@83 tower@101 windowBays@150 model@188 windowBody@393 prepare@423 twinPanes@673 mesh@748
+- `BuildingVoxels` 869: BuildingVoxels
+  - raise@31 deepen@52 gymPanels@83 tower@101 windowBays@150 model@188 windowBody@393 prepare@423 twinPanes@677 mesh@752
 - `Gen3Furniture` 203: Whole-object recipes for Emerald's Building primary art
 - `Gen3LeagueGate` 205: Ever Grande's two gates on the way up to the Pokemon League, built as real gates you walk through
 - `Gen3Market` 56: Slateport's merchandise: round baskets, with the original rim and contents on top.

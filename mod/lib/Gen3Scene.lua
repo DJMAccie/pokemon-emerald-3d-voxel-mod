@@ -634,7 +634,7 @@ local function build(req,cache,previous)
  Elevation.bind(cells,regions);Budget.check()
  -- The drawn height of a sculpted mound is in its model: the ground below it runs level with its door step.
  for _,bld in ipairs(bldModels)do if bld.mound then
-  local step=cells[(bld.cx+2)..':'..(bld.cy+bld.depth)]
+  local step=cells[(bld.cx+math.floor(bld.width/2))..':'..(bld.cy+bld.depth)]
   for _,c in ipairs(bld.mound)do
    local sea=c.shape.kind=='water'
    local h=sea and 0 or (step and step.base or bld.groundHeight or 0)
