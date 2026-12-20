@@ -141,6 +141,48 @@ local function tower(m)
  m.quads=out
 end
 
+-- Repeat a complete door-free window bay instead of the export's narrow frame fragments.
+local bays={
+ b025_rustborocity_flat1={8,32,48},b033_rustborocity_flat2={72,32,96},
+ b023_mauvillecity_house2={32,16,24},b065_mossdeepcity_gamecorner={40,16,28},
+ b106_verdanturftown_wandashouse={16,16,24},b107_verdanturftown_friendshipratershouse={32,16,24},
+ b108_verdanturftown_house={32,16,24}}
+local function windowBays(m,p)
+ local q,out=m.quads,{}
+ local start,span,top=unpack(p)
+ local width,depth=(m.x1-m.x0+1)*16,0
+ local art={}
+ for i=1,#q,10 do
+  if q[i]==2 then depth=math.max(depth,-q[i+5]) end
+  if q[i]==1 and q[i+5]==0 and q[i+3]<top then
+   for x=q[i+1],q[i+2]-1 do art[q[i+3]*width+x]=i end
+  end
+ end
+ for i=1,#q,10 do
+  local f,x,r,h,t,z,b=unpack(q,i,i+6)
+  if (f==2 or f==4 or f==5) and h<top then
+   local a,e=f==2 and x or z,f==2 and r or b
+   local len=f==2 and width or depth
+   local pad=len%span/2
+   local function source(k)
+    local pos=f==2 and k or -1-k
+    local u=math.max(0,math.min(len-2*pad-1,pos-pad))%span
+    return art[h*width+start+u] or i
+   end
+   local k=a
+   while k<e do
+    local j,last=source(k),k+1
+    while last<e and source(last)==j do last=last+1 end
+    local n=#out
+    out[n+1],out[n+2],out[n+3],out[n+4],out[n+5]=f,f==2 and k or x,f==2 and last or r,h,t
+    out[n+6],out[n+7],out[n+8],out[n+9],out[n+10]=f==2 and z or k,f==2 and b or last,q[j+7],q[j+8],q[i+9]
+    k=last
+   end
+  else for j=i,i+9 do out[#out+1]=q[j] end end
+ end
+ m.quads=out
+end
+
 local pool={}
 local function model(name)
  if loaded[name]==nil then
@@ -330,6 +372,7 @@ local function model(name)
   end
   if loaded[name] and (name=='b044_lilycovecity_departmentstore' or name=='b078_evergrandecity_pokemonleague') then tower(m) end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
+  if loaded[name] and bays[name] then windowBays(m,bays[name]) end
  end
  return loaded[name] or nil
 end
