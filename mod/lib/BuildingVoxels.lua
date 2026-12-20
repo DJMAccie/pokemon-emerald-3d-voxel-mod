@@ -426,6 +426,13 @@ function M.prepare(cells,def,claim)
      end
     end end
     bld.groundMid=best
+    -- The cliff lip carries one scanline of the tower facade in the flat art.
+    if name=='x_trainerhill_tower' then
+     for x=bld.cx,bld.cx+bld.width-1 do
+      local c=cells[x..':'..(bld.cy+bld.depth)]
+      if c and (c.mid==0x3DE or c.mid==0x3DF or (c.mid>=0x3F8 and c.mid<=0x3FA)) then c.mid=0x0BE end
+     end
+    end
     -- Rows of roof above an exported facade belong on the building, not on the path behind it.
     local caps=({b139_route121_safarizoneentrance=2,b134_route121_safarizoneentrance=3,b117_route109_seashorehouse=1})[name]
     if caps then
