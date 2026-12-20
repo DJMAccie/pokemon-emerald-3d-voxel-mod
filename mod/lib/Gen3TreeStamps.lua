@@ -2,8 +2,9 @@
 local M={}
 M.FAMILIES={dewford=true,lavaridge=true,mossdeep=true}
 M.CLUSTERS={mossdeep={art={{0x31A,0x31B},{0x322,0x323}},
- roots={[0x31A]=true,[0x31C]=true,[0x31E]=true,[0x324]=true,[0x355]=true},
- parts={[0x31B]=true,[0x31D]=true,[0x31F]=true,[0x322]=true,[0x323]=true,[0x325]=true,[0x326]=true,[0x327]=true,[0x356]=true}}}
+ sand={[0x308]=true,[0x309]=true,[0x310]=true,[0x311]=true},
+ roots={[0x308]=true,[0x31A]=true,[0x31C]=true,[0x31E]=true,[0x324]=true,[0x355]=true},
+ parts={[0x309]=true,[0x310]=true,[0x311]=true,[0x31B]=true,[0x31D]=true,[0x31F]=true,[0x322]=true,[0x323]=true,[0x325]=true,[0x326]=true,[0x327]=true,[0x356]=true}}}
 
 M.NARROW={
  dewford={crown=0x243,foot=0x23A,over={0x239,0x219}},
@@ -21,7 +22,7 @@ function M.of(secondary,mid,collision,behavior,ground,surf)
  if not M.FAMILIES[secondary] then return nil end
  local cluster=M.CLUSTERS[secondary]
  if cluster and (cluster.roots[mid] or cluster.parts[mid]) then
-  return {kind='tree',root=cluster.roots[mid] or false,ground=ground,anchorX=16,anchorZ=31,art=cluster.art}
+  return {kind='tree',root=cluster.roots[mid] or false,ground=ground,groundMid=cluster.sand[mid] and 0x124 or nil,anchorX=16,anchorZ=31,art=cluster.art}
  end
  local p=M.PINE[secondary]
  if p then
@@ -42,6 +43,13 @@ end
 
 function M.claim(cells)
  for _,c in pairs(cells)do
+  -- The shared corner starts a second sand tree only beside its sand crown.
+  if c.secondary=='mossdeep' and c.mid==0x356 and c.shape.kind=='tree' then
+   local east=cells[(c.cx+1)..':'..c.cy]
+   if east and east.pair==c.pair and east.mid==0x309 then
+    c.shape=M.of(c.secondary,0x308,nil,nil,c.shape.ground)
+   end
+  end
   local n=M.FAMILIES[c.secondary] and M.NARROW[c.secondary]
   if n then
    for _,o in ipairs(n.over)do

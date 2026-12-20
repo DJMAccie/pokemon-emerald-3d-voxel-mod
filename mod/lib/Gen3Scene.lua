@@ -1652,7 +1652,7 @@ local function build(req,cache,previous)
     end
    end
   elseif shape.kind=='tree' then
-   plane(b.v,b.i,x,z,(shape.planeOwn and uv) or uvFor(ts,shape.ground) or uv)
+   plane(b.v,b.i,x,z,(shape.planeOwn and uv) or uvFor(ts,shape.groundMid or shape.ground) or uv)
    local fv2=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY'
    local fortreeOutside=fv2 and not (c.cx>=0 and c.cy>=0 and c.cx<def.midLayout.width and c.cy<def.midLayout.height)
    if shape.root and not c.stageHidden then
