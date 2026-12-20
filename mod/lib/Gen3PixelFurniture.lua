@@ -189,6 +189,31 @@ end
 function M.append(p,x,z,pixel,colours,source,box,sample)
  local r=p.recipe
  local W,D=p.w,p.d
+ -- Sculpt the two-tile coastal beacon as one stacked round post on its lower land tile.
+ if r.name=='em_lilycove_beacon' and W==16 and D==32 then
+  local cx,cz=x+8,z+24
+  local prof={
+   {0,1,5.2,8,27},{1,2,6.4,8,25},{2,3,6.8,8,25},{3,4,6.5,8,21},
+   {4,5,6.0,8,21},{5,6,5.2,8,21},{6,7,4.2,8,21},{7,8,3.2,6,20},
+   {8,11,2.8,8,16},{11,12,3.0,8,17},
+   {12,13,4.6,8,13},{13,14,5.7,8,13},{14,15,6.4,8,10},{15,17,6.6,8,10},
+   {17,18,6.2,8,10},{18,19,5.3,8,10},{19,20,3.4,8,7},
+   {20,21,3.0,8,5},{21,22,3.5,8,3},{22,24,3.6,8,3},{24,25,3.2,8,3},{25,26,2.2,8,2},
+  }
+  for _,s in ipairs(prof)do
+   local y0,y1,R,mat=s[1],s[2],s[3],sample(s[4],s[5])
+   local n=math.ceil(R-.5)
+   for i=-n,n do
+    local dx=i
+    local q=R*R-dx*dx
+    if q>0 then
+     local dz=math.sqrt(q)
+     box(cx+i-.5,y0,cz-dz,cx+i+.5,y1,cz+dz,mat)
+    end
+   end
+  end
+  return
+ end
  -- A shop island runs down the aisle. Each 16px half has a centre rail and open bins.
  if r.secondary=='shop' and (r.name:find('^em_store_rack') or r.name:find('^em_mart_rack')) then
   local front=D-10
