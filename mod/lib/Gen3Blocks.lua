@@ -1032,6 +1032,10 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
    if n and (n.shape.kind=='water' or n.mid==0x19B or n.mid==0x19E) and n.base==c.base then return uvFor(c.ts,0x19E) or lid,faceUV end
   end
  end
+ -- The secret base mark is on the front of the rock, below the cap.
+ if c.primary=='general' and c.mid==0x1A0 and c.arrow and c.arrow.dir=='N' then
+  return uvFor(c.ts,0x071) or lid,faceUV
+ end
  local cap,wall,alt=cliffArt(c)
  local special=c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
