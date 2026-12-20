@@ -48,7 +48,89 @@ local function vent(q)
  end end
  return out
 end
+local panels={
+ b023_mauvillecity_house2={64,48,18},
+ x_route118_pinkhouse={64,48,18},
+ b117_route109_seashorehouse={80,48,17,sea=true},
+ b118_route110_trickhouseentrance={80,96,26,tier=true},
+}
+-- East-west ridges. The raised middle bay has its own strip of exposed wall.
+local function panelRoof(q,p)
+ local width,depth,rise=unpack(p)
+ local out={}
+ local function face(...)
+  for i=1,select('#',...) do out[#out+1]=select(i,...) end
+ end
+ for i=1,#q,10 do
+  if q[i+3]<24 then
+   face(q[i],q[i+1],q[i+2],q[i+3],math.min(24,q[i+4]),unpack(q,i+5,i+9))
+  end
+ end
+ local half=depth/2+2
+ local function height(d)
+  if d<0 then return 24 end
+  return 28+math.floor(rise*(d+.5)/half+.5)
+ end
+ for z=-depth-2,1 do
+  local d=math.min(1-z,z+depth+2)
+  local h=height(d)
+  local crest=half-1-d
+  for x=-1,width do
+   local u=math.max(0,math.min(width-1,x))
+   local raised=p.tier and x>=16 and x<64
+   local top=h+(raised and 12 or 0)
+   local offset=p.tier and not raised and 16 or 0
+   local v=offset+math.floor(37+(raised and 16 or 0)-(24+(raised and 16 or 0))*d/(half-3))
+   local shade=0
+   if p.sea then
+    -- The export omits the pale segmented cap. Lighten the tile's grey edging.
+    v=math.max(0,20-d)
+    if crest<4 then
+     u,v=1,4
+     shade=(crest==3 or x%8==4) and 78 or (crest==2 and 110 or 136)
+    end
+   elseif crest<3 then
+    v=offset+9+2*crest
+   end
+   face(3,x,x+1,top,top,z,z+1,u,v,shade)
+   for dir=-1,1,2 do
+    local nextZ=z+dir
+    local nh=height(math.min(1-nextZ,nextZ+depth+2))
+    if nh<h then
+     local f,edge=dir==1 and 1 or 2,math.max(z,nextZ)
+     if d==0 then
+      if raised then
+       face(f,x,x+1,24,32,edge,edge,x,58,0)
+       face(f,x,x+1,32,top-4,edge,edge,x,63,0)
+      end
+      face(f,x,x+1,top-4,top-2,edge,edge,x<0 and 0 or math.min(width-1,x),p.sea and 21 or offset+(raised and 53 or 37),0)
+      face(f,x,x+1,top-2,top,edge,edge,u,v,0)
+     else
+      face(f,x,x+1,top-h+nh,top,edge,edge,u,v,shade)
+     end
+    end
+   end
+  end
+  if d<2 then face(3,0,width,24,24,z,z+1,0,0,0) end
+  for f=4,5 do
+   local x=f==4 and width+1 or -1
+   local wall=f==4 and width or 0
+   local u=p.tier and 21 or p.sea and 10 or 3
+   local v=p.tier and 58 or p.sea and 25 or 42
+   face(f,wall,wall,24,h-3,z,z+1,u,v,0)
+   face(f,x,x,h-3,h,z,z+1,0,p.sea and 21 or 38,0)
+   face(3,math.min(wall,x),math.max(wall,x),h-3,h-3,z,z+1,0,0,0)
+   if p.tier then
+    local mid=f==4 and 64 or 16
+    face(f,mid,mid,h,h+9,z,z+1,21,58,0)
+    face(f,mid,mid,h+9,h+12,z,z+1,16,54,0)
+   end
+  end
+ end
+ return out
+end
 function M.build(m)
+ if panels[m.name] then return panelRoof(m.quads,panels[m.name]) end
  if m.name=='birch_lab' then return vent(m.quads) end
  local family=profiles[m.pair]
  local p=family and m.tiles and m.tiles[2] and family[m.tiles[2][3]]
