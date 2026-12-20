@@ -159,6 +159,9 @@ local function flood(cells,c,seen,merge)
 end
 -- Complete sea-rock motifs include water corners and sometimes a walkable centre.
 local motifs={
+ [0x33B]={
+  {{0x33B,0x33C,0x33D},{0x17A,0x71,0x17C},{0x182,0x79,0x184}},
+  {{0x33B,0x33C,0x33C,0x33D},{0x17A,0x71,0x71,0x17C},{0x182,0x79,0x79,0x184}}},
  [0x15E]={
   {{0x15E,0x15F},{0x16E,0x16F}},
   {{0x15E,0x15F},{0x166,0x167},{0x16E,0x16F}},
@@ -178,6 +181,11 @@ for _,left in ipairs({0x172,0x175})do
 end
 local function motif(cells,c,rows,seen)
  local x,y=c.cx-(rows[1][1]==0 and 1 or 0),c.cy
+ -- Only loose east flanks need joining. Keep pinned coastal ridges in the cliff mesh.
+ if c.mid==0x33B then
+  local east=cells[key(x+#rows[2]-1,y+1)]
+  if c.pair~='general__mossdeep' or not (east and east.shape and east.shape.seaRock) then return end
+ end
  local members,water={},nil
  for j,row in ipairs(rows)do for i,id in ipairs(row)do if id~=0 then
   local m=cells[key(x+i-1,y+j-1)]
