@@ -371,6 +371,16 @@ local function model(name)
    m.quads=out
   end
   if loaded[name] and (name=='b044_lilycovecity_departmentstore' or name=='b078_evergrandecity_pokemonleague') then tower(m) end
+  -- Keep facade trim off the plain side and rear plaster.
+  if loaded[name] and M.LOOSE[name] then
+   local q,cone=m.quads,name=='sootopolis_cone'
+   for i=1,#q,10 do
+    local f=q[i]
+    if (f==2 or ((f==4 or f==5) and q[i+6]<=0) or (cone and f==1 and q[i+6]<0)) and q[i+3]<(cone and 23 or 30) then
+     q[i+7],q[i+8]=cone and 15 or 45,cone and 70 or 18
+    end
+   end
+  end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
   if loaded[name] and bays[name] then windowBays(m,bays[name]) end
  end
@@ -381,17 +391,25 @@ end
 local function windowBody(m)
  if m.window then return m.window end
  local q,out=m.quads,{}
- local h=m.name=='soot_cone' and 22 or 30
+ local h=m.name=='soot_cone' and 23 or 30
  for i=1,#q,10 do
   local f,x,r,y,z=q[i],q[i+1],q[i+2],q[i+3],q[i+6]
   local function keep(a,b)
    for j=i,i+9 do out[#out+1]=q[j] end
    out[#out-8],out[#out-7]=a,b
   end
-  if y<h and f==1 and z>=0 and x<32 and r>16 then
+  if m.name=='soot_cone' and (y<h or (f==3 and y==h and z>0)) then
+   -- Keep the bevels, replacing the whole entrance and both posts.
+   if z<0 or ((f==4 or f==5) and z==0) then keep(x,r) end
+  elseif y<h and f==1 and z>=0 and x<32 and r>16 then
    if x<16 then keep(x,16) end
    if r>32 then keep(32,r) end
   elseif not (y<h and z>0 and x>=16 and r<=32) then keep(x,r) end
+ end
+ if m.name=='soot_cone' then
+  for _,x in ipairs({7,32})do
+   for _,v in ipairs({1,x,x==7 and 16 or 40,0,h,0,0,15,70,0})do out[#out+1]=v end
+  end
  end
  for y=0,h-1 do for x=16,31 do
   for _,v in ipairs({1,x,x+1,y,y+1,0,0,x,77-y,0})do out[#out+1]=v end
