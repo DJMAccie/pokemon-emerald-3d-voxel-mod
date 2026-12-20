@@ -74,7 +74,10 @@ function M.settle(cells)
   end
  end
 end
+-- The 16x16 stone spans four inner quadrants. Its highlights share colours with the sea.
+local greyRows={0x0F00,0x1FC0,0x3FE0,0x3FF8,0x7FFC,0x7FFE,0xFFFE,0xFFFF,0x7FFE,0xFFFF,0x7FFE,0x7FFE,0x3FFC,0x1FF8,0x0FF0,0x0180}
 local function artwork(c)
+ local q=grey[c.mid]
  local ts=c.ts
  ts.reefArt=ts.reefArt or {}
  if ts.reefArt[c.mid] then return ts.reefArt[c.mid] end
@@ -87,9 +90,10 @@ local function artwork(c)
    local rr,gg,bb,aa=ts.overImageData:getPixel(ox+x,oy+y)
    if aa>.5 then r,g,b,a=rr,gg,bb,aa end
   end
-  -- Rock greys have almost equal red and green; the foam and sea are bluer.
-  local stoneGrey=math.abs(r-g)<.035 and b>=r and b-r<.18 and r<.7
-  if a>.5 and ((grey[c.mid] and stoneGrey) or (not grey[c.mid] and r>b)) then pixels[y*16+x]=r end
+  if q then
+   local u,v=x+(q%2==0 and 8 or -8),y+(q>2 and 8 or -8)
+   if u>=0 and u<16 and greyRows[v+1] and math.floor(greyRows[v+1]/2^u)%2==1 then pixels[y*16+x]=r end
+  elseif a>.5 and r>b then pixels[y*16+x]=r end
  end end
  ts.reefArt[c.mid]=pixels
  return pixels
