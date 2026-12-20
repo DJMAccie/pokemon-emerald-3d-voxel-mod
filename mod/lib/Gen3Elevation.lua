@@ -133,7 +133,14 @@ function M.field(def)
    local c={x=x,y=y,height=h,pin=h,anchor=true,kind=shape.kind,layer=raw.elev,behavior=behaviors[raw.mid],
     floor=zi~=nil and raw.coll~=7,lathe=type(byMap)=='table' and type(byMap[raw.mid])=='table' and byMap[raw.mid].kind=='lathe',cls=cls,waterfall=fall~=nil,object=drawn.objects[k],zone=zi,step=a and a.stairs or false,dir=a and a.dir}
    -- The cave arch supplies the rise. The walkable threshold lies at its foot.
-   if a and a.dir=='N' and spec.secondary=='cave' and raw.mid==0x306 and y>0 and l:cellAt(x,y-1).mid==0x2FE then c.height=a.lo*M.PIN_PX;c.pin=c.height end
+   if a and a.dir=='N' and shape.kind=='flat' and raw.coll==0x72 and y>0 and l:cellAt(x,y-1).coll==7 then
+    if (spec.secondary=='cave' and (raw.mid==0x306 or raw.mid==0x233 or raw.mid==0x214))
+     or (spec.secondary=='pacifidlog' and raw.mid==0x291)
+     or (spec.secondary=='lavaridge' and raw.mid==0x25E)
+     or (spec.secondary=='meteor_falls' and raw.mid==0x24E) then
+     c.height=a.lo*M.PIN_PX;c.pin=c.height
+    end
+   end
    -- A model on inward arrows already supplies the rise above the foot.
    if a and spec.secondary=='fallarbor' and (raw.mid==0x238 or raw.mid==0x23A or raw.mid==0x248 or raw.mid==0x24A) and shape.kind=='flat' then c.height=a.lo*M.PIN_PX;c.pin=c.height end
    -- The cycling stairs have plain north arrows. Use the same treads as the rendered flight.
