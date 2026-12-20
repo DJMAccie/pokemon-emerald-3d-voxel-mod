@@ -8,17 +8,17 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `BoundaryScenery` 46: Pure boundary selection
 - `Gen3Boundary` 132: Render the native Emerald perimeter in map-local coordinates.
 - `Gen3CamClear` 182: Gen3CamClear
-- `Gen3Elevation` 657: Physical support from native stair topology and reviewed source surfaces
-  - keep@8 daisAt@57 daisPrepare@61 daisSettle@72 field@92 [inside field, first calls: Pairs.resolve@99 Levels.build@367] cell@459 at@462 supportFill@463 bind@503 lift@648 invalidate@655
+- `Gen3Elevation` 677: Physical support from native stair topology and reviewed source surfaces
+  - keep@8 daisAt@57 daisPrepare@61 daisSettle@72 field@92 [inside field, first calls: Pairs.resolve@99 Levels.build@385] cell@477 at@480 supportFill@481 bind@521 lift@668 invalidate@675
 - `Gen3EmeraldInteriors` 242: Emerald interior profiles, keyed by the pret tileset the importer named the pair after
-- `Gen3EmeraldShapes` 481: Emerald metatile recipes for the Gen 3 scene
+- `Gen3EmeraldShapes` 485: Emerald metatile recipes for the Gen 3 scene
 - `Gen3Integration` 228: FireRed's native display bypasses Pipelines
-- `Gen3Outdoor` 792: Reviewed General outdoor metatiles
-  - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@254 groundProps@275 isGreen@316 profile@320 sideProfile@357 sideLedge@381 ownsFaces@440 ledgeFloor@448 ledge@467 hsh@548 tuftInfo@549 blades@597 tufts@612 append@643 image@768 release@788
+- `Gen3Outdoor` 800: Reviewed General outdoor metatiles
+  - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@254 groundProps@275 isGreen@316 profile@320 sideProfile@357 sideLedge@381 ownsFaces@440 ledgeFloor@448 ledge@467 hsh@548 tuftInfo@549 blades@597 tufts@612 append@643 image@776 release@796
 - `Gen3PinData` 45: 
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 2979: Native FireRed art in the depth/shadow renderer
-  - isDeck@50 underBridges@58 context@81 quad@85 uvFor@112 plane@126 flightAxis@131 flightTreads@150 swatch@212 wallColumn@218 nativeEffects@246 nativeRequired@250 releaseGeometry@265 tileIdentity@288 tilesetsReady@306 camSettle@327 walkGate@337 directNeighbours@340 debugRegions@346 tourBounds@352 request@360 shiftedLathe@407 firstArea@425 build@426 [inside build, first calls: Budget.tick@443 Pairs.resolve@465 Tiles.get@516 SceneCache.key@520 Budget.check@523 BuildingModels.prepare@562 Elevation.daisPrepare@586 Decks.prepare@587 Stairs.flatten@590 Furniture.extract@591 Shapes.layout@599 Interior.fitWall@600 Interior.paintWall@601 Interior.forMap@603 Outdoor.groundProps@615 Elevation.bind@621 Decks.settle@738 Mass.prepare@777 Reef.settle@861 Mass.append@888 Stairs.append@946 Lamp.is@953 Stairs.appendWall@958 Fence.append@1219 Gate.append@1257 Reef.append@1297 Mass.ground@1311 Terrain.append@1450 VoxelBuildings.append@1668 Roof.sideVisible@1777 Elevation.lift@1898 Furniture.append@2072 BuildingModels.mesh@2091 CamClear.addQuads@2110 CamClear.addTrees@2159] aheadRequest@2172 aheadHooks@2213 warmAhead@2224 pinTilesets@2261 prepare@2270 panesOf@2327 ink@2332 eyeUnderCrown@2345 terrain@2356 waterMeshes@2395 rideDust@2405 fastMesh@2432 monStackImage@2444 stackMesh@2445 cardMesh@2471 actor@2511 debugRaw@2574 builtBounds@2575 readyFor@2576 groundAt@2577 deckCut@2591 actors@2614 fieldEffects@2679 restore@2740 presentField@2751 draw@2758 blowUp@2948 invalidate@2962 release@2963
+- `Gen3Scene` 2990: Native FireRed art in the depth/shadow renderer
+  - isDeck@50 underBridges@58 context@81 quad@85 uvFor@112 plane@126 stoneStair@131 flightAxis@134 flightTreads@154 swatch@223 wallColumn@229 nativeEffects@257 nativeRequired@261 releaseGeometry@276 tileIdentity@299 tilesetsReady@317 camSettle@338 walkGate@348 directNeighbours@351 debugRegions@357 tourBounds@363 request@371 shiftedLathe@418 firstArea@436 build@437 [inside build, first calls: Budget.tick@454 Pairs.resolve@476 Tiles.get@528 SceneCache.key@532 Budget.check@535 BuildingModels.prepare@574 Elevation.daisPrepare@598 Decks.prepare@599 Stairs.flatten@602 Furniture.extract@603 Shapes.layout@611 Interior.fitWall@612 Interior.paintWall@613 Interior.forMap@615 Outdoor.groundProps@627 Elevation.bind@633 Decks.settle@750 Mass.prepare@788 Reef.settle@871 Mass.append@898 Stairs.append@954 Lamp.is@961 Stairs.appendWall@966 Fence.append@1227 Gate.append@1265 Reef.append@1305 Mass.ground@1319 Terrain.append@1458 VoxelBuildings.append@1676 Roof.sideVisible@1785 Elevation.lift@1906 Furniture.append@2083 BuildingModels.mesh@2102 CamClear.addQuads@2121 CamClear.addTrees@2170] aheadRequest@2183 aheadHooks@2224 warmAhead@2235 pinTilesets@2272 prepare@2281 panesOf@2338 ink@2343 eyeUnderCrown@2356 terrain@2367 waterMeshes@2406 rideDust@2416 fastMesh@2443 monStackImage@2455 stackMesh@2456 cardMesh@2482 actor@2522 debugRaw@2585 builtBounds@2586 readyFor@2587 groundAt@2588 deckCut@2602 actors@2625 fieldEffects@2690 restore@2751 presentField@2762 draw@2769 blowUp@2959 invalidate@2973 release@2974
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 94: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 275: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
@@ -38,7 +38,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - ckey@41 pk@42 walk@43 floorOf@47 bankOk@49 claims@53 tileInfo@74 tiers@103 prepare@189 sub@388 clip@395 clipY@407 sidePoint@441 append@446
 - `Gen3Mass` 1217: Rock masses rebuilt from their own drawing, one art pixel = one voxel
   - key@39 isFoam@40 lum@44 pixel@46 origin@53 newBuild@58 colours@60 solidKind@77 mine@84 markRim@93 sameMass@106 seaObject@111 beyondEnd@121 twoRocks@126 inBox@129 flood@132 motif@182 prepare@212 seaGround@282 picture@294 foot@374 sub@385 components@391 roundish@423 extractDomes@440 solidSet@527 emitLoft@582 emitDome@681 build@822 ground@920 usable@982 emitMass@989 door@1156 append@1164 appendObject@1182
-- `Gen3Parapet` 210: Sootopolis' stone railings (bars along the ledges, posts beside the stairs) stand up as low walls
+- `Gen3Parapet` 213: Sootopolis' stone railings (bars along the ledges, posts beside the stairs) stand up as low walls
 - `Gen3Reef` 215: Brown coastal ridges in the General tileset. Work in map pixels so a ridge crossing a metatile edge has the sa
 - `Gen3Rock` 942: Terrain rock as real rock
   - key@51 walk@52 lum@56 isCave@79 cave@85 bluff@92 handles@100 tile@168 isFace@201 floorOf@203 sideFloor@207 prepare@218 sub@453 groundSet@460 groundCount@488 occupancy@503 cleanPatch@525 segment@558 smoothPrep@595 flat@687 append@699 checkFloat@906
@@ -55,9 +55,9 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `BuildingDome` 69: Round roofs for the flat-topped battle tent models: the 1px column model gets a domed top (quarter-circle rise
 - `BuildingModels` 841: BuildingModels
   - claim@566 prepare@584 compose@703 mesh@755
-- `BuildingRoof` 50: 
-- `BuildingVoxels` 786: BuildingVoxels
-  - raise@31 deepen@52 gymPanels@83 tower@101 windowBays@150 model@187 windowBody@391 prepare@421 twinPanes@594 mesh@669
+- `BuildingRoof` 119: 
+- `BuildingVoxels` 799: BuildingVoxels
+  - raise@31 deepen@52 gymPanels@83 tower@101 windowBays@150 model@187 windowBody@391 prepare@421 twinPanes@607 mesh@682
 - `Gen3Furniture` 203: Whole-object recipes for Emerald's Building primary art
 - `Gen3LeagueGate` 96: Ever Grande's two gates on the way up to the Pokemon League, built as real gates you walk through
 - `Gen3Market` 56: Slateport's merchandise: round baskets, with the original rim and contents on top.
@@ -65,12 +65,12 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3Partition` 85: Interior partition walls drawn from above
 - `Gen3PixelFurniture` 596: Pixel-voxel furniture
   - add@6 prepare@113 lift@181 append@189
-- `Gen3Planter` 305: Flower planters
+- `Gen3Planter` 154: Flower planters
 - `Gen3RoofDetails` 114: Building-specific roof treatment
 - `Gen3VoxelBuildings` 227: Emerald buildings as pixel voxels
 - `InteriorDiorama` 551: Shared presentation-only room framing
   - profile@65 texture@179 surroundColour@188 surroundTexture@221 geometry@226 forMap@403 fitWall@444 paintWall@465 setOpenings@507 camera@515 configure@526 draw@529
-- `LandmarkModels` 201: Landmarks
+- `LandmarkModels` 224: Landmarks
 - `RoofEaves` 29: Closed, thin roof projections
 ### Objects, trees, props
 - `CanopyBillboard` 44: Camera-facing foliage, anchored where it meets the independent trunk
@@ -78,15 +78,15 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3CableCar` 98: The Mt
 - `Gen3Canopy` 229: Walk-under canopies
 - `Gen3CyclingRoad` 214: Route 110's Seaside Cycling Road as a real raised road
-- `Gen3Fence` 438: Little white fences drawn on the ground stand up as fences
+- `Gen3Fence` 445: Little white fences drawn on the ground stand up as fences
 - `Gen3Forest` 20: Viridian/Pattern Bush's overlapping crowns each denote a complete tree
 - `Gen3Fortree` 280: Fortree City's treetop walks, built as real wood
 - `Gen3Lamp` 286: Rustboro's street lamps as slender standing lamps that light up at night
 - `Gen3Lathe` 161: Round things drawn from the front
 - `Gen3Objects` 913: Generic standing objects for Emerald's outdoor maps
   - blocked@11 unknown@12 rim@17 walkableGround@22 key@26 livePixel@28 pristine@52 stillOf@58 overData@69 pixel@73 underPixel@82 origin@87 same@91 shade@94 newBuild@104 cut@106 overInk@166 colourKey@178 paletteOf@179 share@187 joinRock@198 tone@232 flood@247 bank@258 vote@308 prepare@317 treeLike@623 memberOf@655 sampler@661 treePixels@674 hull@696 segmentTrees@709 append@801
-- `Gen3TreeStamps` 72: Which tiles draw a tree and how each is stood up
-- `NativeTreeArt` 381: Original, palette-baked game art on grounded cards
+- `Gen3TreeStamps` 103: Which tiles draw a tree and how each is stood up
+- `NativeTreeArt` 393: Original, palette-baked game art on grounded cards
 - `SpriteVoxel` 202: Sprite-to-voxel
 - `TowerGraveMist` 406: Test 135
 - `TreePresentation` 14: Scenery options: rocks & plants, textures
