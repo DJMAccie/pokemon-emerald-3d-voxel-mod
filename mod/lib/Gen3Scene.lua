@@ -1205,6 +1205,10 @@ local function build(req,cache,previous)
    if shape.cyclingRoad=='deck' then b.deckV[#b.deckV+1]={c.cx,c.cy,deckFirst,(groundFirst or #b.v+1)-1} end
   elseif c.pair=='general__fortree' and ((c.bldModel and c.bldModel.name=='fortree_treehouse') or (c.base==32 and (c.mid==0x233 or c.mid==0x237))) then
    if c.base==0 then plane(b.v,b.i,x,z,uvFor(ts,0x001)) end
+  elseif c.pair=='general__pacifidlog' and c.base==0 and
+    ((c.mid>=0x208 and c.mid<=0x20C) or (c.mid>=0x230 and c.mid<=0x233)) then
+   -- The roof projects past the raft in the drawing. The water continues behind the raised deck.
+   plane(b.wv,b.wi,x,z,uvFor(ts,0x170) or uv,.05)
   elseif c.civic or c.bldModel then
    plane(b.v,b.i,x,z,(c.bldModel and c.bldModel.groundMid and uvFor(ts,c.bldModel.groundMid)) or uvFor(ts,shape.ground) or uvFor(ts,c.civic and c.civic.variant=='saffron' and 0x2E5 or 1) or uv)
   elseif shape.reef then
@@ -1846,7 +1850,7 @@ local function build(req,cache,previous)
      end
      -- The floating decks have timber skirts, even beneath the huts.
      if c.pair=='general__pacifidlog' and base-low==8 and
-        ((c.mid>=0x210 and c.mid<=0x214) or (c.mid>=0x218 and c.mid<=0x21C) or c.mid==0x220 or c.mid==0x221 or c.mid==0x224) then uv=uvFor(ts,0x221) or uv
+        ((c.mid>=0x050 and c.mid<=0x053) or (c.mid>=0x210 and c.mid<=0x214) or (c.mid>=0x218 and c.mid<=0x21C) or c.mid==0x220 or c.mid==0x221 or c.mid==0x224) then uv=uvFor(ts,0x221) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
      elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
