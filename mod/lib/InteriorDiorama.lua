@@ -146,10 +146,11 @@ function M.profile(def)
  local artWalls,southWalls
  local cab=M.CABINS[id]
  if cab then
-  local walls=V.require('Gen3EmeraldInteriors')[cab.walls].walls
+  local profile=V.require('Gen3EmeraldInteriors')[cab.walls]
   local function isWall(x,y)
    local mid=def.midLayout:midAt(x,y)
-   return mid and walls[mid] and not (voidCells and voidCells[x..':'..y]) and (def.midLayout:collAt(x,y) or 0)~=0
+   return mid and profile.walls[mid] and not (voidCells and voidCells[x..':'..y])
+    and ((def.midLayout:collAt(x,y) or 0)~=0 or profile.wallsAny and profile.wallsAny[mid])
   end
   artWalls={}
   for y=0,def.height-1 do for x=0,def.width-1 do
