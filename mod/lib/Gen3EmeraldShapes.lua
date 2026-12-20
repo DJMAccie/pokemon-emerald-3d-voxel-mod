@@ -212,7 +212,9 @@ end
 local ROCKY={dewford=true,ever_grande=true,fallarbor=true,fortree=true,lavaridge=true,lilycove=true,pacifidlog=true,sootopolis=true}
 local PINS={slateport={}}
 local STAKE_FENCE={[0x149]=true,[0x148]=true,[0x13A]=true,[0x138]=true,[0x14A]=true,[0x142]=true,[0x140]=true,[0x139]=true}
-for _,mid in ipairs({517,525,526,527,551,565,559,760,761,762})do PINS.slateport[mid]='awning' end
+-- Wide and narrow canvas, including both half-tile ends. The posts are part of the frame.
+for _,mid in ipairs({0x205,0x20D,0x20E,0x20F,0x227,0x235,0x22F,0x2F8,0x2F9,0x2FA,0x225,0x207,0x22D,0x237})do PINS.slateport[mid]='awning' end
+for _,mid in ipairs({0x23D,0x26C,0x26B,0x23F})do PINS.slateport[mid]='awningFoot' end
 PINS.slateport[0x243]='shrub'
 PINS.sootopolis={[0x244]='steps',[0x245]='steps'}
 PINS.lilycove={}
@@ -365,7 +367,8 @@ function M.of(primary,secondary,mid,behavior,collision)
  if pin=='leagueGate' then return {kind='flat',reviewedSurface=true,leagueGate=true} end
  if pin=='poleFoot' then return {kind='flat',reviewedSurface=true,groundMid=0x271} end
  if pin=='rim' then return {kind='rock',ground={0x2A8,0x2A3,0x2BC,0x274,0x272,0x001},height=8,stones=true} end
- if pin=='awning' then return {kind='awning',ground=ground,height=28} end
+ if pin=='awningFoot' then return {kind='flat',groundMid=0x211,reviewedSurface=true} end
+ if pin=='awning' then return {kind='awning',ground=0x211,height=28} end
  if pin=='shrub' then return {kind='shrub',ground=ground,height=10} end
  if pin=='steps' then return {kind='steps',height=6} end
  if pin=='flat' then return {kind='flat',reviewedSurface=true} end

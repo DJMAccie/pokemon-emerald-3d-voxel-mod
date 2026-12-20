@@ -251,7 +251,6 @@ function M.plant(c,emit,uv,uvFor,cells,emitLeaf)
  emit({{x,h,z+8},{x+16,h,z+8},{x+16,.001,z+8},{x,.001,z+8}},bladeUv,1,{x+8,z+8,.001})
  return true
 end
-local STANDS={sign=true,awning=true}
 local function groupAwnings(cells)
  local seen={}
  for _,c in pairs(cells)do
@@ -266,15 +265,13 @@ local function groupAwnings(cells)
    end
    local x0,y0,x1,y1=c.cx,c.cy,c.cx,c.cy
    for _,m in ipairs(members)do x0=math.min(x0,m.cx);y0=math.min(y0,m.cy);x1=math.max(x1,m.cx);y1=math.max(y1,m.cy) end
-   local set={}
-   for _,m in ipairs(members)do set[m.cx..':'..m.cy]=true end
-   local comp={x0=x0*16,z0=y0*16,x1=(x1+1)*16,z1=(y1+1)*16,set=set}
+   local comp={x0=x0*16,z0=y0*16,x1=(x1+1)*16,z1=(y1+1)*16}
    for _,m in ipairs(members)do m.awn=comp end
   end
  end
 end
 M.SIGN_POST_REPEAT=3
-M.RISE=.5 -- height gained per unit of run toward the ridge
+M.RISE=.2 -- height gained per unit of run toward the ridge
 function M.groundProps(cells)
  groupAwnings(cells)
  local function vote(c,pass)
@@ -297,7 +294,7 @@ function M.groundProps(cells)
  end
  local pending={}
  for _,c in pairs(cells)do
-  if c.shape and STANDS[c.shape.kind] and c.ts then
+  if c.shape and c.shape.kind=='sign' and c.ts then
    local best=vote(c,1)
    if best then c.shape.ground=best;c.shape.grounded=true else pending[#pending+1]=c end
   end
@@ -738,33 +735,25 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
   local h=s.height or 12
   local a=c.awn
   if a then
-   local cap=math.min(M.RISE*math.min(a.x1-a.x0,a.z1-a.z0)/2,2.5)
-   local function H(px,pz)
-    local run=math.min(px-a.x0,a.x1-px,pz-a.z0,a.z1-pz)
-    return h+math.min(cap,M.RISE*run)
-   end
-   for iz=0,3 do for ix=0,3 do
-    local l,t=ix*4,iz*4;local r,b=l+4,t+4
-    local h1,h2,h3,h4=H(x+l,z+t),H(x+r,z+t),H(x+r,z+b),H(x+l,z+b)
-    emit({{x+l,h1,z+t},{x+r,h2,z+t},{x+r,h3,z+b},{x+l,h4,z+b}},sub(uv,l,t,r,b),1)
-   end end
-   local south=not a.set[c.cx..':'..(c.cy+1)]
-   local north=not a.set[c.cx..':'..(c.cy-1)]
-   if south then emit({{x,h,z+16},{x+16,h,z+16},{x+16,h-3,z+16},{x,h-3,z+16}},sub(uv,0,13,16,16),.82) end
-   if north then emit({{x+16,h,z},{x,h,z},{x,h-3,z},{x+16,h-3,z}},sub(uv,0,0,16,3),.7) end
-   if c.cx*16==a.x0 and c.cy*16==a.z0 then
-    local f=sub(uv,1,1,2,2)
-    local t={f[1],f[1],f[1],f[1]}
-    local function post(px,pz)
-     local e=2
-     emit({{px,h-1,pz},{px+e,h-1,pz},{px+e,h-1,pz+e},{px,h-1,pz+e}},t,1)
-     emit({{px,0,pz+e},{px+e,0,pz+e},{px+e,h-1,pz+e},{px,h-1,pz+e}},t,.88)
-     emit({{px+e,0,pz},{px,0,pz},{px,h-1,pz},{px+e,h-1,pz}},t,.66)
-     emit({{px+e,0,pz+e},{px+e,0,pz},{px+e,h-1,pz},{px+e,h-1,pz+e}},t,.8)
-     emit({{px,0,pz},{px,0,pz+e},{px,h-1,pz+e},{px,h-1,pz}},t,.74)
-    end
-    post(a.x0+2,a.z0+2);post(a.x1-4,a.z0+2)
-    post(a.x0+2,a.z1-4);post(a.x1-4,a.z1-4)
+   -- Each corner tile includes eight pixels of paving. The last three rows are post art.
+   local left,right=a.x0+8,a.x1-8
+   local l,r=math.max(x,left),math.min(x+16,right)
+   local back=z==a.z0
+   local near,far=back and z or z+4,back and z+20 or z+24
+   local high,low=h+20*M.RISE,h
+   local y0,y1=back and low or high,back and high or low
+   local u,v=l-x,r-x
+   emit({{l,y0,near},{r,y0,near},{r,y1,far},{l,y1,far}},sub(uv,u,back and 1 or 0,v,back and 16 or 9),1)
+   local edge=back and near or far
+   emit({{l,h,edge},{r,h,edge},{r,h-3,edge},{l,h-3,edge}},sub(uv,u,back and 1 or 9,v,back and 4 or 13),back and .72 or .88)
+   if l==left or r==right then
+    local side=l==left and l or r
+    local t=sub(uv,l==left and 8 or 7,1,l==left and 9 or 8,2)
+    emit({{side,y0,near},{side,y1,far},{side,h-3,far},{side,h-3,near}},t,.78)
+    local px=l==left and left+1 or right-4
+    local pz=back and near+1 or far-4
+    local pole=uvFor(c.ts,0x23D)
+    box(px,0,pz,px+3,h+M.RISE,pz+3,pole and sub(pole,9,0,12,12) or t)
    end
   else
    emit({{x,h,z},{x+16,h,z},{x+16,h,z+16},{x,h,z+16}},uv,1)
