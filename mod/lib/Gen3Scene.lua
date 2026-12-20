@@ -566,6 +566,18 @@ local function build(req,cache,previous)
    end
   end
  end
+ -- Keep the gate's tiled return and its last window column on the same roof across the seam.
+ for _,c in pairs(cells)do
+  if c.pair=='general__lilycove' and not c.bldModel then
+   local id=c.mid
+   local east=(cells[(c.cx+1)..':'..c.cy] or {}).mid
+   if id>=0x328 and id<=0x32A then
+    c.shape={kind='flat',groundMid=0x001,reviewedSurface=true}
+   elseif (id>=0x330 and id<=0x332) or ((id==0x339 or id==0x337 or id==0x31C) and (east==0x330 or east==0x331)) then
+    c.shape={kind='flat',gateWing=(id>=0x330 and id<=0x332) and id or 0x331,reviewedSurface=true}
+   end
+  end
+ end
  mark('buildings')
  M.forestTrees=Forest.prepare(cells);Budget.check()
  Elevation.daisPrepare(cells,def)
@@ -1265,6 +1277,18 @@ local function build(req,cache,previous)
    plane(b.wv,b.wi,x,z,uvFor(ts,0x170) or uv,.05)
   elseif c.civic or c.bldModel then
    plane(b.v,b.i,x,z,(c.bldModel and c.bldModel.groundMid and uvFor(ts,c.bldModel.groundMid)) or uvFor(ts,shape.ground) or uvFor(ts,c.civic and c.civic.variant=='saffron' and 0x2E5 or 1) or uv)
+  elseif shape.gateWing then
+    plane(b.v,b.i,x,z,uvFor(ts,shape.gateWing) or uv,48)
+    local function edge(dx,dy,ax,az,bx,bz)
+     local n=cells[(c.cx+dx)..':'..(c.cy+dy)]
+     if n and n.shape and n.shape.gateWing then return end
+     for k,tile in ipairs({0x31C,0x337,0x339})do
+      local h=k*16
+      quad(b.v,b.i,{{ax,h,az},{bx,h,bz},{bx,h-16,bz},{ax,h-16,az}},uvFor(ts,tile) or uv,dx==0 and .84 or .76)
+     end
+    end
+    edge(-1,0,x,z,x,z+16);edge(1,0,x+16,z+16,x+16,z)
+    edge(0,-1,x+16,z,x,z);edge(0,1,x,z+16,x+16,z+16)
   elseif shape.reef then
    plane(b.wv,b.wi,x,z,shape.nativeReefFloor and uv or uvFor(ts,0x170) or uv,.05)
    Reef.append(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end)

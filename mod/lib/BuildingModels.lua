@@ -783,6 +783,11 @@ function M.mesh(bld, cells)
    local sc = so and cells[so[1] .. ':' .. so[2]]
    if sc and sc.floor and sc.floor.height then best, off = sc.floor.height, 0 end
    bld.groundHeight = best + off
+   -- The gate and its tiled wing share a floor even across maps with different height origins.
+   if bld.name == 'b139_route121_safarizoneentrance' then
+    local wing = cells[(bld.cx + bld.width) .. ':' .. bld.cy]
+    if wing and wing.mid == 0x339 then bld.groundHeight = wing.base or bld.groundHeight end
+   end
    local mine = {}
    for _, c in ipairs(bld.claimed) do mine[c] = true end
    local open, grew = {}, true
