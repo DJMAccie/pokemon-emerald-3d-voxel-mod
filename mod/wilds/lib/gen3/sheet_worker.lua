@@ -3,7 +3,7 @@
 require("love.filesystem")
 require("love.image")
 local ffi = require("ffi")
-local ROOT, VERSION = ... -- "mods/emerald_3d_voxel_mod/sprites/", "v1"
+local ROOT, VERSION = ... -- "mods/emerald_3d_voxel_mod/sprites/", "v2"
 local jobs, made = love.thread.getChannel("e3d_sheets_jobs"), love.thread.getChannel("e3d_sheets_made")
 local SAMPLES = 8 -- render samples per world unit
 local PAD = 2 -- empty units under the standing feet, so that a step may go lower

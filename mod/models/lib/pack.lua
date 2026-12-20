@@ -376,6 +376,38 @@ local function restoreSubstituteIdle(m)
   m.staticPose=false
 end
 
+-- Colosseum draws ice and metal with a picture of a ball that follows the normals, and the
+-- pack has the same corner for every vertex there (0,1). Lay the picture on by the normal.
+-- Regirock's rock pictures are grey; the game colours them with the material.
+local ROCK_TINT = { [377] = { 1.16, 0.82, 0.60 } }
+function Pack.colosseumSurfaces(m)
+  if m.species <= 251 then return end
+  for _, prim in ipairs(m.prims) do
+    local corner = prim.vertexSemantics == "normal"
+    for k = 1, prim.nverts do
+      if prim.uv[k * 2 - 1] ~= 0 or prim.uv[k * 2] ~= 1 then corner = false; break end
+    end
+    if corner then
+      for k = 1, prim.nverts do
+        prim.uv[k * 2 - 1] = 0.5 + 0.48 * prim.nrm[k * 3 - 2]
+        prim.uv[k * 2] = 0.5 - 0.48 * prim.nrm[k * 3 - 1]
+      end
+    end
+  end
+  local tint = ROCK_TINT[m.species]
+  if not tint then return end
+  for _, texture in ipairs(m.textures) do
+    local grey, out = true, {}
+    for p = 1, #texture.rgba, 4 do
+      local r, g, b, a = texture.rgba:byte(p, p + 3)
+      if math.max(r, g, b) - math.min(r, g, b) > 40 then grey = false; break end
+      out[#out + 1] = string.char(math.min(255, math.floor(r * tint[1])),
+        math.floor(g * tint[2]), math.floor(b * tint[3]), a)
+    end
+    if grey then texture.rgba = table.concat(out) end
+  end
+end
+
 function Pack.parse(bytes)
   local magic = type(bytes) == "string" and bytes:sub(1, 4) or nil
   if magic ~= "DSM4" and magic ~= "DSM5" then return nil, "not a DSM pack" end
@@ -397,6 +429,7 @@ function Pack.parse(bytes)
     for _, prim in ipairs(m.prims) do prim.additive = false end
     readTextures(r, m)
     normalizeFlameTextures(m)
+    Pack.colosseumSurfaces(m)
     readAnimations(r, m)
     readAux(r, m)
     restoreSubstituteIdle(m)
