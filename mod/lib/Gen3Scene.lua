@@ -636,7 +636,7 @@ local function build(req,cache,previous)
  for _,bld in ipairs(bldModels)do if bld.mound then
   local x,y=bld.cx+math.floor(bld.width/2),bld.cy+bld.depth
   local step=cells[x..':'..y]
-  if bld.ownGround then -- a machine stands on its own floor, whatever lies before it
+  if bld.ownGround==true then -- a machine stands on its own floor, whatever lies before it; a rock stands on the floor before it
    local foot=cells[x..':'..(y-1)]
    step={base=foot and foot.floor and foot.floor.height or bld.groundHeight};bld.groundHeight=step.base
   end

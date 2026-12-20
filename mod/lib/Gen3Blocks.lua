@@ -588,6 +588,14 @@ local function lumOf(ts,mid)
  end
  return v or nil
 end
+-- Cave rock: every plateau is drawn in the light floor colour, only its sides are dark. A small rock is mostly sides, so its
+-- own most common tile says nothing about its top.
+M.CAVE_TOP={general__cave=0x201,general__meteor_falls=0x201,general__mirage_tower=0x201,general__rusturf_tunnel=0x201}
+local function caveTop(c)
+ local m=c.mid or 0
+ if c.pair=='general__cave' and m>=0x300 then return m<0x380 and m>=0x310 and 0x31B or nil end -- the Cave of Origin has its own floor; ice keeps its own
+ return M.CAVE_TOP[c.pair or '']
+end
 local function massStats(mass)
  if mass.blocksStats then return mass.blocksStats end
  local Rock=V.require('Gen3Rock')
@@ -602,6 +610,8 @@ local function massStats(mass)
   if t and not t.face and not t.foliage and not t.lava and (n>bn or (n==bn and mid<bestTop)) then bestTop,bn=mid,n end
  end
  st.topLum=bestTop and lumOf(ts,bestTop) or nil
+ local top=mass.members[1] and caveTop(mass.members[1])
+ if top and ts and ts.midToSlot[top] then st.topLum=math.max(st.topLum or 0,lumOf(ts,top) or 0) end
  mass.blocksStats=st
  return st
 end
@@ -796,6 +806,8 @@ local function topLike(c,st)
  local Rock=V.require('Gen3Rock')
  local t=Rock.tileArt(c.ts,c.mid)
  if t and t.foliage then return true end
+ local top=caveTop(c) -- a floor tile with a dark rim along one side is no plain top either
+ if top and c.mid~=top and c.ts.midToSlot[top] and (lumOf(c.ts,c.mid) or 1)<(lumOf(c.ts,top) or 0)-.015 then return false end
  return not faceLike(c.ts,c.mid,st)
 end
 local function wet(ts,mid) -- share of a tile's pixels that are water-blue or lava-red (a lid tile with a liquid notch)
@@ -847,7 +859,8 @@ function lidUV0(c,cells,uvFor,st,clean)
   ring=nxt;if #ring==0 then break end
  end
  if clean then return M.ledgeFaceUV(c,cells,uvFor) or uvFor(c.ts,c.mid) end
- return uvFor(c.ts,c.mid)
+ local top=caveTop(c)
+ return top and c.shape.kind=='caveWall' and uvFor(c.ts,top) or uvFor(c.ts,c.mid)
 end
 
 local function insetAt(lo,hi,lean,R,y)
@@ -1112,6 +1125,7 @@ local function appendRamp(c,cells,emit,uvFor)
  local lid=uvFor(c.ts,c.mid);local fm=faceMid(c,cells);local fuv=fm and cropWater(c.ts,fm,uvFor(c.ts,fm)) or lid
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end
  if r.slope and not M.SPOT_MIDS[c.mid] then lid=fuv
+ elseif caveTop(c) and c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or darkHole(c.ts,c.mid)) then lid=lidUV(c,cells,uvFor,c.mass and massStats(c.mass) or nil) or lid
  elseif c.ts and c.mid and wet(c.ts,c.mid)>.005 then lid=lidUV0(c,cells,uvFor,c.mass and massStats(c.mass) or nil,true) or lid -- a water notch in the lid art
  elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or lid end
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
@@ -1183,9 +1197,10 @@ function M.append(c,cells,emit,uvFor)
  local x,z=c.cx*16,c.cy*16
  local fm=faceMid(c,cells)
  local E=V.require('Gen3Elevation')
- local lid=(E.BAND_LEVEL=='lower' and c.floor and c.floor.cls=='FACE') and uvFor(c.ts,c.mid) or lidUV(c,cells,uvFor,c.mass and massStats(c.mass) or nil)
+ local cave=caveTop(c) and c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid)))
+ local lid=(not cave and E.BAND_LEVEL=='lower' and c.floor and c.floor.cls=='FACE') and uvFor(c.ts,c.mid) or lidUV(c,cells,uvFor,c.mass and massStats(c.mass) or nil)
  if c.ts and c.mid and wet(c.ts,c.mid)>.005 then lid=lidUV0(c,cells,uvFor,c.mass and massStats(c.mass) or nil,true) or lid
- elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or cropWater(c.ts,c.mid,lid) end
+ elseif not cave and c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or cropWater(c.ts,c.mid,lid) end
  local fuv=cropWater(c.ts,fm or c.mid,fm and uvFor(c.ts,fm) or uvFor(c.ts,c.mid))
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end -- a notched corner tile: the ridge's clean rock instead
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)

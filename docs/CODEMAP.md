@@ -31,8 +31,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `TerrainLevels` 399: Presentation-only floor topology
 ### Terrain, rock, water edges
 - `Gen3AshPine` 127: Mt
-- `Gen3Blocks` 1403: Gen3Blocks
-  - key@15 pinned@20 sandEnd@26 ledgeEnd@35 objectRocks@49 prepare@63 set@133 isStone@138 looseStones@142 stone@240 roundEnd@277 arrowRamps@293 restoreHeights@352 buildRamps@356 liftSpots@475 lowerArches@503 buildSlopes@519 floorOf@568 besideHeight@569 lumOf@580 massStats@591 faceLike@608 faceMid@617 grassTop@651 isLava@667 notRock@668 edgeCrop@671 impure@701 grey@719 lidDirty@736 cropWater@737 shoreArt@748 ledgeFaceUV@752 topLike@795 wet@801 lidUV@818 lidUV0@823 insetAt@853 sandCorner@867 radius@878 face@884 rampWall@958 stairFlight@987 stairSide@1007 cliffArt@1033 flipUV@1059 coastalUV@1060 appendRamp@1110 darkHole@1163 append@1180
+- `Gen3Blocks` 1418: Gen3Blocks
+  - key@15 pinned@20 sandEnd@26 ledgeEnd@35 objectRocks@49 prepare@63 set@133 isStone@138 looseStones@142 stone@240 roundEnd@277 arrowRamps@293 restoreHeights@352 buildRamps@356 liftSpots@475 lowerArches@503 buildSlopes@519 floorOf@568 besideHeight@569 lumOf@580 caveTop@594 massStats@599 faceLike@618 faceMid@627 grassTop@661 isLava@677 notRock@678 edgeCrop@681 impure@711 grey@729 lidDirty@746 cropWater@747 shoreArt@758 ledgeFaceUV@762 topLike@805 wet@813 lidUV@830 lidUV0@835 insetAt@866 sandCorner@880 radius@891 face@897 rampWall@971 stairFlight@1000 stairSide@1020 cliffArt@1046 flipUV@1072 coastalUV@1073 appendRamp@1123 darkHole@1177 append@1194
 - `Gen3Cave` 339: Cave masses and boulders use their native palette and silhouette
 - `Gen3Decks` 394: Stepped decks the cartridge rates flat
 - `Gen3Hills` 559: Sand hills
