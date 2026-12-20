@@ -506,6 +506,8 @@ function M.prepare(cells,def,claim,regions)
       if votes[n.mid]>bn then best,bn=n.mid,votes[n.mid] end
      end
     end end
+    -- The entrance path ends at the facade. Grass continues around both sides.
+    if name=="b057_mossdeepcity_gym" and best==0x119 and tpl[0x001] then best=0x001 end
     bld.groundMid=best
     -- A crown with its trunk hidden by a roof belongs at shrub height.
     if name=='b091_dewfordtown_house2' then
