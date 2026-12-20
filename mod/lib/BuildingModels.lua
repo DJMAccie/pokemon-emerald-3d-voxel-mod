@@ -758,7 +758,7 @@ function M.mesh(bld, cells)
  V.require('BuildBudget').check()
  if bld.voxels and bld.claimed then
   -- Window-only cliff houses span several terraces in the drawing. Only the facade foot stands on the doorstep.
-  local terrace = bld.name == 'sootopolis_box2'
+  local terrace = bld.name == 'sootopolis_box2' or (bld.name == 'sootopolis_cone' and bld.voxels.window == bld.voxels)
   local votes, best, bn, off = {}, nil, 0, 0
   for _, c in ipairs(bld.claimed) do
    local h = (not terrace or c.cy == bld.cy + bld.depth - 1) and c.floor and c.floor.height
