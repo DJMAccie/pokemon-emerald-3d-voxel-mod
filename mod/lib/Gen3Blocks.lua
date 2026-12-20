@@ -108,16 +108,18 @@ function M.prepare(cells,regions,def)
  M.arrowRamps(cells,regions);Budget.check()
  if M.RAMPS then M.buildRamps(cells);Budget.check() end
  V.require('Gen3Parapet').shoulders(cells) -- the shoulders beside Sootopolis' stair flights slope down with them
- -- A run of east shore strips against a high plateau is its slope, not a row of standing sprites.
+ -- Join loose eastern shore strips and projecting end caps to their plateau.
  for _,c in pairs(cells)do
-  if c.pair=='general__mossdeep' and c.mid==0x17C and c.shape.seaRock and not c.blocks then
+  if c.pair=='general__mossdeep' and (c.mid==0x17C or c.mid==0x176) and c.shape.seaRock and not c.blocks then
    local x,y=c.cx,c.cy
    local w,e=cells[key(x-1,y)],cells[key(x+1,y)]
    local a,b=cells[key(x,y-1)],cells[key(x,y+1)]
-   if w and w.mid==0x071 and e and e.shape.kind=='water' and w.base-e.base==16
-    and ((a and a.mid==c.mid) or (b and b.mid==c.mid)) then
+   local strip=c.mid==0x17C and w and w.mid==0x071 and ((a and a.mid==c.mid) or (b and b.mid==c.mid))
+   local tip=c.mid==0x176 and w and w.mid==0x33C and b and b.mid==0x184
+   local high=strip and w.base or tip and b.base
+   if high and e and e.shape.kind=='water' and high-e.base==16 then
     c.shape={kind='cliff',coastalRidge=true};c.blocks=true;M.count=M.count+1
-    c.ramp={w.base,e.base,e.base,w.base,comp={c},slope=true}
+    c.ramp={high,e.base,e.base,high,comp={c},slope=true}
    end
   end
  end
