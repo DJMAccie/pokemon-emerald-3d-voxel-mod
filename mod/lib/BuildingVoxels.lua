@@ -162,8 +162,9 @@ local function model(name)
     end
    end
   end
-  -- Repeat the brick houses' roof and side courses, stopping short of the south gate's shoreline.
-  if loaded[name] and (name=='x_cyclingroad_north' or name=='x_cyclingroad_south' or name=='x_route111_winstrate') then
+  -- Repeat eight-pixel wall bays and roof strips through the unused rear rows.
+  if loaded[name] and (name=='x_cyclingroad_north' or name=='x_cyclingroad_south' or name=='x_route111_winstrate'
+     or name=='b143_battlefrontier_lounge2' or name=='b157_battlefrontier_lounge5') then
    local q=m.quads
    local extra=32
    for i=1,#q,10 do
