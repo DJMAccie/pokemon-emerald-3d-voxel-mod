@@ -182,6 +182,43 @@ end
 function M.append(p,x,z,pixel,colours,source,box,sample)
  local r=p.recipe
  local W,D=p.w,p.d
+ -- A shop island runs down the aisle. Each 16px half has a centre rail and open bins.
+ if r.secondary=='shop' and (r.name:find('^em_store_rack') or r.name:find('^em_mart_rack')) then
+  local front=D-10
+  for u=0,W-1,16 do
+   local m=r.rows[1][u/16+1];local left=m==0x22B or m==0x2AA
+   local function slab(a,b,lo,hi,d,e,mat)
+    if not left then a,b=16-b,16-a end
+    box(x+u+a,lo,z+d,x+u+b,hi,z+e,mat)
+   end
+   local edge,body,light=sample(u+6,10),sample(u+6,D-5),sample(u+6,2)
+   slab(1,15,0,2,2,D-1,edge)
+   slab(0,16,2,8,1,D,body)
+   slab(0,16,8,9,1,D,edge)
+   slab(0,16,9,10,1,D,light)
+   slab(12,16,10,15,1,D,body)
+   slab(13,15,15,16,1,D,light)
+   slab(0,3,10,11,1,D,light)
+   local function panel(l,t,w,h,y)
+    local a,b=x+u+l,z+t+10
+    source(u+l,t,w,h,{a,y,b},{a+w,y,b},{a+w,y,b+h},{a,y,b+h})
+   end
+   panel(0,0,16,front,10.02)
+   local a,b=x+u,z+D+.02
+   source(u,front,16,10,{a,10,b},{a+16,10,b},{a+16,0,b},{a,0,b})
+   for d=0,front-11,14 do
+    slab(0,12,10,12,d+11,d+13,light)
+    for _,l in ipairs({4,8})do for _,v in ipairs({d+6,d+11})do
+     local col=left and l or 13-l
+     slab(l,l+3,10,13,v+10,v+13,sample(u+col+1,v+1))
+     panel(col,v,3,3,13.02)
+    end end
+   end
+   slab(4,11,10,12,D-6,D-1,sample(u+7,front-4))
+   panel(left and 4 or 5,front-6,7,5,12.02)
+  end
+  return
+ end
  -- The corner-trimmed tables share a 24-row top and two five-pixel feet in the drawing.
  if r.secondary==house and (r.rows[1][1]==0x2E8 or r.rows[1][1]==0x37E) and D==32 then
   local trim,wood=sample(5,28),sample(6,28)
