@@ -151,6 +151,7 @@ local function flightTreads(c,fl,cells,b,uv)
  local sm=c.floor and c.floor.stepMid
  if sm then uv=uvFor(c.ts,sm) or uv end
  local T=(FLIGHT_TREADS[c.pair] and FLIGHT_TREADS[c.pair][sm or c.mid]) or FLIGHT_TREADS_DEFAULT
+ local striped=c.pair=='general__lavaridge' and c.mid==0x2AF
  local B,R=c.base,fl.rise
  if fl.dlo and fl.dhi and fl.dlo.base and fl.dhi.base and fl.dlo.base<B-.5 and not (fl.dlo.floor and fl.dlo.floor.step) and not (fl.dhi.floor and fl.dhi.floor.step) then
   B=fl.dlo.base;R=fl.dhi.base-B
@@ -183,12 +184,15 @@ local function flightTreads(c,fl,cells,b,uv)
   local t0,t1=16*k/T,16*(k+1)/T
   local H=B+(k+1)*R/T
   local v0,v1=vt(1-t0/16),vt(1-t1/16)
+  -- Repeat one gold plank per tread and its navy outline on every riser.
+  if striped then v0,v1=vt(6/16),vt(2/16) end
   local ax,ay,az=P(t0,0,H);local bx,by,bz=P(t0,16,H);local cx_,cy,cz=P(t1,16,H);local dx,dy,dz=P(t1,0,H)
   Q({{ax,ay,az},{bx,by,bz},{cx_,cy,cz},{dx,dy,dz}},{{ut(0),v0},{ut(1),v0},{ut(1),v1},{ut(0),v1}},1)
   local lo=B+k*R/T
-  local rv=vt(1-(k+.5)/T)
+  local rv=vt(striped and 1.5/16 or 1-(k+.5)/T)
+  local lip=striped and vt(2.3/16) or rv
   local rx,ry,rz=P(t0,0,lo);local sx,sy,sz=P(t0,16,lo)
-  Q({{rx,ry,rz},{sx,sy,sz},{sx,H,sz},{rx,H,rz}},{{ut(0),rv},{ut(1),rv},{ut(1),rv},{ut(0),rv}},.78)
+  Q({{rx,ry,rz},{sx,sy,sz},{sx,H,sz},{rx,H,rz}},{{ut(0),rv},{ut(1),rv},{ut(1),lip},{ut(0),lip}},.78)
   for _,side in ipairs({{0,ut(.5/16)},{16,ut(15.5/16)}})do
    local sw=side[1]
    local n=across and cells[(c.cx)..':'..(c.cy+(sw==0 and -1 or 1))] or cells[(c.cx+(sw==0 and -1 or 1))..':'..c.cy]
@@ -201,7 +205,7 @@ local function flightTreads(c,fl,cells,b,uv)
     if low<H then
      local px0,py0,pz0=P(t0,sw,low);local px1,py1,pz1=P(t1,sw,low)
      local px2,py2,pz2=P(t1,sw,H);local px3,py3,pz3=P(t0,sw,H)
-     local va,vb=shoulder and rv or v0,shoulder and rv or v1
+     local va,vb=(striped or shoulder) and rv or v0,(striped or shoulder) and rv or v1
      Q({{px0,py0,pz0},{px1,py1,pz1},{px2,py2,pz2},{px3,py3,pz3}},{{side[2],va},{side[2],vb},{side[2],vb},{side[2],va}},.7)
     end
    end
@@ -1948,7 +1952,7 @@ local function build(req,cache,previous)
      elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
-     if low<base or (low==base and n.jumpSlope and not c.jumpSlope) then
+     if low<base or (low==base and n.jumpSlope and (not c.jumpSlope or (d[1]~=0 and c.slope[3]>n.slope[3]))) then
       if not lowest or low<lowest then lowest,lowN=low,n end
       local ax,az=x+(d[1]>0 and 16 or 0),z+(d[2]>0 and 16 or 0)
       local bx,bz=ax+(d[1]==0 and 16 or 0),az+(d[2]==0 and 16 or 0)

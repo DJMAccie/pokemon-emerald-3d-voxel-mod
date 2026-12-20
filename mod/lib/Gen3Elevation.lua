@@ -148,6 +148,24 @@ function M.field(def)
     if up and up.height<c.height then c.height,c.pin,c.ledgeLow=up.height,up.height,nil end
    end
   end
+  -- A shared stair foot meets the highest lip of the jump ledge. Keep the ledge toes at their drawn heights.
+  if spec.primary=='general' and spec.secondary=='lavaridge' then
+   for _,c in pairs(f.cells)do
+    if c.step and c.dir=='N' and l:cellAt(c.x,c.y).mid==0x2AF then
+     local lip=f.cells[Levels.key(c.x,c.y+1)]
+     if lip and lip.ledgeLow and lip.dir=='N' and lip.height==c.low then
+      for _,dx in ipairs({-1,1})do
+       local n=f.cells[Levels.key(c.x+dx,c.y)]
+       local edge=f.cells[Levels.key(c.x+dx,c.y+1)]
+       if n and n.step and n.dir=='N' and n.high==c.high and n.low>c.low and l:cellAt(n.x,n.y).mid==0x2AF
+        and edge and edge.ledgeLow and edge.dir=='N' and edge.height==n.low then
+        c.low,c.height,lip.height=n.low,n.low,n.low
+       end
+      end
+     end
+    end
+   end
+  end
   -- A coastal cap marked as water takes the height of the adjoining centre cap.
   if spec.primary=='general' then
    for y=0,l.height-1 do for x=1,l.width-2 do
