@@ -686,7 +686,7 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
    local y=stack(x+3,x+12,z+5.5,z+10.5,0,3,13,12,15,1,R(4,14,5,15))
    y=stack(x+6,x+9,z+6.5,z+9.5,y,6,11,9,12,n,R(6,11,7,12))
    sbox(x+0,y,z+6,x+15,y+10,z+10,R(0,1,15,11),nil,R(0,5,1,6),R(2,2,3,3))
-  elseif mid==0x131 then
+  elseif mid==0x131 or s.gymSign then
    local y=stack(x+3,x+14,z+5.5,z+10.5,0,3,12,14,15,1,R(5,13,6,14))
    y=stack(x+5,x+12,z+6,z+10,y,5,11,12,11,n*2,R(6,11,7,12))
    sbox(x+1,y,z+6,x+16,y+11,z+10,R(1,0,16,11),nil,R(1,4,2,5),R(3,0,4,1))

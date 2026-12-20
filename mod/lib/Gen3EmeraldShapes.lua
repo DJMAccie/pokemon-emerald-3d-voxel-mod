@@ -323,6 +323,10 @@ function M.of(primary,secondary,mid,behavior,collision)
   if mid==0x318 then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
   if mid==0x319 then return {kind='water',river=true,groundMid=0x0A1,reviewedSurface=true} end
  end
+ if secondary=='dewford' then
+  if mid==0x208 then return {kind='flat',groundMid=0x124,reviewedSurface=true} end
+  if mid==0x210 then return {kind='sign',gymSign=true,height=12,ground=0x124} end
+ end
  if mid==woodSign[secondary] then
   return {kind='sign',woodSign=true,height=12,ground=secondary=='fallarbor' and 0x218 or 0x124}
  end
