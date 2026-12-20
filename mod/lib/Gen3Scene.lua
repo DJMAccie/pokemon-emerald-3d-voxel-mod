@@ -1322,6 +1322,17 @@ local function build(req,cache,previous)
    if foot and foot.mid==0x319 then plane(b.wv,b.wi,x,z,uvFor(ts,0x0A1),.05)
    else plane(b.v,b.i,x,z,uvFor(ts,shape.ground)) end
    if not c.stageHidden then Outdoor.append(c,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor,cells) end
+  elseif c.pair=='general__pacifidlog' and (c.mid==0x228 or c.mid==0x229 or c.mid==0x22C)
+    and (cells[c.cx..':'..(c.cy-1)] or {}).base==8 and c.base==0 then
+   -- The gold rows belong to the raft face. Keep only the foam at water level.
+   local sea=uvFor(ts,0x170) or uv
+   local function strip(t,a,b)
+    local l,r=t[1][1],t[2][1]
+    local y,h=t[1][2],(t[3][2]-t[1][2])/16
+    return {{l,y+a*h},{r,y+a*h},{r,y+b*h},{l,y+b*h}}
+   end
+   quad(b.wv,b.wi,{{x,.05,z},{x+16,.05,z},{x+16,.05,z+2},{x,.05,z+2}},strip(uv,7,9))
+   quad(b.wv,b.wi,{{x,.05,z+2},{x+16,.05,z+2},{x+16,.05,z+16},{x,.05,z+16}},strip(sea,2,16))
   elseif shape.kind=='water' then
    plane(b.wv,b.wi,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uv,.05)
   elseif shape.kind=='interiorFloor' then
