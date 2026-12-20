@@ -71,12 +71,17 @@ function M.prepare(cells,regions,def)
  local cave=V.require('Gen3Rock').isCave(def)
  for _,c in pairs(cells)do
   local s=c.shape
+  -- A coastal ramp drawn over 170 continues the adjoining rock into the sea.
+  local coast=c.mid==0x170 and c.pair=='general__mossdeep' and c.floor and c.floor.dir and s and s.kind=='water'
+  if coast then
+   c.mid=0x075;s={kind='cliff',cap=0x071,side=0x075};c.shape=s
+  end
   local face=cave and s and s.kind=='flat' and c.collision==7 and c.floor and c.floor.cls=='FACE'
    and not (c.prop or c.stairs or c.object or c.objectTop or c.civic or c.bldModel or c.column or c.noFurniture)
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
   end
-  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (c.collision==nil or c.collision==7) and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.bedPlanter and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
+  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (coast or c.collision==nil or c.collision==7) and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.bedPlanter and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
    local mine=c.boundary and true or false
    if not mine then
     for _,r in ipairs(regions)do
