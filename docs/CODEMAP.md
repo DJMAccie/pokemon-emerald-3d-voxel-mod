@@ -7,7 +7,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 ### Scene building (Gen 3 overworld)
 - `BoundaryScenery` 46: Pure boundary selection
 - `Gen3Boundary` 132: Render the native Emerald perimeter in map-local coordinates.
-- `Gen3CamClear` 182: Gen3CamClear
+- `Gen3CamClear` 193: Gen3CamClear
 - `Gen3Elevation` 726: Physical support from native stair topology and reviewed source surfaces
   - keep@8 isExit@24 daisAt@74 daisPrepare@78 daisSettle@89 field@109 [inside field, first calls: Pairs.resolve@116 Levels.build@434] cell@526 at@529 supportFill@530 bind@570 lift@717 invalidate@724
 - `Gen3EmeraldInteriors` 248: Emerald interior profiles, keyed by the pret tileset the importer named the pair after
@@ -18,8 +18,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@260 groundProps@281 isGreen@322 profile@326 sideProfile@363 sideLedge@387 ownsFaces@446 ledgeFloor@454 ledge@473 hsh@554 tuftInfo@555 blades@603 tufts@618 append@649 image@782 release@802
 - `Gen3PinData` 61: Height pins for the current layout, including changes made by map scripts.
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 3120: Native FireRed art in the depth/shadow renderer
-  - isDeck@51 underBridges@59 context@82 quad@86 uvFor@113 plane@127 stoneStair@132 flightAxis@135 flightTreads@155 swatch@224 wallColumn@230 nativeEffects@258 nativeRequired@262 releaseGeometry@277 tileIdentity@300 tilesetsReady@319 camSettle@340 walkGate@350 directNeighbours@353 debugRegions@359 tourBounds@365 request@373 shiftedLathe@420 firstArea@438 build@439 [inside build, first calls: Budget.tick@456 Pairs.resolve@478 Tiles.get@531 SceneCache.key@535 Budget.check@538 BuildingModels.prepare@577 Elevation.daisPrepare@602 Decks.prepare@603 Stairs.flatten@606 Furniture.extract@607 Shapes.layout@615 Interior.fitWall@616 Interior.paintWall@617 Interior.forMap@619 Outdoor.groundProps@631 Elevation.bind@637 Decks.settle@768 Mass.prepare@812 Reef.settle@895 BattleClear.ground@897 Mass.append@924 Stairs.append@981 Lamp.is@988 Stairs.appendWall@993 Fence.append@1298 Gate.append@1336 Reef.append@1384 Mass.ground@1411 Terrain.append@1542 VoxelBuildings.append@1768 Roof.sideVisible@1877 Elevation.lift@1998 Furniture.append@2182 BuildingModels.mesh@2201 CamClear.addQuads@2220 CamClear.addTrees@2269] aheadRequest@2282 aheadHooks@2323 warmAhead@2334 pinTilesets@2371 prepare@2380 panesOf@2437 ink@2442 eyeUnderCrown@2455 terrain@2466 waterMeshes@2505 rideDust@2515 fastMesh@2542 monStackImage@2554 stackMesh@2555 cardMesh@2581 actor@2621 debugRaw@2684 builtBounds@2685 readyFor@2686 groundAt@2687 deckCut@2701 objectGraphics@2724 legendPosition@2735 actors@2747 fieldEffects@2811 restore@2872 presentField@2883 draw@2890 blowUp@3088 invalidate@3102 release@3103
+- `Gen3Scene` 3127: Native FireRed art in the depth/shadow renderer
+  - isDeck@52 underBridges@60 context@83 quad@87 uvFor@114 plane@128 stoneStair@133 flightAxis@136 flightTreads@156 swatch@225 wallColumn@231 nativeEffects@259 nativeRequired@263 releaseGeometry@278 tileIdentity@301 tilesetsReady@320 camSettle@341 walkGate@351 directNeighbours@354 debugRegions@360 tourBounds@366 request@374 shiftedLathe@421 firstArea@439 build@440 [inside build, first calls: Budget.tick@457 Pairs.resolve@479 Tiles.get@532 SceneCache.key@536 Budget.check@539 BuildingModels.prepare@578 Elevation.daisPrepare@603 Decks.prepare@604 Stairs.flatten@607 Furniture.extract@608 Shapes.layout@616 Interior.fitWall@617 Interior.paintWall@618 Interior.forMap@620 Outdoor.groundProps@632 Elevation.bind@638 Decks.settle@769 Mass.prepare@813 Reef.settle@896 BattleClear.ground@898 Mass.append@925 Stairs.append@982 Lamp.is@989 Stairs.appendWall@994 Fence.append@1299 Gate.append@1337 Reef.append@1385 Mass.ground@1412 Terrain.append@1543 VoxelBuildings.append@1769 Roof.sideVisible@1878 Elevation.lift@1999 Furniture.append@2183 BuildingModels.mesh@2202 CamClear.addQuads@2221 CamClear.addTrees@2270] aheadRequest@2283 aheadHooks@2324 warmAhead@2335 pinTilesets@2372 prepare@2381 panesOf@2438 ink@2443 eyeUnderCrown@2456 terrain@2467 waterMeshes@2506 rideDust@2516 fastMesh@2543 monStackImage@2555 stackMesh@2556 cardMesh@2582 actor@2622 debugRaw@2685 builtBounds@2686 readyFor@2687 groundAt@2688 deckCut@2702 objectGraphics@2725 legendPosition@2736 actors@2748 fieldEffects@2812 restore@2873 presentField@2884 draw@2891 blowUp@3095 invalidate@3109 release@3110
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 94: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 290: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
@@ -179,7 +179,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `mod_lifecycle` 97: Older hosts do not expose a mod-unload callback. Observe their real teardown boundaries with reversible patche
 - `model_api` 375: 
 - `model_handlers` 685: 
-- `pack` 512: 
+- `pack` 545: 
 - `palette` 290: 
 - `patch_scope` 48: Own direct engine replacements, including raw/inherited fields and sentinels. A later mod may wrap ours: retai
 - `render_contract` 52: Renderer-facing state that is part of Stadium's model format contract. Keep it separate from the drawing imple
