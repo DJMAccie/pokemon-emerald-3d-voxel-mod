@@ -533,6 +533,8 @@ function M.draw(p)
  local opened={not inside and eye[3]<b[2],not inside and eye[1]>b[3],not inside and eye[3]>b[4],not inside and eye[1]<b[1]}
  if not inside and not p.noOpen and not (opened[1] or opened[2] or opened[3] or opened[4])then
   local dx,dz=(eye[1]-(b[1]+b[3])*.5)/(b[3]-b[1]),(eye[3]-(b[2]+b[4])*.5)/(b[4]-b[2])
+  -- Open the wall behind the lens, even when the player faces the nearest wall.
+  if not p.cave and p.theme~='ship' and R.focus then dx,dz=eye[1]-R.focus[1],eye[3]-R.focus[3] end
   opened[math.abs(dx)>math.abs(dz) and (dx>0 and 2 or 4) or (dz<0 and 1 or 3)]=true
  end
  R.interiorClip(false)
