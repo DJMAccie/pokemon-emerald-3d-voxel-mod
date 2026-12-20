@@ -2026,6 +2026,9 @@ local function build(req,cache,previous)
          (c.pair=='general__lilycove' and ((n.boundary and n.shape.kind=='tree') or n.mid==0x189))) then
       -- Continue the coastal cliff below the forest instead of repeating the crown on its vertical face.
       uv=uvFor(ts,0x0A9) or uv
+     elseif c.pair=='general__slateport' and low<base and n.shape.kind=='flat' and
+        (c.mid==0x23C or (c.mid>=0x2B8 and c.mid<=0x2BB)) then
+      uv=uvFor(ts,0x0A9) or uv
      elseif c.primary=='general' and shape.kind=='flat' and (c.mid==0x06C or c.mid==0x0BE) and d[2]==-1 and low<base then
       uv=uvFor(ts,0x0A9) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
