@@ -1507,7 +1507,7 @@ local function build(req,cache,previous)
     end end
     for _,a in ipairs(group)do
      if def.id=='EM_ROUTE119' then a.canopyBottom=a.base or 0
-     elseif fortreeWood(a) then a.canopyBottom=lowIn or low else a.canopyBottom=near[a] or low end
+     elseif fortreeWood(a) or (fortreeMap and a.boundary) then a.canopyBottom=lowIn or low else a.canopyBottom=near[a] or low end
     end
    end
    local fv2=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY'
@@ -1518,8 +1518,7 @@ local function build(req,cache,previous)
    local art=uvFor(ts,shape.topMid or c.mid) or uvFor(ts,c.mid) or uv
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv,lift)
    local card
-   local outside=fv2 and (not (c.cx>=0 and c.cy>=0 and c.cx<def.midLayout.width and c.cy<def.midLayout.height)
-    or shape.palmCrown or ((c.mid==0x241 or c.mid==0x25C) and (cells[c.cx..':'..(c.cy-1)] or {}).shape and cells[c.cx..':'..(c.cy-1)].shape.palmCrown))
+   local outside=fv2 and (shape.palmCrown or ((c.mid==0x241 or c.mid==0x25C) and (cells[c.cx..':'..(c.cy-1)] or {}).shape and cells[c.cx..':'..(c.cy-1)].shape.palmCrown))
    if CANOPY_TREES and (def.id=='EM_ROUTE119' or fv2 or (not shape.fortree and (def and def.id)~='EM_FORTREE_CITY' and not shape.palmCrown)) and not outside and not c.stageHidden then
     local top=(c.cx+c.cy)%2==0 and 0x00E or 0x00F
     local big=not fv2 and ts.midToSlot[0x1CE] and ts.midToSlot[0x1CF] and ts.midToSlot[0x1D4] and ts.midToSlot[0x1D5] and ts.midToSlot[0x1DC] and ts.midToSlot[0x1DD]
