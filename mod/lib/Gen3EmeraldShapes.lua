@@ -296,6 +296,9 @@ function M.of(primary,secondary,mid,behavior,collision)
   or (mid>=0x23C and mid<=0x23E) or mid==0x21E or mid==0x226) then
   return {kind='flat',reviewedSurface=true,leagueGate=true,frontierArch=true}
  end
+ if secondary=='battle_frontier_outside_east' and (mid==0x26A or mid==0x26B) then
+  return {kind='flat',groundMid=0x001,reviewedSurface=true}
+ end
  -- The Arena's two corner finials project over the moat, not onto the cliff face.
  if secondary=='battle_frontier_outside_east' and (mid==0x277 or mid==0x287) then
   return {kind='water',river=true,groundMid=0x170,reviewedSurface=true}

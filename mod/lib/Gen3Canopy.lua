@@ -15,17 +15,8 @@ M.SKIP={['general__fortree']=true,
  ['general__battle_frontier']=true,['general__battle_palace']=true}
 
 M.ARCH={
- -- the East gate (navy roof on four tan posts, x36-42 y36-39): its over-layer tiles
  ['general__battle_frontier_outside_east']={[0x263]=true,[0x264]=true,[0x265]=true,[0x268]=true,[0x269]=true,[0x26C]=true,
  [0x270]=true,[0x271]=true,[0x272]=true,[0x273]=true,[0x274]=true,[0x278]=true,[0x279]=true,[0x27B]=true,[0x27C]=true}}
-M.ARCH_GROUPS={
- ['general__battle_frontier_outside_east']={{top=36,x0=36,h=4,extra=0,H0=65,roofY=28,roofDepth=20,spanDepth=6,postDepth=6,pillars={}}}}
-M.ARCH_W,M.ARCH_H=7,3
-M.ARCH_SHAFT={37,38,39}
-M.ARCH_EXTRA=32
-M.ARCH_DEPTH=12
-M.ARCH_SPAN_DEPTH=8 -- the span
-M.ARCH_PILLARS={{16,32},{80,96}}
 local info=setmetatable({},{__mode='k'})
 local function origin(ts,mid)
  local slot=ts.midToSlot[mid];if not slot then return end
@@ -62,78 +53,57 @@ function M.applies(c)
  return crown(c.ts,c.mid)~=nil
 end
 
-local function archRows(g)
- local src={}
- local h=g.h or M.ARCH_H
- local shaft=M.ARCH_SHAFT[#M.ARCH_SHAFT]
- local extra=g.extra or M.ARCH_EXTRA
- for s=0,h*16-1 do src[#src+1]=s;if s==shaft and not g.h then for _=1,extra do src[#src+1]=M.ARCH_SHAFT[2] end end end
- return src
-end
-local function archDepth(g,X,Y)
- if g.roofY and Y<g.roofY then return g.roofDepth end
- for _,p in ipairs(g.pillars or M.ARCH_PILLARS) do if X>=p[1] and X<p[2] then return g.postDepth or M.ARCH_DEPTH end end
- return g.spanDepth or M.ARCH_SPAN_DEPTH
-end
-local function archHit(ts,cells,g,X,Y)
- if X<0 or Y<0 or X>=M.ARCH_W*16 or Y>=(g.h or M.ARCH_H)*16 then return nil end
- local n=cells[(g.x0+math.floor(X/16))..':'..(g.top+math.floor(Y/16))]
- if not n or n.ts~=ts or not M.ARCH[ts.pair or ''] or not M.ARCH[ts.pair][n.mid] then return nil end
- local set=crown(ts,n.mid)
- if set and set[(Y%16)*16+X%16] then return n end
-end
-function M.appendArch(c,emit,uvFor,cells)
- local g
- for _,gg in ipairs(M.ARCH_GROUPS[c.pair] or {}) do
-  if c.cy>=gg.top and c.cy<gg.top+(gg.h or M.ARCH_H) and c.cx>=gg.x0 and c.cx<gg.x0+M.ARCH_W then g=gg end
- end
- local uv=uvFor(c.ts,c.mid);if not g or not uv then return false end
- local function sub(l,t,r,b)
-  local function p(x,y)return {uv[1][1]+(uv[2][1]-uv[1][1])*x/16,uv[1][2]+(uv[3][2]-uv[1][2])*y/16}end
-  return {p(l,t),p(r,t),p(r,b),p(l,b)}
- end
- local src=archRows(g)
- local h=g.h or M.ARCH_H
- local zc=(g.top+h)*16 -- the pillars' feet: the south edge of the base row
- local H0=g.H0 or 69 -- drawing row e (1-based) stands at height H0-e
- local x0w=g.x0*16
- local cellRow=c.cy-g.top
- local cx0=(c.cx-g.x0)*16 -- drawing column of this cell's left edge
- local ts=c.ts
- local function stone(X,Y)return archHit(ts,cells,g,X,Y)~=nil end
- for e=1,#src do
-  local Y=src[e]
-  if math.floor(Y/16)==cellRow then
-   local yt,yb=H0-e,H0-1-e
-   local ly=Y%16
-   local X=cx0
-   while X<cx0+16 do
-    if stone(X,Y) then
-     local D=archDepth(g,X,Y);local a=X;local b=X+1
-     while b<cx0+16 and stone(b,Y) and archDepth(g,b,Y)==D do b=b+1 end
-     local zf,zb=zc+D/2,zc-D/2
-     local la,lb=a-cx0,b-cx0
-     emit({{x0w+a,yt,zf},{x0w+b,yt,zf},{x0w+b,yb,zf},{x0w+a,yb,zf}},sub(la,ly,lb,ly+1),1)
-     emit({{x0w+b,yt,zb},{x0w+a,yt,zb},{x0w+a,yb,zb},{x0w+b,yb,zb}},sub(la,ly,lb,ly+1),1)
-     if not stone(a-1,Y) or archDepth(g,a-1,Y)~=D then
-      emit({{x0w+a,yt,zb},{x0w+a,yt,zf},{x0w+a,yb,zf},{x0w+a,yb,zb}},sub(la,ly,la+1,ly+1),.78)
-     end
-     if not stone(b,Y) or archDepth(g,b,Y)~=D then
-      emit({{x0w+b,yt,zf},{x0w+b,yt,zb},{x0w+b,yb,zb},{x0w+b,yb,zf}},sub(lb-1,ly,lb,ly+1),.84)
-     end
-     for x=a,b-1 do
-      local lx=x-cx0
-      if e==1 or not stone(x,src[e-1]) then
-       emit({{x0w+x,yt,zb},{x0w+x+1,yt,zb},{x0w+x+1,yt,zf},{x0w+x,yt,zf}},sub(lx,ly,lx+1,ly+1),1)
-      end
-      if e==#src or not stone(x,src[e+1]) then
-       emit({{x0w+x,yb,zf},{x0w+x+1,yb,zf},{x0w+x+1,yb,zb},{x0w+x,yb,zb}},sub(lx,ly,lx+1,ly+1),.58)
-      end
-     end
-     X=b
-    else X=X+1 end
+-- Each strip folds its own over-layer art around the blocked row of feet.
+function M.appendArch(c,emit,uvFor)
+ local id=c.mid
+ local X,Z=c.cx*16,c.cy*16+8
+ local function strip(mid,l,r,section,left,right)
+  local uv=uvFor(c.ts,mid);if not uv then return end
+  local function tex(x,y)return {uv[1][1]+(uv[2][1]-uv[1][1])*x/16,uv[1][2]+(uv[3][2]-uv[1][2])*y/16}end
+  local function at(x,p)return {X+x,p[2],Z+p[1]}end
+  for i=2,#section do
+   local a,b=section[i-1],section[i]
+   emit({at(l,a),at(r,a),at(r,b),at(l,b)},{tex(l,a[3]),tex(r,a[3]),tex(r,b[3]),tex(l,b[3])},b[4] or 1)
+   if a[2]~=b[2] then
+    local function endcap(x,u,v,shade)
+     local d,e={0,a[2]},{0,b[2]}
+     emit({at(x,d),at(x,a),at(x,b),at(x,e)},{tex(u,a[3]),tex(v,a[3]),tex(v,b[3]),tex(u,b[3])},shade)
+    end
+    if left then endcap(l,l+.5,l+2,.75) end
+    if right then endcap(r,r-.5,r-2,.82) end
    end
   end
+ end
+ local function box(mid,l,r,top,bottom,d,t,b,ends)
+  strip(mid,l,r,{{-d,top,t},{d,top,t+.5},{d,bottom,b,.94},{-d,bottom,b-.5,.56},{-d,top,t,.73}},ends,ends)
+ end
+ if id==0x268 or id==0x269 or id==0x26C then
+  Z=Z+64
+  local left,right=id==0x268,id==0x26C
+  local eave=left and 0x270 or right and 0x274 or 0x272
+  -- Two courses on each pitch, a capped ridge and a closed soffit.
+  for _,s in ipairs({-1,1})do
+   strip(id,0,16,{{0,74,0},{s*3,74,3},{s*4,71,4},{s*10,66,8},{s*11,64,12},{s*14,62,16}},left,right)
+   strip(eave,0,16,{{s*14,62,0},{s*22,55,8},{s*22,51,12,.84},{0,51,11,.55}},left,right)
+  end
+ elseif id>=0x270 and id<=0x274 then
+  Z=Z+48
+  box(id,0,16,51,47,5,12,16,id==0x270 or id==0x274)
+ elseif id>=0x263 and id<=0x265 then
+  Z=Z+32
+  box(id,0,16,47,39,4,0,8,false)
+ elseif id==0x27B or id==0x27C then
+  Z=Z+32
+  local l=id==0x27B and 0 or 8
+  local p=8-l
+  local shaft=id==0x27B and 0x278 or 0x279
+  box(id,p,p+8,47,39,4,0,8,false)
+  box(id,p,p+8,39,7,3,8,16,false)
+  box(id,p,p+8,7,3,4,4,8,false)
+  box(id,l,l+8,51,39,6,0,8,true)
+  box(shaft,l,l+8,39,7,6,0,16,true)
+  box(id,l,l+8,7,3,7,4,8,true)
+  box(shaft,l,l+8,3,0,6,13,16,true)
  end
  return true
 end
