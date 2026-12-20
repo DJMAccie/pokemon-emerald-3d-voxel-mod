@@ -1096,7 +1096,13 @@ local function build(req,cache,previous)
   elseif shape.kind=='extrude' then
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
    local Planter=V.require('Gen3Planter')
-   if not c.stageHidden and Planter.owns(c) then Planter.append(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,function(p,t,sh)quad(b.cv,b.ci,p,t,sh)end,uvFor,cells)
+   if not c.stageHidden and Planter.owns(c) then
+    if shape.smallPlanter then
+     Planter.append(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,function(p,t,sh)quad(b.cv,b.ci,p,t,sh)end,uvFor,cells)
+    else
+     Planter.append(c,function(p,t,sh)b.skipOver[#b.skipOver+1]=#b.v;quad(b.v,b.i,p,t,sh)end,
+      function(p,t,sh)b.underSkip[#b.underSkip+1]=#b.v;quad(b.v,b.i,p,t,sh)end,uvFor,cells)
+    end
    elseif not c.stageHidden and shape.dock then V.require('Gen3DryDock').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor)
    elseif not c.stageHidden then
     local sp=shape.sidePx and uvFor(ts,shape.sidePx[1])

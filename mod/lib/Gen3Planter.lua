@@ -1,17 +1,19 @@
 -- Flower planters
 local M={}
 
-M.PAIR='general__battle_frontier_outside_west'
-M.RIM={[0x208]=true,[0x209]=true,[0x20A]=true,[0x218]=true,[0x219]=true,[0x21A]=true}
-M.SOIL={[0x210]=true,[0x211]=true,[0x212]=true}
+local beds={
+ general__battle_frontier_outside_west={0x208,0x209,0x20A,0x210,0x211,0x212,0x218,0x219,0x21A},
+ general__battle_frontier_outside_east={0x2C8,0x2CB,0x2F7,0x2D0,0x2CC,0x2FF,0x2C9,0x2CD,0x307}}
+local function bed(c)
+ local ids=beds[c.pair]
+ if ids then for i,id in ipairs(ids)do if id==c.mid then return i end end end
+end
 M.RIM_H=5 -- the kerb
-M.SOIL_H=3 -- the soil inside
-M.FLOWER_H=6 -- a flower stands this far above the soil
 local info=setmetatable({},{__mode='k'})
 
 local function planterMid(c)
  if c.shape and c.shape.smallPlanter then return true end
- return c.pair==M.PAIR and (M.RIM[c.mid] or M.SOIL[c.mid]) and true or false
+ return bed(c)~=nil
 end
 M.owns=function(c)return planterMid(c)end
 
@@ -77,13 +79,13 @@ sampleRaw=function(ts,n,lx,ly)
   if green then return {gg>.68 and 9 or 7,over} end
   return {M.RIM_H,over}
  end
- local flower=(math.min(r,gg,b)>.9) or (r>.7 and gg<.47 and r-gg>.35)
- local h
- if M.RIM[n.mid] then h=M.RIM_H
- elseif green then h=M.SOIL_H
- elseif flower then h=M.SOIL_H+M.FLOWER_H
- else h=M.RIM_H end
- return {h,over}
+ local i=bed(n)
+ local dx=i%3==1 and lx or i%3==0 and 15-lx or 16
+ local dy=i<=3 and ly or i>=7 and 15-ly or 16
+ if dx+dy<9 then return nil end
+ if dx<8 or dy<(i>=7 and 12 or 8) then return {7,over} end
+ if green then return {7,over} end
+ return {r>.8 and 10 or 8,over}
 end
 
 function M.append(c,emit,emitOver,uvFor,cells)
@@ -107,6 +109,13 @@ function M.append(c,emit,emitOver,uvFor,cells)
  local function sub(uv,l,t,r,b)
   local function p(x,y)return {uv[1][1]+(uv[2][1]-uv[1][1])*x/16,uv[1][2]+(uv[3][2]-uv[1][2])*y/16}end
   return {p(l,t),p(r,t),p(r,b),p(l,b)}
+ end
+ local rim
+ if bed(c) then
+  local id=beds[c.pair][8]
+  local uv=uvFor(c.ts,id)
+  local layer=sampleRaw(c.ts,{mid=id,pair=c.pair},8,13)
+  rim={tex=sub(uv,8,13,9,14),out=layer[2] and emitOver or emit}
  end
  local cx0,cy0=(c.cx-g.minx)*16,(c.cy-g.miny)*16
  for y=math.max(0,cy0),math.min(H-1,cy0+15) do
@@ -134,6 +143,7 @@ function M.append(c,emit,emitOver,uvFor,cells)
       local out=q.over and emitOver or emit
       local wx,wz=ox+xx,oz+y
       local t=sub(uvq,q.lx,q.ly,q.lx+1,q.ly+1)
+      if rim and q.h==7 then t,out=rim.tex,rim.out end
       local hn=hgt(xx,y-1)
       if hn<q.h then out({{wx+1,q.h,wz},{wx,q.h,wz},{wx,hn,wz},{wx+1,hn,wz}},t,.55) end
       hn=hgt(xx,y+1)
