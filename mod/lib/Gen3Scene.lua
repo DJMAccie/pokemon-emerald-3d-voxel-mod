@@ -1048,6 +1048,34 @@ local function build(req,cache,previous)
    if not c.stageHidden and V.require('Gen3Fence').posts(c,function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);if overPosts then b.underSkip[#b.underSkip+1]=k end end,uvFor)==0 then
     V.require('Gen3Fence').extrude(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,shape.h or 6,shape.light)
    end
+  elseif shape.logPair then
+   -- Keep the wake on the water and bend just the bound logs over it.
+   local H=shape.h
+   plane(b.wv,b.wi,x,z,uv,.05-H)
+   local across=c.mid==0x250 or c.mid==0x251
+   local first,last=0,16
+   if c.mid==0x258 then first=1 elseif c.mid==0x260 then last=14 end
+   local function point(u,v,h)
+    local i,j=across and u or v,across and v or u
+    return {x+i,h-H,z+j},{uv[1][1]+(uv[2][1]-uv[1][1])*i/16,uv[1][2]+(uv[3][2]-uv[1][2])*j/16}
+   end
+   local function strip(a,b0,p,q,h,g,shade)
+    local A,U=point(a,p,h);local B,V=point(b0,p,h);local C,W=point(b0,q,g);local D,T=point(a,q,g)
+    if across then quad(b.v,b.i,{A,B,C,D},{U,V,W,T},shade)
+    else quad(b.v,b.i,{D,C,B,A},{T,W,V,U},shade) end
+   end
+   for i=0,1 do
+    local p=across and 3+i*8 or 2+i*8
+    local w=across and 3 or 4
+    strip(first,last,p,p+1,0,H,.72)
+    strip(first,last,p+1,p+w-1,H,H,1)
+    strip(first,last,p+w-1,p+w,H,0,.84)
+    for _,u in ipairs({first,last})do
+     local tip=u==first and u+.05 or u-.05
+     local A,U=point(tip,p,0);local B,V=point(tip,p+1,H);local C,W=point(tip,p+w-1,H);local D,T=point(tip,p+w,0)
+     quad(b.v,b.i,{A,B,C,D},{U,V,W,T},.64)
+    end
+   end
   elseif shape.kind=='pier' then
    local H=(shape.h or 16)-(c.base or 0)
    if shape.land then plane(b.v,b.i,x,z,uv,H-.3)

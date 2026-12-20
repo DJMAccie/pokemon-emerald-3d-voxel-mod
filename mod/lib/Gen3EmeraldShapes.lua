@@ -289,6 +289,9 @@ function M.of(primary,secondary,mid,behavior,collision)
  if type(mid)~='number' then return nil end
  if primary~='general' then return nil end
  if secondary=='inside_ship' then return nil end
+ if secondary=='pacifidlog' and (mid==0x250 or mid==0x251 or mid==0x258 or mid==0x260) then
+  return {kind='pier',logPair=true,h=2,reviewedSurface=true}
+ end
  local stoneSet=stones[mid<0x200 and primary or secondary]
  local stone=stoneSet and stoneSet[mid]
  if stone then
