@@ -81,7 +81,7 @@ function M.prepare(cells,regions,def)
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
   end
-  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (coast or c.collision==nil or c.collision==7) and not s.stones and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.bedPlanter and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
+  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (coast or c.collision==nil or c.collision==7) and not s.stones and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
    local mine=c.boundary and true or false
    if not mine then
     for _,r in ipairs(regions)do
@@ -98,7 +98,7 @@ function M.prepare(cells,regions,def)
    mass.blocksMass=true
    for _,m in ipairs(mass.members)do
     if not m.blocks then
-     if m.shape and m.shape.kind=='cliff' and m.ts and m.ts.midToSlot[m.mid] and not m.bedPlanter then m.blocks=true;M.count=M.count+1
+     if m.shape and m.shape.kind=='cliff' and m.ts and m.ts.midToSlot[m.mid] then m.blocks=true;M.count=M.count+1
      else m.blocksSkip=true;local o=m.object or m.objectTop;if o then o.merged=nil end end
     end
    end

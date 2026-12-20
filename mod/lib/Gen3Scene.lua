@@ -773,10 +773,8 @@ local function build(req,cache,previous)
   V.require('Gen3Cave').settle(def,cells)
  end
  mark('settle')
- local bedPlanter=V.require('Gen3Planter').prepare(cells,def);Budget.check()
  local masses=Mass.prepare(cells,Pairs.outdoor(def));Budget.check()
  M.massCount=#masses
- V.require('Gen3Planter').restore(bedPlanter)
  if Decks.MAPS[def.id or ''] then for _,c in pairs(cells)do c.mass=nil end end
  V.require('Gen3Blocks').objectRocks(masses)
  if def and (tonumber(def.mapType)==4 or tonumber(def.mapType)==9) and V.require('Gen3Blocks').pinned(def) then for _,c in pairs(cells)do if c.mass and not c.blocks and not c.looseStone then c.mass.blocksOwned=true end end end
@@ -899,8 +897,6 @@ local function build(req,cache,previous)
   if c.mass and c.mass.shore and Mass.usable(c.mass,cells) then
    shape={kind='cliff'}
    plane(b.wv,b.wi,x,z,uvFor(ts,c.mass.shore),.05)
-  elseif c.bedPlanter then
-   if not c.stageHidden then V.require('Gen3Planter').appendBed(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,function(p,t,sh)quad(b.cv,b.ci,p,t,sh)end,uvFor,cells)end
   elseif shape.kind=='deckFace' or shape.kind=='deckBack' or shape.kind=='deckMixed' or shape.kind=='deckFloor' or shape.kind=='deckEdge' or shape.kind=='deckHead' or shape.kind=='deckRamp' then
    if not c.stageHidden then Decks.append(def,c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,cells) end
   elseif c.stairs or shape.kind=='steps' or shape.kind=='ladder' then
