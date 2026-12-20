@@ -160,10 +160,12 @@ function M.looseStones(cells)
  end
  for _,c in pairs(cells)do
   -- Only the full desert boulder owns 090/092, also used by terrace corners.
-  if c.pair=='general__mauville' and c.mid==0x24B and not c.boundary then
+  local quad=c.pair=='general__mauville' and c.mid==0x24B and {0x24C,0x090,0x092}
+   or c.pair=='general__fortree' and c.mid==0x230 and {0x232,0x240,0x242}
+  if quad and not c.boundary then
    local x,y=c.cx,c.cy
    local e,s,se=cells[key(x+1,y)],cells[key(x,y+1)],cells[key(x+1,y+1)]
-   if e and e.mid==0x24C and s and s.mid==0x090 and se and se.mid==0x092
+   if e and e.mid==quad[1] and s and s.mid==quad[2] and se and se.mid==quad[3]
     and e.base==c.base and s.base==c.base and se.base==c.base and not (c.arrow or e.arrow or s.arrow or se.arrow) then
     for _,q in ipairs({c,e,s,se})do seen[q]=true;q.looseStone=true;q.floorHigh=nil end
    end

@@ -7,7 +7,7 @@ local M={}
 M.REPAINT_GROUND=8
 M.REPAINT_SHARE=.05
 
-M.MODELS={'frontier_gate','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
+M.MODELS={'frontier_gate','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
 M.FAMILY={pokemon_center=true,poke_mart=true,fortree_treehouse=true,sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true,pacifidlog_hut=true}
 -- Door and window variants of a house share its roof row: match that row only, and take the facade art from the map cells.
 M.LOOSE={sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true}
@@ -184,10 +184,12 @@ local function windowBays(m,p)
 end
 
 local pool={}
-local function model(name)
+local model
+function model(name)
  if loaded[name]==nil then
   local ok,m=pcall(V.data,'buildings/'..name)
   loaded[name]=ok and type(m)=='table' and m or false
+  if loaded[name] and m.like then local o=model(m.like);m.quads,m.closed=o.quads,o.closed end
   local d=loaded[name] and M.DEEPEN[name]
   if d then
    m.quads=deepen(m,d);m.y0=m.y0-d.rows
@@ -508,6 +510,14 @@ function M.prepare(cells,def,claim,regions)
      if c then c.mid=0x279 end
     end
    end
+   -- A sealed cave has plain rock where its arch opens later.
+   if m.mound then
+    local c=cells[(m.x0+dx+2)..':'..(m.y1+dy)]
+    if c and c.mid~=0x0A7 then
+     m.shut=m.shut or setmetatable({quads=m.closed},{__index=m})
+     body=m.shut
+    end
+   end
    local bld=claim(cells,{cx=m.x0+dx,cy=m.y0+dy,width=m.x1-m.x0+1,depth=m.y1-m.y0+1,name=kind,voxels=body,
     tiles=tiles})
    if bld then
@@ -561,6 +571,21 @@ function M.prepare(cells,def,claim,regions)
       local c=cells[x..':'..(bld.cy-1)]
       if c and c.mid==0x239 then c.shape={kind='shrub',height=10,ground=0x124,groundMid=0x124} end
      end
+    end
+    -- Under a mound lies plain ground: its own tiles are no rock of the map any more.
+    if m.mound then
+     bld.mound={}
+     for _,c in ipairs(bld.claimed)do c.shape={kind='flat',reviewedSurface=true};bld.mound[#bld.mound+1]=c end
+    end
+    -- The mound on its islet has the sea behind it, where its crown is drawn.
+    if name=='regi_mound_sea' then
+     for x=bld.cx,bld.cx+bld.width-1 do for y=bld.cy,bld.cy+1 do
+      local c=cells[x..':'..y]
+      if c and (y==bld.cy or x==bld.cx or x==bld.cx+bld.width-1) then c.mid=0x170;c.shape={kind='water',reviewedSurface=true};c.civic=nil;c.bldModel=nil end
+     end end
+     local kept={}
+     for _,c in ipairs(bld.claimed)do if c.bldModel then kept[#kept+1]=c end end
+     bld.claimed=kept
     end
     -- The wreck's cabin roof is drawn over the shallows behind it.
     if name=='abandoned_ship_wreck' then

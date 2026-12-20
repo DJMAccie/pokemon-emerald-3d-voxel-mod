@@ -632,6 +632,15 @@ local function build(req,cache,previous)
  M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3TreeStamps').claim(cells);Budget.check()
  Elevation.bind(cells,regions);Budget.check()
+ -- The drawn height of a sculpted mound is in its model: the ground below it runs level with its door step.
+ for _,bld in ipairs(bldModels)do if bld.mound then
+  local step=cells[(bld.cx+2)..':'..(bld.cy+bld.depth)]
+  for _,c in ipairs(bld.mound)do
+   local sea=c.shape.kind=='water'
+   local h=sea and 0 or (step and step.base or bld.groundHeight or 0)
+   c.base=h;c.floorHigh=nil;c.floor={height=h,cls=sea and 'WATER' or 'PLATEAU',layer=c.floor and c.floor.layer}
+  end
+ end end
  -- Roof filler is chosen before elevation binding. Sea cannot cover a raised yard.
  for _,c in pairs(cells)do
   if c.roofSea and c.floor and c.floor.height>0 then
