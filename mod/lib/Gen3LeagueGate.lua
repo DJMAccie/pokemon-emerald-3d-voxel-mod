@@ -12,11 +12,16 @@ M.POST_D=32.05
 
 function M.overArt(mid)return M.ROOF[mid] or mid==M.POST_W or mid==M.POST_E end
 function M.ground(c)
+ if c.shape.frontierArch then return 0x05E end
  if c.mid==M.FOOT then return M.GROUND end
  return c.mid
 end
 
 local function gate(c,cells)
+ if c.shape.frontierArch then
+  local n=cells[(c.cx+4)..":"..c.cy]
+  return c.mid==0x226 and n and n.mid==0x226 and c.cx+4 or nil
+ end
  if c.mid~=M.FOOT then return end
  local n=cells[c.cx..':'..(c.cy-1)]
  if not (n and n.mid==M.POST_W) then return end
@@ -28,9 +33,90 @@ local function gate(c,cells)
 end
 function M.owns(c,cells)return gate(c,cells)~=nil end
 
+-- Build the whole arch on the line through its two solid feet.
+local function frontier(c,solid,over,uvFor,roof)
+ local X,Z=c.cx*16+40,c.cy*16+8
+ local function point(x,y,z)return {X+x,y,Z+z} end
+ local function tex(mid,x,y)
+  local t=uvFor(c.ts,mid)
+  return {t[1][1]+(t[2][1]-t[1][1])*x/16,t[1][2]+(t[3][2]-t[1][2])*y/16}
+ end
+ local function stone(x,y)
+  local t=tex(0x226,x+.5,y+.5)
+  return {t,t,t,t}
+ end
+ local ink,blue,light,white=stone(6,15),stone(6,11),stone(4,2),stone(1,5)
+ local function tier(x,y,h,r,cut,t)
+  local a=r-cut
+  local p={{-a,-r},{a,-r},{r,-a},{r,a},{a,r},{-a,r},{-r,a},{-r,-a}}
+  for i,v in ipairs(p)do
+   local w=p[i%8+1]
+   local function at(q,b)return point(x+q[1],b,q[2])end
+   solid({at(v,y),at(w,y),at(w,y+h),at(v,y+h)},t,({.72,.8,.86,.96,1,.91,.78,.68})[i])
+   for _,b in ipairs({y,y+h})do
+    local m=point(x,b,0)
+    solid({m,at(v,b),at(w,b),m},t,b==y and .62 or 1)
+   end
+  end
+ end
+ for _,x in ipairs({-32,32})do
+  for _,s in ipairs({{0,1,8,1,ink},{1,7,8,1,blue},{8,1,8,1,ink},{9,2,7,1,white},
+   {11,3,6,2,blue},{14,1,6,2,ink},{15,27,5,3,light},{42,2,6,3,ink},{44,3,7,2,light},
+   {47,1,8,1,ink},{48,7,8,1,blue},{55,1,8,1,white}})do tier(x,unpack(s)) end
+ end
+ roof()
+ -- Elliptical stone courses with a recessed blue fascia and projecting cap.
+ local function band(a,b,r,s,h,k,d,t)
+  local function at(angle,R,H,z)return point(R*math.cos(angle),56+H*math.sin(angle),z)end
+  local function face(z)return {at(a,r,h,z),at(b,r,h,z),at(b,s,k,z),at(a,s,k,z)}end
+  local f,g=face(d),face(-d)
+  solid(f,t,1);solid(g,t,.8)
+  for i=1,4 do local j=i%4+1
+   solid({f[i],g[i],g[j],f[j]},t,i==1 and .57 or i==3 and .94 or .74)
+  end
+ end
+ for i=0,15 do
+  local a,b=i*math.pi/16,(i+1)*math.pi/16
+  band(a,b,24,25,11,12,8,ink)
+  band(a,b,25,33,12,20,7.8,blue)
+  band(a,b,33,34,20,21,8,ink)
+  band(a,b,34,40,21,27,9,light)
+  band(a+.016,b-.016,34.4,39.6,21.4,26.6,9.3,i%2==0 and white or light)
+ end
+ -- Follow the outline of the original crest on both faces.
+ local widths={2,4,5,6,7,7,7,8,8,9,9,10,11,11,12,12,12,11,11,10,9,8}
+ for y,w in ipairs(widths)do
+  local row=y+9
+  for _,z in ipairs({10,-10})do
+   for tx=-1,1 do
+    local l,r=math.max(-w,tx*16-8),math.min(w,tx*16+8)
+    if l<r then
+     local function uv(x,v)return tex((row<16 and 0x23D or 0x20C)+tx,x-tx*16+8,row%16+v)end
+     over({point(l,87-y,z),point(r,87-y,z),point(r,86-y,z),point(l,86-y,z)},
+      {uv(l,0),uv(r,0),uv(r,1),uv(l,1)},1)
+    end
+   end
+  end
+  for _,step in ipairs({-1,1})do
+   local n=widths[y+step] or 0
+   if w>n then
+    local h=(step<0 and 87 or 86)-y
+    for _,side in ipairs({-1,1})do
+     local a,b=side*n,side*w
+     solid({point(a,h,-10),point(b,h,-10),point(b,h,10),point(a,h,10)},ink,.86)
+    end
+   end
+  end
+  for _,x in ipairs({-w,w})do
+   solid({point(x,87-y,-10),point(x,87-y,10),point(x,86-y,10),point(x,86-y,-10)},ink,.86)
+  end
+ end
+end
+
 -- `roof`, when given, is called once: all quads after it are the roof, all before it the posts.
 function M.append(c,cells,solid,over,uvFor,roof)
  local xr=gate(c,cells);if not xr then return end
+ if c.shape.frontierArch then return frontier(c,solid,over,uvFor,roof) end
  local xl,yf=c.cx,c.cy
  local W=(xr-xl+1)*16
  local X0,Z0=xl*16,(yf-4)*16 -- the drawing's origin (roof's top row)

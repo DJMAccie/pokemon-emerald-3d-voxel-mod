@@ -14,12 +14,11 @@ M.HEDGE_JOIN=6 -- widest gap of ground, in pixels, filled between two hedges acr
 M.SKIP={['general__fortree']=true,
  ['general__battle_frontier']=true,['general__battle_palace']=true}
 
-M.ARCH={['general__battle_frontier_outside_west']={[0x20B]=true,[0x20C]=true,[0x20D]=true,[0x20E]=true,[0x20F]=true,
- [0x213]=true,[0x214]=true,[0x215]=true,[0x216]=true,[0x217]=true,[0x23C]=true,[0x23D]=true,[0x23E]=true},
+M.ARCH={
  -- the East gate (navy roof on four tan posts, x36-42 y36-39): its over-layer tiles
  ['general__battle_frontier_outside_east']={[0x263]=true,[0x264]=true,[0x265]=true,[0x268]=true,[0x269]=true,[0x26C]=true,
  [0x270]=true,[0x271]=true,[0x272]=true,[0x273]=true,[0x274]=true,[0x278]=true,[0x279]=true,[0x27B]=true,[0x27C]=true}}
-M.ARCH_GROUPS={['general__battle_frontier_outside_west']={{top=46,x0=23},{top=51,x0=23},{top=56,x0=23}},
+M.ARCH_GROUPS={
  ['general__battle_frontier_outside_east']={{top=36,x0=36,h=4,extra=0,H0=65,roofY=28,roofDepth=20,spanDepth=6,postDepth=6,pillars={}}}}
 M.ARCH_W,M.ARCH_H=7,3
 M.ARCH_SHAFT={37,38,39}
