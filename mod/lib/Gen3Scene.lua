@@ -1166,13 +1166,13 @@ local function build(req,cache,previous)
       local u,v=puv[1][1]+(puv[3][1]-puv[1][1])*(shape.post[2]+.5)/16,puv[1][2]+(puv[3][2]-puv[1][2])*(shape.post[3]+.5)/16
       local t={{u,v},{u,v},{u,v},{u,v}}
       local low=-(c.base or 0)
-      for _,pxl in ipairs(shape.posts or {9})do
+      for _,pxl in ipairs(shape.posts or {9})do if wood[11*16+pxl+1] then
        local x0,x1,z0,z1=x+pxl,x+pxl+3,z+10,z+13
        quad(b.v,b.i,{{x0,y0,z1},{x1,y0,z1},{x1,low,z1},{x0,low,z1}},t,.9)
        quad(b.v,b.i,{{x1,y0,z0},{x0,y0,z0},{x0,low,z0},{x1,low,z0}},t,.6)
        quad(b.v,b.i,{{x0,y0,z0},{x0,y0,z1},{x0,low,z1},{x0,low,z0}},t,.7)
        quad(b.v,b.i,{{x1,y0,z1},{x1,y0,z0},{x1,low,z0},{x1,low,z1}},t,.8)
-      end
+      end end
      end
     end
    end
