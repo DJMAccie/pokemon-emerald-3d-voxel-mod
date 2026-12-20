@@ -292,6 +292,10 @@ function M.of(primary,secondary,mid,behavior,collision)
  if type(mid)~='number' then return nil end
  if primary~='general' then return nil end
  if secondary=='inside_ship' then return nil end
+ -- Surfable below the timber span. The bridge layer supplies the water beneath it.
+ if secondary=='cave' and ((mid>=0x393 and mid<=0x395) or (mid>=0x39B and mid<=0x39D)) then
+  return {kind='flat',reviewedSurface=true}
+ end
  if secondary=='battle_frontier_outside_west' and ((mid>=0x20B and mid<=0x20F) or (mid>=0x213 and mid<=0x217)
   or (mid>=0x23C and mid<=0x23E) or mid==0x21E or mid==0x226) then
   return {kind='flat',reviewedSurface=true,leagueGate=true,frontierArch=true}
