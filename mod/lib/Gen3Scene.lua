@@ -611,7 +611,7 @@ local function build(req,cache,previous)
   end
  end
  -- Continue the marked rock band behind the raised roof.
- for _,bld in ipairs(bldModels)do if bld.name=='weather_institute' then
+ for _,bld in ipairs(bldModels)do if bld.name=='weather_institute' or bld.name=='b154_battlefrontier_rankinghall' then
   for _,c in ipairs(bld.claimed)do if c.floor and c.floor.dir=='N' then
    c.civic=nil;c.bldModel=nil;if c.mid>=0x200 then c.mid=0x0A9;c.shape={kind='cliff',height=32,ground=1,cap=0x071,side=0x0A9} end
   end end
