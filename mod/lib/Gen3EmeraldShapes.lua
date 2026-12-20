@@ -268,7 +268,7 @@ for fam,t in pairs(FALLARBOR_TREES)do
  for _,m in ipairs(t.roots)do P[m]='ftree:'..fam..':root' end
  for _,m in ipairs(t.parts)do P[m]='ftree:'..fam..':part' end
 end
-PINS.battle_frontier_outside_east={[0x202]='shrub'}
+PINS.battle_frontier_outside_east={[0x202]='shrub',[0x203]='shrub'}
 PINS.ever_grande={}
 for _,mid in ipairs({0x220,0x23B,0x23F})do PINS.ever_grande[mid]='shrub' end
 for _,mid in ipairs({0x232,0x233,0x234,0x235,0x236,0x237,0x23A,0x263,0x273})do PINS.ever_grande[mid]='stoneRail' end
