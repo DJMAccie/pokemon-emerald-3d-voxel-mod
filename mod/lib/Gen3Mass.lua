@@ -164,13 +164,18 @@ local motifs={
   {{0x15E,0x15F},{0x166,0x167},{0x16E,0x16F}},
   {{0x15E,0x157,0x15F},{0x166,0xDF,0xBF,0x15F},{0x16E,0x79,0x79,0x16F}}},
  [0x172]={
-  {{0x172,0x17B,0x174},{0x17A,0x71,0x17C},{0x182,0x79,0x184}},
-  {{0x172,0x17B,0x17B,0x174},{0x17A,0x71,0x71,0x17C},{0x182,0x79,0x79,0x184}},
   {{0,0x172,0x174},{0x172,0xB4,0x17C},{0x182,0x79,0x184}}},
  [0x175]={
-  {{0x175,0x17B,0x176},{0x17A,0x71,0x17C},{0x182,0x79,0x184}},
   {{0,0x175,0x17B,0x17B,0x176},{0x175,0xB4,0x71,0x71,0xB4,0x176},{0x182,0x79,0x79,0x79,0x79,0x184}}}
 }
+-- Both sea cap pairs frame the same one- or two-cell enclosed rock centre.
+for _,left in ipairs({0x172,0x175})do
+ local right=left==0x172 and 0x174 or 0x176
+ local list=motifs[left]
+ list[#list+1]={{left,0x17B,right},{0x17A,0x71,0x17C},{0x182,0x79,0x184}}
+ list[#list+1]={{left,0x17B,0x17B,right},{0x17A,0x71,0x71,0x17C},{0x182,0x79,0x79,0x184}}
+ list[#list+1]={{left,0x17B,right},{0x17A,0x71,0x17C},{0x17A,0x71,0x17C},{0x182,0x79,0x184}}
+end
 local function motif(cells,c,rows,seen)
  local x,y=c.cx-(rows[1][1]==0 and 1 or 0),c.cy
  local members,water={},nil
@@ -188,7 +193,7 @@ local function motif(cells,c,rows,seen)
  end end end
  if not water or not c.ts.midToSlot[water] then return end
  local mass={members=members,x0=x,y0=y,x1=x+#rows[#rows]-1,y1=y+#rows-1,ts=c.ts,owner=c,
-  propRock=true,boulder=true,shore=water,groundMid=water,groundWater=true,foot=0}
+  enclosed=rows[2][2]==0x71 and rows[2][1]==0x17A,propRock=true,boulder=true,shore=water,groundMid=water,groundWater=true,foot=0}
  local B=V.require('Gen3Blocks')
  for _,m in ipairs(members)do
   seen[m]=true;m.mass=mass
@@ -495,7 +500,7 @@ local function extractDomes(mass,cells)
     end
     mass.foam=keep
    end
-   if mass.shore and W>32 then
+   if mass.shore and W>32 and not mass.enclosed then
     -- Overlap adjoining crowns by half a tile on each side.
     local count=math.ceil(W/32)
     for i=1,count do
@@ -595,9 +600,16 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
   end
   local C,R,D,Y=ox+cx+(c-cx)*squeeze,r*squeeze,depth*crown,base+math.max(0,up)
   if mass.shore and tall>36 then
+   if mass.enclosed then D=D*math.min(1,mass.H/W);Y=base+(Y-base)*math.min(1,48/tall) end
    local h=up/tall
    local taper=1-.27*h*h
    C=C+1.6*math.sin(5*h);R=R*taper;D=D*taper
+  end
+  -- The open centre tile supports actors at their feet on the first enclosing ring.
+  if mass.enclosed and R>0 and D>0 then
+   for _,m in ipairs(mass.members)do
+    if m.mid==0x71 and not m.rockSupport and ((m.cx*16+8-C)/R)^2+((m.cy*16+16-zc)/D)^2<=1 then m.rockSupport=Y end
+   end
   end
   local g={}
   for side=1,4 do

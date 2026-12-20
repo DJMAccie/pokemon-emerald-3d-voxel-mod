@@ -2433,8 +2433,9 @@ function M.groundAt(x,z,elev)
  for _,r in ipairs(cache.floorRegions or {})do
   local lx,lz=x-r.x*16,z-r.y*16
   if lx>=0 and lz>=0 and lx<r.w*16 and lz<r.h*16 then
+   local dc=cache.cells and cache.cells[(r.x+math.floor(lx/16))..':'..(r.y+math.floor(lz/16))]
+   if dc and dc.rockSupport then return dc.rockSupport end
    if elev==3 or elev==1 then
-    local dc=cache.cells and cache.cells[(r.x+math.floor(lx/16))..':'..(r.y+math.floor(lz/16))]
     if dc and dc.shape and dc.shape.cyclingRoad=='deck' then return r.floorOffset or 0 end
    end
    return V.require('TerrainLevels').at(r.floorField,lx,lz)+(r.floorOffset or 0)
