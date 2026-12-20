@@ -19,7 +19,7 @@ M.BLOCKED_MARK_REACH=8
 M.TREE_SETTLE={EM_ROUTE120={{35,38,85,86,0},{34,34,85,86,1}},EM_ROUTE111={{12,12,131,131,1}}}
 M.BLOCKED_WATER=true
 M.WATER_LEGS={fortree={[0x0F5]=true,[0x0F8]=true,[0x0F9]=true,[0x0FA]=true,[0x0FC]=true}}
-M.WATER_DECKS={fortree={[0x0ED]=true,[0x0F0]=true,[0x0F1]=true,[0x0F2]=true,[0x0FB]=true,[0x0E8]=true,[0x0EC]=true,[0x0F3]=true,[0x0F4]=true,[0x0F7]=true,[0x0FD]=true}}
+M.WATER_DECKS={fortree={[0x0ED]=true,[0x0F0]=true,[0x0F1]=true,[0x0F2]=true,[0x0FB]=true,[0x0EC]=true,[0x0F3]=true,[0x0F4]=true,[0x0F7]=true,[0x0FD]=true}}
 -- The tile in front of a cave's light mat: a warp row, or the surfed exit of Scorched Slab (283).
 function M.isExit(c)return c.collision==114 or (c.mid==0x283 and c.pair=='general__cave') end
 -- A mat in a higher wall (Sky Pillar, 64) stays on top: a notch that deep makes the camera look through the slot.
@@ -115,7 +115,7 @@ function M.field(def)
  local behaviors=require('src.core.game3.scripting.interaction_scripts').behaviors[l.pair]or{}
  local spec=Pairs.resolve(l.pair,require('src.import.gba.versions').TILESET_PAIRS)
  local shapes=V.require('Gen3TileShape')
- local drawn=M.PINS_ON and not M.PIN_SKIP[def.id] and PinData and PinData.MAPS[def.id]
+ local drawn=M.PINS_ON and not M.PIN_SKIP[def.id] and PinData and PinData.of(def)
  if drawn and drawn.cells then
   assert(l.width>=drawn.w and l.width<=drawn.w+1 and l.height>=drawn.h and l.height<=drawn.h+1,'Height-map dimensions disagree with '..def.id)
   local f={width=l.width,height=l.height,cells={},groups={},flights={},conflicts={},classes={},signature=signature}
@@ -126,6 +126,14 @@ function M.field(def)
    local zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k]
    local alt=M.ALT_PINS[def.id];if alt and x>=alt[1] and x<=alt[3] and y>=alt[2] and y<=alt[4] and ((l.overrides or {})[y*1024+x]~=nil)~=alt[5] then k=(alt[1]-1)..':'..math.min(y,drawn.h-1);zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k] end
    local h=zi and drawn[zi][3]*M.PIN_PX or a and (a.lo+a.hi)*M.PIN_PX/2 or 0
+   -- Drawings omit partition cells. Seat each wall on the landing in front of its bottom row.
+   local recipe=type(byMap)=='table' and byMap[raw.mid]
+   if not (zi or a) and type(recipe)=='table' and recipe.wallFoot and raw.coll==7 then
+    for _,d in ipairs({{0,1},{0,2},{1,0},{-1,0},{0,-1}})do
+     local foot=drawn.cells[(x+d[1])..':'..(y+d[2])]
+     if foot then h=drawn[foot][3]*M.PIN_PX;break end
+    end
+   end
    -- Open sea padding outside the heightmap drawing must stay at sea level, not inherit the edge rock height.
    if raw.coll==255 and raw.mid==0x170 and (x>=drawn.w or y>=drawn.h) and spec.primary=='general' then h=0 end
    local shape=shapes.of(spec.primary,spec.secondary,raw.mid,behaviors[raw.mid],raw.coll)

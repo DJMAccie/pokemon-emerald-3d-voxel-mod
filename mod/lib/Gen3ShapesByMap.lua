@@ -15,6 +15,11 @@ do
  for _,m in ipairs({0x2E0,0x221,0x2C3,0x2C4,0x2C5,0x2CB,0x2CC,0x2CD,0x2B3,0x2B4,0x2B5,0x2BB,0x2BC,0x2BD,0x2D4,0x2D5,0x223,0x224})do
   R[m]={kind='roomWall',ground=0x228} end
  for _,id in ipairs({'EM_AQUA_HIDEOUT_1F','EM_AQUA_HIDEOUT_B1F','EM_AQUA_HIDEOUT_B2F'})do shapes[id]=R end
+ -- The alternate hideouts share the dividers, with exposed wall courses flanking the stairs.
+ local alt={}
+ for m,r in pairs(R)do alt[m]={kind=r.kind,ground=r.ground,wallFoot=true} end
+ for _,m in ipairs({0x378,0x379,0x37A,0x2E3})do alt[m]={kind='roomWall',ground=0x228,wallFoot=true,tall=true} end
+ for i=1,3 do shapes['EM_AQUA_HIDEOUT_UNUSED_RUBY_MAP'..i]=alt end
 end
 do
  local W,E={},{}
@@ -69,7 +74,8 @@ do
  local R={}
  for _,m in ipairs({0x17A,0x17C,0x17D,0x17E,0x182,0x184,0x0F5,0x0F8,0x0F9,0x0FA,0x0FC,0x2C3})do R[m]={kind='flat',reviewedSurface=true,river=true} end
  for _,m in ipairs({0x210,0x218,0x213,0x21B})do R[m]={kind='flat',reviewedSurface=true,underWater=0x206} end
- for _,m in ipairs({0x0ED,0x0F0,0x0F1,0x0F2,0x0FB,0x0E8,0x0EC,0x0F3,0x0F4,0x0F7,0x0FD})do R[m]={kind='flat',reviewedSurface=true,underWater=0x206,planks=.7} end
+ for _,m in ipairs({0x0ED,0x0F0,0x0F1,0x0F2,0x0FB,0x0EC,0x0F3,0x0F4,0x0F7,0x0FD})do R[m]={kind='flat',reviewedSurface=true,underWater=0x206,planks=.68} end
+ R[0x0E8]={kind='steps',down=true,reviewedSurface=true}
  -- The bridge spans both banks as well as the river. These tile variants cover land.
  for _,mid in ipairs({0x211,0x214,0x215,0x219,0x21C,0x21D})do
   R[mid]={kind='flat',reviewedSurface=true,underGrass=true}
@@ -250,6 +256,7 @@ shapes.EM_EVER_GRANDE_CITY_CHAMPIONS_ROOM={at=V.require('Gen3OctaHall').shape}
 do
  local w={kind='roomWall',ground=0x265,tall=true,trimTop=8}
  shapes.EM_BATTLE_FRONTIER_BATTLE_TOWER_ELEVATOR={at=function(cx,cy)if cy<=2 then return w end end}
+ shapes.EM_TRAINER_HILL_ELEVATOR=shapes.EM_BATTLE_FRONTIER_BATTLE_TOWER_ELEVATOR
 end
 do
  local wall={kind='roomWall',ground=0x201,tall=true,sideArt=true}
@@ -276,6 +283,7 @@ end
 local M={shapes=shapes,rooms={
  EM_BATTLE_FRONTIER_BATTLE_FACTORY_BATTLE_ROOM={back=2},
  EM_BATTLE_FRONTIER_BATTLE_TOWER_ELEVATOR={back=3,height=44},
+ EM_TRAINER_HILL_ELEVATOR={back=3,height=44},
  EM_BATTLE_FRONTIER_BATTLE_FACTORY_PRE_BATTLE_ROOM={back=4,height=100},
 }}
 return M

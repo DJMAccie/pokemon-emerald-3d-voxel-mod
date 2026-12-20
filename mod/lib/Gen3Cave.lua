@@ -283,6 +283,13 @@ M.PIT={general__pacifidlog={[0x238]=1,[0x239]=1,[0x23A]=1,[0x240]=1,[0x241]=1,[0
 M.BOULDER={general__pacifidlog={[0x207]=1,[0x20F]=1,[0x217]=1,[0x21F]=1}}
 M.CAP={general__pacifidlog={[0x23C]=1}}
 M.BOULDER_FLOOR={general__pacifidlog={[0x207]=0x235,[0x20F]=0x234,[0x217]=0x234,[0x21F]=0x234}}
+M.CRACKED={general__pacifidlog={[0x236]=0x234}}
+-- The floor tile on the side of a drop: a stone or a crack lies on the floor, it does not run down the wall.
+function M.dropFloor(c)
+ local s,t=c.shape,M.CRACKED[c.pair]
+ if t and t[c.mid] then return t[c.mid] end
+ if s.kind=='rock' and (s.stoneMask or s.floorTile) and not s.wet and not s.seaRock and type(s.ground)=='number' then return s.ground end
+end
 M.UNDERWATER_MAXH=16
 local baseMaxh
 -- A dark cave before Flash: a soft pool of light round the player, black beyond it. Flash widens the pool while it plays.

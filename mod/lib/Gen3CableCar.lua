@@ -1,4 +1,4 @@
--- The Mt
+-- Cable and pylons between Route 112 and Mt. Chimney.
 local M={}
 
 local function set(t)local s={};for _,v in ipairs(t)do s[v]=true end;return s end
@@ -16,9 +16,7 @@ M.MAPS={
   beyond='level'},
  EM_ROUTE112={
   pylons={{24,26,24,9},{12,21,19,1},{4,17,15,9}},
-  -- station west wall (x 432) -> pylon 24 -> pylon 12 -> off the north-west edge
-  line={{432,396.5,1},{392,396.5,1},{200,307.5,2},{0,214.8,2},{-320,66.5,2}},
-  beyond='climb'},
+  stationX=432,exitX=-320,beyond='climb'},
 }
 
 local function sub(uv,x0,y0,x1,y1)
@@ -40,7 +38,12 @@ local function owned(mapId,c)
 end
 function M.owns(mapId,c)return owned(mapId,c)~=nil end
 
-function M.append(mapId,c,quad,uvFor)
+local function poleHead(q)
+ local z=q[2]*16+M.FOOT_ROWS-1
+ return z,z-(q[3]*16+q[4])
+end
+
+function M.append(mapId,c,quad,uvFor,field)
  local m,p,cable=owned(mapId,c);if not m then return end
  local uv=uvFor(c.ts,M.POLE_MID);if not uv then return end
  local function box(x0,y0,z0,x1,y1,z1,t)
@@ -52,8 +55,7 @@ function M.append(mapId,c,quad,uvFor)
  end
  local function pylon(q)
   local x0=q[1]*16
-  local zb=q[2]*16+M.FOOT_ROWS-1 -- depth of the foot
-  local top=zb-(q[3]*16+q[4]) -- height of the head's top row
+  local zb,top=poleHead(q)
   local pole=sub(uv,4,5,12,6) -- the pole's own row, repeated up it
   box(x0+4,0,zb-8,x0+12,top-7,zb,pole)
   box(x0,top-7,zb-7,x0+16,top,zb,sub(uv,5,2,11,3))
@@ -61,29 +63,31 @@ function M.append(mapId,c,quad,uvFor)
  end
  pylon(p)
  if not cable then return end
- local depthOf={}
- for i,q in ipairs(m.pylons)do depthOf[i]=q[2]*16+M.FOOT_ROWS-1 end
  local pts={}
- for i,s in ipairs(m.line)do
-  pts[i]={s[1],s[2],depthOf[s[3]]}
- end
- local last=m.pylons[#m.pylons]
- local lastX=last[1]*16+8
- local hLevel
- for i,pt in ipairs(pts)do
-  local h=pt[3]-pt[2]
-  local beyond=(m.beyond=='level' and pt[1]>lastX+1) or false
-  if beyond then
-   hLevel=hLevel or (pts[i-1][3]-pts[i-1][2])
-   h=hLevel;pt[3]=pt[2]+h
+ if m.beyond=='climb' then
+  -- The wire rises with its first pole. Read the other heights even outside the loaded view.
+  local origin=c.floor and c.floor.height or c.base or 0
+  for i,q in ipairs(m.pylons)do
+   local foot=field and field.cells[q[1]..':'..q[2]]
+   local z,top=poleHead(q)
+   local y=top-3.5+(foot and foot.height or origin)-origin
+   if i==1 then pts[1]={m.stationX,y,z-3.5} end
+   pts[i+1]={q[1]*16+8,y,z-3.5}
   end
-  pt[4]=h
+  -- Continue the last span past the map edge.
+  local a,b=pts[#pts-1],pts[#pts]
+  local t=(m.exitX-b[1])/(b[1]-a[1])
+  pts[#pts+1]={m.exitX,b[2]+t*(b[2]-a[2]),b[3]+t*(b[3]-a[3])}
+ else
+  local z=poleHead(p)
+  local h=z-m.line[1][2]
+  for i,s in ipairs(m.line)do pts[i]={s[1],h,s[2]+h} end
  end
  local strand=sub(uv,4,14,5,15) -- the grey cable
  local edge=sub(uv,4,1,5,2) -- its dark outline
  local function ribbon(a,b,dy,t)
-  local ax,ay,az=a[1],a[4]+dy,a[3]
-  local bx,by,bz=b[1],b[4]+dy,b[3]
+  local ax,ay,az=a[1],a[2]+dy,a[3]
+  local bx,by,bz=b[1],b[2]+dy,b[3]
   quad({{ax,ay+1,az-.5},{bx,by+1,bz-.5},{bx,by+1,bz+.5},{ax,ay+1,az+.5}},t,1)
   quad({{ax,ay,az+.5},{bx,by,bz+.5},{bx,by,bz-.5},{ax,ay,az-.5}},t,.6)
   quad({{ax,ay,az+.5},{ax,ay+1,az+.5},{bx,by+1,bz+.5},{bx,by,bz+.5}},t,.85)

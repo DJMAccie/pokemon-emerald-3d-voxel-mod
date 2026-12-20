@@ -19,7 +19,7 @@ local besideHeight
 
 function M.pinned(def)
  local E=V.require('Gen3Elevation')
- return M.enabled and E.BLOCKS_ON and E.PINS_ON and def and def.id and not E.PIN_SKIP[def.id] and PinData and PinData.MAPS[def.id] and true or false
+ return M.enabled and E.BLOCKS_ON and E.PINS_ON and def and def.id and not E.PIN_SKIP[def.id] and PinData and PinData.of(def) and true or false
 end
 
 -- The sandy corners around a secret-base ledge belong to its rim, even when pinned as objects.
@@ -71,8 +71,11 @@ function M.prepare(cells,regions,def)
  local cave=V.require('Gen3Rock').isCave(def)
  for _,c in pairs(cells)do
   local s=c.shape
-  -- A coastal ramp drawn over 170 continues the adjoining rock into the sea.
-  local coast=c.mid==0x170 and c.pair=='general__mossdeep' and c.floor and c.floor.dir and s and s.kind=='water'
+  -- Raised shore caps and ramped water belong to the rock, so their painted foam stays at sea level.
+  local coast=c.floor and s and (
+   (s.kind=='water' and c.floor.dir and ((c.mid==0x170 and c.pair=='general__mossdeep')
+    or (c.mid==0x2CB and c.pair=='general__lilycove' and c.collision==7)))
+   or (s.kind=='flat' and c.primary=='general' and (c.mid==0x15E or c.mid==0x15F) and c.collision==7 and (c.floor.height or 0)>0))
   if coast then
    c.mid=0x075;s={kind='cliff',cap=0x071,side=0x075};c.shape=s
   end
@@ -294,7 +297,7 @@ function M.arrowRamps(cells,regions)
  local n,px=0,V.require('Gen3Elevation').PIN_PX
  for _,c in pairs(cells)do c.hmap=nil;if c.arrow then c.arrow=nil;c.ramp=nil end end
  for _,r in ipairs(regions)do
-  local p=r.def and M.pinned(r.def) and PinData.MAPS[r.def.id]
+  local p=r.def and M.pinned(r.def) and PinData.of(r.def)
   if p and p.arrows then
    local off=r.floorOffset or 0
    for ly=0,r.h-1 do Budget.check();for lx=0,r.w-1 do
@@ -593,11 +596,15 @@ end
 M.CAVE_TOP={general__cave=0x201,general__meteor_falls=0x201,general__mirage_tower=0x201,general__rusturf_tunnel=0x201}
 -- Navel Rock: the yellow pinnacle and the green mountain round it each keep their own floor and wall art.
 local NAVEL_SIDE={[0x370]=true,[0x372]=true,[0x393]=true,[0x394]=true}
+-- Dark green rock edges and the painted ladder head belong on neither the lid nor the upright wall.
+local NAVEL_BASIN={[0x346]=true,[0x347]=true,[0x35B]=true,[0x35D]=true,[0x363]=true,[0x364]=true,[0x365]=true,
+ [0x36B]=true,[0x36C]=true,[0x36D]=true,[0x373]=true,[0x374]=true,[0x383]=true,[0x388]=true,[0x38A]=true}
 local function navelRock(c)
  if c.pair~='general__navel_rock' then return end
  local m=c.mid or 0
  if m<0x33C or (m>=0x350 and m<=0x35A) or NAVEL_SIDE[m] then return 0x211,0x219 end
- if m>=0x343 and m<=0x365 then return 0x34C,0x35C end
+ if NAVEL_BASIN[m] then return 0x364,0x36C end
+ if (m>=0x343 and m<=0x365) or m==0x3A0 or m==0x3A2 or m==0x3B8 or m==0x3BA then return 0x34C,0x35C end
 end
 local function caveTop(c)
  local m=c.mid or 0
@@ -633,7 +640,13 @@ local function faceLike(ts,mid,st)
  return l and l<=st.topLum-M.TOP_LUM or false
 end
 M.FACE_REACH=3
-local function faceMid(c,cells)
+-- Cave rock drawn beside water carries a wet rim in its tile. Each has a dry twin with the same rock: the wall wears that.
+local DRY={[0x210]={0x25B,0x27A,0x2A3,0x343},[0x212]={0x25D,0x27C,0x2A5,0x392},[0x218]={0x263,0x2AB,0x2B3},[0x219]={0x264,0x2AC,0x2B4},
+ [0x21A]={0x265,0x2AD,0x2B5},[0x220]={0x26A,0x26D,0x272,0x354,0x35C},[0x222]={0x26C,0x26F,0x274,0x356,0x35E}}
+-- The right door jamb carries four black pixels of the opening. Mirroring it paints a slit in the next corner.
+M.DRY_FACE={[0x215]=0x219,[0x307]=0x2F9}
+for dry,t in pairs(DRY)do for _,m in ipairs(t)do M.DRY_FACE[m]=dry end end
+local function rawFaceMid(c,cells)
  local Rock=V.require('Gen3Rock')
  local forced=Rock.FACE_TILE[Rock.mapId or '']
  if forced and c.ts.midToSlot[forced] then return forced end
@@ -651,7 +664,7 @@ local function faceMid(c,cells)
      local n=cells[key(q.cx+d[1],q.cy+d[2])]
      if n and not seen[n] and n.blocks and n.ts==c.ts and (not mass or n.mass==mass) then
       seen[n]=true;nxt[#nxt+1]=n
-      if faceLike(n.ts,n.mid,st) then votes[n.mid]=(votes[n.mid] or 0)+1;if votes[n.mid]>bn or (votes[n.mid]==bn and n.mid<best) then best,bn=n.mid,votes[n.mid] end end
+      if faceLike(n.ts,n.mid,st) and not darkHole(n.ts,n.mid) then votes[n.mid]=(votes[n.mid] or 0)+1;if votes[n.mid]>bn or (votes[n.mid]==bn and n.mid<best) then best,bn=n.mid,votes[n.mid] end end
      end
     end
    end
@@ -667,6 +680,11 @@ local function faceMid(c,cells)
   if mass and mass.blocksFace then return mass.blocksFace end
  end
  return c.mid
+end
+local function faceMid(c,cells)
+ local m=rawFaceMid(c,cells)
+ local dry=c.pair=='general__cave' and M.DRY_FACE[m]
+ return dry and c.ts.midToSlot[dry] and dry or m
 end
 -- A grass floor tile: most of its pixels are green. Its drop to lower ground is rock, never grass.
 function M.grassTop(ts,mid)
@@ -782,8 +800,8 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
     if n and not seen[n] then
      seen[n]=true
      if n.blocks and n.ts and n.mid and not n.boundary and nv<M.LEDGE_VOTES then
-      local fm=lid and n.mid or faceMid(n,cells);ts=ts or n.ts
-      if n.ts==ts then votes[fm]=(votes[fm] or 0)+1;nv=nv+1 end
+      local fm=n.shape and n.shape.coastalRidge and (lid and 0x071 or 0x0A9) or (lid and n.mid or faceMid(n,cells));ts=ts or n.ts
+      if n.ts==ts and (lid or not darkHole(ts,fm)) then votes[fm]=(votes[fm] or 0)+1;nv=nv+1 end
      end
      nxt[#nxt+1]=n
     end
@@ -800,7 +818,13 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   end
   if best then break end
  end
+ if not lid and (best==0x072 or best==0x073) and c.primary=='general' then best,ts=0x0A9,c.ts end -- the side of a cliff seen from above makes stripes on a wall
  if best==0x1A0 and c.pair=='general__fallarbor' then best,ts=lid and 0x071 or 0x0A9,c.ts end
+ -- Volcanic edge tiles have a red corner that repeats down the face of every terrace.
+ if best and c.pair=='general__lavaridge' and ((best>=0x268 and best<=0x27F) or best==0x30E or best==0x316) then
+  local m=lid and 0x271 or 0x27A
+  if c.ts and c.ts.midToSlot[m] then best,ts=m,c.ts end
+ end
  if best and shoreArt(c,best) then best=lid and 0x071 or 0x0A9;ts=c.ts end
  if not best and c.primary=='general' and c.ts then
   local fb=c.pair=='general__fallarbor' and (lid and 0x241 or 0x264)
@@ -1067,6 +1091,9 @@ local function cliffArt(c)
    and ((m>=0x2A8 and m<=0x2BA) or (m>=0x338 and m<=0x33A) or (m>=0x340 and m<=0x34F)) then
   return 0x2B1,0x349
  end
+ if c.pair=='general__lavaridge' and
+   ((c.shape.kind=='caveWall' and (m==0x27B or m==0x27C or m==0x30A or m==0x30B or m==0x312 or m==0x313))
+    or (c.shape.kind=='cliff' and (m==0x30C or m==0x30E or m==0x30F))) then return 0x271,0x27A,0x30F end
  if c.shape.kind~='cliff' then return end
  if c.pair=='general__fallarbor' and (m==0x2C2 or m==0x2C3) then return 0x269,0x269 end
  if c.pair=='general__fallarbor' and
@@ -1078,14 +1105,26 @@ local function cliffArt(c)
  if c.pair=='general__fallarbor' and (m==0x201 or m==0x202 or m==0x203 or m==0x209 or m==0x20B or m==0x211 or m==0x213) then return 0x071,0x0A9,0x07C end
  if m>=0x068 and m<=0x06D or m>=0x070 and m<=0x07D or m>=0x080 and m<=0x082
    or m>=0x088 and m<=0x08C or m>=0x090 and m<=0x094 or m==0x09B or m==0x09C
-   or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or c.shape.coastalRidge then
+   or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or m==0x0BF or m==0x0EF or c.shape.coastalRidge then
   return 0x071,0x0A9,0x07C
  end
 end
 local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
+ -- Deep-water corners carry a diagonal of the trench. Keep it off the flat ledge above the trench.
+ if c.pair=='general__underwater' and c.shape.kind=='caveWall' and (c.mid==0x229 or c.mid==0x260 or c.mid==0x261) then
+  return uvFor(c.ts,0x213) or lid,uvFor(c.ts,0x21E) or faceUV
+ end
+ -- Seafloor Cavern shares its tileset with the town. Its dark side rocks resemble openings.
+ if c.pair=='general__pacifidlog' and not c.doorArch then
+  local m=c.mid
+  if (c.shape.kind=='caveWall' and m~=0x288 and m~=0x289 and m~=0x28A and m~=0x290 and m~=0x292)
+    or (c.shape.kind=='cliff' and (m==0x276 or m==0x27E or m==0x293 or m==0x294)) then
+   return uvFor(c.ts,0x279) or lid,uvFor(c.ts,0x281) or faceUV
+  end
+ end
  local top,wall=navelRock(c)
- if top and c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) then
+ if top and c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (top~=0x364 and c.ts and darkHole(c.ts,c.mid))) then
   return uvFor(c.ts,top) or lid,uvFor(c.ts,wall) or faceUV
  end
  if c.floor and c.floor.object and sandEnd(c,cells) then
@@ -1108,7 +1147,9 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
   return uvFor(c.ts,0x071) or lid,faceUV
  end
  local cap,wall,alt=cliffArt(c)
- local special=c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))
+ -- The general cliff's west slope is drawn over a dark backing, never a cave opening.
+ local west=c.primary=='general' and c.shape.kind=='cliff' and c.mid==0x0EF
+ local special=c.doorArch or M.SPOT_MIDS[c.mid] or (not west and c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
   -- Alternate clean centre motifs and mirror horizontally across columns to break wide-terrace repetition.
   if alt and (c.cx*7+c.cy*13)%11<4 then wall=alt end
@@ -1201,7 +1242,35 @@ function darkHole(ts,mid)
  end
  return v
 end
+-- Behind a high island the map leaves a single blocked strip before the surf lane.
+-- Fit one rock shelf per course inside that strip, closing both ends down to sea level.
+local function terrace(c,cells,emit,uvFor)
+ local x,z=c.cx*16,c.cy*16
+ local top=uvFor(c.ts,0x071)
+ local wall=uvFor(c.ts,0x0A9)
+ local alt=uvFor(c.ts,0x07C) or wall
+ local n=math.floor(c.base/16)
+ if not (top and wall) or n<2 then return false end
+ local left,right=cells[key(c.cx-1,c.cy)],cells[key(c.cx+1,c.cy)]
+ -- A rounded neighbour can recede at the join. Seal the rear up to the plateau.
+ face(emit,wall,M.SHADE[3],x,z+16,x+16,z+16,0,-1,0,c.base,nil,true)
+ local function cap(v)return {top[1][1],top[1][2]+(top[4][2]-top[1][2])*v} end
+ for i=1,n do
+  local h=i*16
+  local a,b=z+16*(i-1)/n,z+16*i/n
+  local u,v=cap((i-1)/n),cap(i/n)
+  local r=top[2][1]
+  emit({{x,h,a},{x+16,h,a},{x+16,h,b},{x,h,b}},{u,{r,u[2]},{r,v[2]},v},1)
+  local rock=(c.cx*7+i*13)%11<4 and alt or wall
+  if (c.cx+i)%2==1 then rock=flipUV(rock) end
+  face(emit,rock,M.SHADE[4],x+16,a,x,a,0,1,h-16,h,nil,true)
+  if not (left and left.shape.terrace) then face(emit,wall,M.SHADE[2],x,z+16,x,a,1,0,h-16,h,nil,true) end
+  if not (right and right.shape.terrace) then face(emit,wall,M.SHADE[1],x+16,a,x+16,z+16,-1,0,h-16,h,nil,true) end
+ end
+ return true
+end
 function M.append(c,cells,emit,uvFor)
+ if c.shape.terrace and terrace(c,cells,emit,uvFor) then return true end
  if c.ramp then return appendRamp(c,cells,emit,uvFor) end
  local T=c.base or 0
  local x,z=c.cx*16,c.cy*16
@@ -1213,6 +1282,8 @@ function M.append(c,cells,emit,uvFor)
  elseif not cave and c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or cropWater(c.ts,c.mid,lid) end
  local fuv=cropWater(c.ts,fm or c.mid,fm and uvFor(c.ts,fm) or uvFor(c.ts,c.mid))
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end -- a notched corner tile: the ridge's clean rock instead
+ -- the opening of a doorway is drawn once, on its front; its other sides are plain rock
+ if c.shape.kind=='caveWall' and c.ts and fm and (c.doorArch or darkHole(c.ts,fm)) then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
  if c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) and fuv and (c.cx*17+c.cy*31)%2==1 then
   fuv=flipUV(fuv)

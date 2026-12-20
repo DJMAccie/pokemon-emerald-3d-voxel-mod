@@ -122,11 +122,9 @@ local SHADER = [[
       float fogRun = max(0.0, fogDistance - fogInfo.y);
       vFog = (1.0 - exp(-fogInfo.x * fogRun))
              * exp(-max(w.y, 0.0) * fogInfo.z);
-      // Distant terrain rises out of the haze. Its low land is haze, by the same measure that
-      // hides low land at the rim of the loaded rectangle; without this, far plains and coasts
-      // showed as thin slabs floating over the haze.
+      // A low ridge with its canopy should fade with the land below it, even in the coarse mesh.
+      if (horizonMode > 0.5) vHorizonPeak = smoothstep(104.,160.,w.y);
       if (fogInfo.w > 2.5) {
-        vHorizonPeak = smoothstep(24.,72.,max(w.y,w.y-eye.y+48.0));
         vFog = mix(1.0, vFog, vHorizonPeak);
       }
       if (openAir > 0.5) {
@@ -135,11 +133,10 @@ local SHADER = [[
         // In the full tour, keep raised terrain visible farther into the
         // final fade. Still hide the boundary of the loaded rectangle.
         if (fogInfo.w > 1.5 && fogInfo.w < 2.5) {
-          float peak = smoothstep(24.,72.,max(w.y,w.y-eye.y+48.0));
           if (horizonMode > 0.5) {
-            vFog = mix(vFog, 0.0, peak);
-            vHorizonPeak = peak;
+            vFog = mix(vFog, 0.0, vHorizonPeak);
           } else {
+            float peak = smoothstep(24.,72.,max(w.y,w.y-eye.y+48.0));
             vFog = mix(vFog, smoothstep(.83,1.,fogDistance), peak);
           }
         }

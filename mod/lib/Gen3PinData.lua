@@ -1,3 +1,4 @@
+-- Height pins for the current layout, including changes made by map scripts.
 local V=...
 local M={}
 -- A map with a drawn height map: one pin per flat area, every floor cell set (cells), ramp arrows per cell (arrows).
@@ -41,4 +42,19 @@ local function heightmap(id)
  return pins
 end
 M.MAPS=setmetatable({},{__index=function(t,id)local p=heightmap(id);if p then rawset(t,id,p) end;return p end})
+-- Map scripts replace the tiles in place. A landmark selects the drawing even if the map id stays the same.
+local swaps={EM_ROUTE130={x=41,y=18,[0x204]='EM_ROUTE130_MIRAGE'}}
+local function tide(room,x,y,dry)
+ local low,high='EM_SHOAL_CAVE_LOW_TIDE_'..room,'EM_SHOAL_CAVE_HIGH_TIDE_'..room
+ local t={x=x,y=y,[dry]=low,[0x170]=high}
+ swaps[low],swaps[high]=t,t
+end
+tide('ENTRANCE_ROOM',12,8,0x211)
+tide('INNER_ROOM',13,7,0x201)
+function M.of(def,fallback)
+ local id,l=def.id or fallback,def.midLayout
+ local t=swaps[id]
+ local c=t and l and l.cellAt and l:cellAt(t.x,t.y)
+ return M.MAPS[c and t[c.mid] or id]
+end
 return M

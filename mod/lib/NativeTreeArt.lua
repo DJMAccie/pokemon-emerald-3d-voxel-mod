@@ -317,14 +317,20 @@ end
 function M.cardFrom(id,w,h,pixel)
  return variant(card(id,w,h,pixel,{},0),'conifer')
 end
+-- A streamed tileset can be evicted while the scene is being built.
+local function readable(d)
+ return d and pcall(d.getPixel,d,0,0)
+end
 function M.gen3(c)
  local ts=c.ts;local forest=c.shape.spacing==3
+ if not (ts and ts.midToSlot and ts.imageData) then return end
  local art=c.shape.art
  local tiles='' -- every tile of the art: trees that share a crown tile but not a trunk tile are different cards
  if art then local t={};for _,row in ipairs(art)do t[#t+1]=table.concat(row,',')end;tiles=table.concat(t,'/')end
  local id=tostring(ts.imageData)..':'..tostring(ts.overImageData)..':'..tostring(forest)..':'..(c.shape.ground or 1)
   ..':'..(art and (#art..'x'..tiles..'t'..(c.shape.artTipRows or 0)..'g') or '')
  if entries[id]then return variant(entries[id],forest and 'tiered' or 'conifer')end
+ if not readable(ts.imageData) or ((ts.layered or ts.overImageData) and not readable(ts.overImageData)) then return end
  local rows=c.shape.art or (forest and {{1,641,1},{648,649,650},{656,657,658},{672,673,674},{675,676,677}}
    or {{14,15},{28,29},{36,37}})
  local function pixel(mid,x,y)

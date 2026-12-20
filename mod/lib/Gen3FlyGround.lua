@@ -210,7 +210,7 @@ local function survey(m)
  local ok,f=pcall(E.field,m.def)
  if not ok then note('no heights for %s: %s',m.id,tostring(f));f=nil end
  local okP,Pin=pcall(V.require,'Gen3PinData')
- local drawn=f and okP and E.PINS_ON and not E.PIN_SKIP[m.def.id or m.id] and Pin.MAPS[m.def.id or m.id]
+ local drawn=f and okP and E.PINS_ON and not E.PIN_SKIP[m.def.id or m.id] and Pin.of(m.def,m.id)
  local arrows=drawn and drawn.cells and drawn.arrows
  local P=E.PIN_PX or 16
  for y=0,h-1 do for x=0,w-1 do
@@ -501,7 +501,7 @@ local function addTree(ts,t,x,y,top)
   local mm=(x+y)%2==0 and 0x00E or 0x00F
   card=c[mm]
   if card==nil then
-   card=(ts.midToSlot[mm] and ts.midToSlot[mm+8] and NT.gen3({ts=ts,mid=mm,shape={art={{mm},{mm+8}},ground=t.ground}})) or false
+   card=(ts.midToSlot[mm] and ts.midToSlot[mm+8] and NT.gen3({ts=ts,mid=mm,shape={art={{mm},{mm+8}},ground=t.ground}}))
    c[mm]=card
   end
   tx,tz=x*16+8+seed%7-3,y*16+11+math.floor(seed/7)%5-2
@@ -509,7 +509,7 @@ local function addTree(ts,t,x,y,top)
   local sh=t.shape
   local tc=ts.flyTreeCards;if not tc then tc={};ts.flyTreeCards=tc end
   card=tc[t.mid]
-  if card==nil then card=NT.gen3({ts=ts,mid=t.mid,shape=sh}) or false;tc[t.mid]=card end
+  if card==nil then card=NT.gen3({ts=ts,mid=t.mid,shape=sh});tc[t.mid]=card end
   tx,tz=x*16+(sh.anchorX or 16),y*16+(sh.anchorZ or 12)
  end
  if card then

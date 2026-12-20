@@ -617,6 +617,11 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
    local h=up/tall
    local taper=1-.27*h*h
    C=C+1.6*math.sin(5*h);R=R*taper;D=D*taper
+   -- The solid mask widens a tiny tip for sampling. Let the tall two-tile stone narrow to its point.
+   if W==32 and k-d.y0<4 then
+    local limit=.65*(k-d.y0+1)
+    R=math.min(R,limit);D=math.min(D,limit*M.BULGE)
+   end
   end
   -- The open centre tile supports actors at their feet on the first enclosing ring.
   if mass.enclosed and R>0 and D>0 then

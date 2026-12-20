@@ -12,6 +12,7 @@ local themes={
  home={{.73,.71,.61},{.37,.35,.28},{.20,.22,.22},{.91,.87,.70}},
  shop={{.67,.76,.73},{.23,.43,.43},{.13,.25,.29},{.84,.94,.88}},
  center={{.79,.77,.70},{.45,.35,.32},{.22,.27,.30},{.97,.88,.72}},
+ club={{.60,.72,.79},{.37,.51,.60},{.27,.37,.45},{.81,.94,.98}},
  lab={{.69,.74,.73},{.29,.40,.43},{.17,.24,.28},{.83,.94,.92}},
  -- inside a Fortree tree: the orange plank wall's own colours
  tree={{.97,.55,.39},{.81,.39,.23},{.26,.29,.42},{1.0,.81,.55}},
@@ -47,6 +48,8 @@ for id,mid in pairs({EM_BATTLE_COLOSSEUM_2P=0x201,EM_BATTLE_COLOSSEUM_4P=0x201,E
   EM_EVER_GRANDE_CITY_HALL_OF_FAME=0x201,EM_UNION_ROOM=0x001,EM_BATTLE_FRONTIER_EXCHANGE_SERVICE_CORNER=0x001,
   EM_BATTLE_FRONTIER_SCOTTS_HOUSE=0x001,EM_EVER_GRANDE_CITY_CHAMPIONS_ROOM=0x001,EM_MAUVILLE_CITY_GYM=0x001,
   EM_PETALBURG_CITY_GYM=0x208,EM_MT_PYRE_1F=0x201,EM_SAFARI_ZONE_REST_HOUSE=0x001})do M.VOID_BY_MAP[id]={[mid]=true} end
+-- The cable club has a black half-tile border outside the side panels.
+local club={EM_BATTLE_COLOSSEUM_2P=true,EM_BATTLE_COLOSSEUM_4P=true,EM_TRADE_CENTER=true,EM_RECORD_CORNER=true}
 -- rooms whose drawn walls are taller than the usual shell
 M.HEIGHT_BY_MAP={EM_BATTLE_FRONTIER_BATTLE_DOME_CORRIDOR=68,EM_BATTLE_FRONTIER_BATTLE_ARENA_CORRIDOR=52,
  EM_LILYCOVE_CITY_HARBOR=68,EM_SLATEPORT_CITY_HARBOR=68,
@@ -54,6 +57,7 @@ M.HEIGHT_BY_MAP={EM_BATTLE_FRONTIER_BATTLE_DOME_CORRIDOR=68,EM_BATTLE_FRONTIER_B
 for n=1,5 do M.HEIGHT_BY_MAP['EM_EVER_GRANDE_CITY_HALL'..n]=96 end
 M.BACK_BY_MAP={EM_BATTLE_FRONTIER_BATTLE_PYRAMID_LOBBY=8,EM_LILYCOVE_CITY_HARBOR=4,EM_SLATEPORT_CITY_HARBOR=4,EM_BATTLE_FRONTIER_BATTLE_DOME_CORRIDOR=4,
  EM_BATTLE_FRONTIER_BATTLE_ARENA_CORRIDOR=3}
+for id in pairs(club)do M.BACK_BY_MAP[id]=3;M.HEIGHT_BY_MAP[id]=32 end
 -- A Frontier room's shell belongs to its tile recipe, not to a second table
 -- here (Gen3ShapesByMap.rooms): the back band the shape draws is the depth
 -- the diorama frames.
@@ -113,6 +117,7 @@ function M.profile(def)
   if x1<=x0 or z1<=z0 then return end
   b={x0*16,z0*16,x1*16,z1*16}
   roomTop=z0
+  if club[id] then theme='club';b[1]=b[1]+16;b[3]=b[3]-16 end
   local secondary=V.require('Gen3Tilesets').resolve(def.midLayout.pair,require('src.import.gba.versions').TILESET_PAIRS).secondary
   if secondary=='lab' or secondary=='pokemon_center' or secondary=='shop' or theme=='shop' or secondary=='rom_082d4d94' or secondary=='inside_ship' or secondary=='bike_shop' or secondary=='facility' or (secondary=='generic_building' and theme~='tree') then
    b[2]=math.min(b[4]-16,(z0+2)*16)-.12
@@ -174,6 +179,8 @@ function M.profile(def)
   end
  end
  return {top=roomTop,artWalls=artWalls,southWalls=southWalls,noOpen=cab and cab.noOpen or nil,bounds=b,height=M.HEIGHT_BY_MAP[id] or cab and cab.h or caveHeight or spec.primary=='secret_base' and 40 or cave and 96 or (theme=='lab' or theme=='center' or theme=='tree') and 32 or 40,theme=theme,cave=cave,voidCells=voidCells,voidIslands=M.VOID_ISLANDS[def.id or ''] or nil,artBack=(M.BACK_BY_MAP[def.id or ''] or cab) and true or nil,
+  -- The arena's U-shaped corridor has a drawn partition. Its inner void is open to the camera.
+  openInner=id=='EM_BATTLE_FRONTIER_BATTLE_ARENA_CORRIDOR' or nil,
   headroom=spec.primary=='secret_base' and 32 or nil, -- a secret base is a small dug-out room: low walls
   capSwatch=cab and cab.cap or nil,thick=cab and cab.thick or nil}
 end
@@ -322,7 +329,7 @@ function M.geometry(p,side,opened)
    end
   else
    local function panels(l,r,at)
-    if not (side==2 or side==3 or side==4) or p.theme=='ship' or p.theme=='tree' or p.theme=='pyre' or p.theme=='league' or r-l<40 then return end
+    if not (side==2 or side==3 or side==4) or p.theme=='ship' or p.theme=='club' or p.theme=='tree' or p.theme=='pyre' or p.theme=='league' or r-l<40 then return end
     local ln=at or line
     local n=math.max(2,math.floor((r-l)/72))
     local rows=math.max(1,math.floor(((p.height or 40)-8)/40))
@@ -391,6 +398,8 @@ function M.geometry(p,side,opened)
      local l,r=runs[i][2]*16,(runs[j][2]+1)*16
      local O=p.openedSides or {}
      local low=horizontal and ((O[4] and l<=x0+.5) or (O[2] and r>=x1-.5)) or not horizontal and ((O[1] and l<=z0+.5) or (O[3] and r>=z1-.5))
+     -- Open both faces across the cut, keeping the walls parallel to the view.
+     if p.openInner and (horizontal or O[2] or O[4]) then low=true end
      if low then part(l,-3,r,0,3,nil,runs[i][1]) else run(l,r,runs[i][1]) end
      i=j+1
     end
@@ -531,6 +540,8 @@ function M.draw(p)
  if not p then return end
  local R=V.require('Voxel3D');local eye=R.eye or {0,100,1000};local b=p.bounds
  local inside=eye[1]>b[1] and eye[1]<b[3] and eye[3]>b[2] and eye[3]<b[4] and eye[2]<p.height-.05
+ -- The rectangular shell spans the open centre of a U-shaped corridor.
+ if p.openInner then inside=false end
  local opened={not inside and eye[3]<b[2],not inside and eye[1]>b[3],not inside and eye[3]>b[4],not inside and eye[1]<b[1]}
  if not inside and not p.noOpen and not (opened[1] or opened[2] or opened[3] or opened[4])then
   local dx,dz=(eye[1]-(b[1]+b[3])*.5)/(b[3]-b[1]),(eye[3]-(b[2]+b[4])*.5)/(b[4]-b[2])

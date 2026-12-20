@@ -19,13 +19,20 @@ function OldSave.copy(from)
   from = from or fs.getSaveDirectory():gsub("[/\\]+$", ""):gsub("[^/\\]+$", "pokemon-love2d")
   local n = 0
   for _, name in ipairs(files()) do
-    local f = not fs.getInfo(name) and io.open(from .. "/" .. name, "rb")
-    if f then
-      local data = f:read("*a"); f:close()
-      fs.createDirectory(name:match("^(.*)/"))
-      local ok, err = fs.write(name, data)
-      if not ok then fs.remove(name); print("[old save] " .. name .. ": " .. tostring(err)); return n end   -- again at the next start
-      n = n + 1
+    if not fs.getInfo(name) then
+      local f, openErr, code = io.open(from .. "/" .. name, "rb")
+      if not f and code ~= 2 then
+        print("[old save] " .. name .. ": " .. tostring(openErr)); return n
+      end
+      if f then
+        local data, readErr = f:read("*a"); f:close()
+        if not data then print("[old save] " .. name .. ": " .. tostring(readErr)); return n end
+        local made, dirErr = fs.createDirectory(name:match("^(.*)/"))
+        if not made then print("[old save] " .. name .. ": " .. tostring(dirErr)); return n end
+        local ok, err = fs.write(name, data)
+        if not ok then fs.remove(name); print("[old save] " .. name .. ": " .. tostring(err)); return n end
+        n = n + 1
+      end
     end
   end
   fs.write("emerald-3d.started", "1")

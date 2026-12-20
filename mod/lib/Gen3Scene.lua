@@ -302,7 +302,8 @@ local function tileIdentity(regions)
  for _,r in ipairs(regions)do
   local pair=r.def.midLayout.pair
   if pair then
-   local ts=tileMemo[pair] or Tiles._pairs[pair]
+   local ts=tileMemo[pair]
+   if not (ts and ts.imageData) then ts=Tiles._pairs[pair] end
    tiles[pair],memo[pair]=ts,ts
   end
  end
@@ -474,10 +475,10 @@ local function build(req,cache,previous)
    if pair=='general__ever_grande' and mid==0x244 then mid=0x079 end
    if ts and ts.midToSlot[mid] then
     local spec=Pairs.resolve(pair,Versions.TILESET_PAIRS)
-    local collision,regionId,rx,ry
+    local collision,regionId,rx,ry,regionDef
     for _,region in ipairs(regions)do
      local lx,ly=cx-region.x,cy-region.y
-     if lx>=0 and ly>=0 and lx<region.w and ly<region.h then collision=region.def.midLayout:collAt(lx,ly);regionId,rx,ry=region.def.id,lx,ly;break end
+     if lx>=0 and ly>=0 and lx<region.w and ly<region.h then collision=region.def.midLayout:collAt(lx,ly);regionId,rx,ry,regionDef=region.def.id,lx,ly,region.def;break end
     end
     local c={mid=mid,behavior=(require('src.core.game3.scripting.interaction_scripts').behaviors[pair] or {})[mid],collision=collision,pair=pair,nativePair=pair,cx=cx,cy=cy,ts=ts,primary=spec.primary,secondary=spec.secondary,
      shape=fillShape or Shapes.of(spec.primary,spec.secondary,mid,
@@ -510,13 +511,14 @@ local function build(req,cache,previous)
     elseif not c.boundary and regionId and (pale or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
      or (pair=='general__rustboro' and (mid==0x175 or mid==0x17A))
      or (c.primary=='general' and (mid==0x172 or mid==0x174))
+     or (pair=='general__cave' and collision==7 and (mid==0x170 or mid==0x285 or mid==0x286 or mid==0x27D or mid==0x27E) and Pairs.outdoor(regionDef))
      or (pair=='general__mossdeep' and (mid==0x202 or mid==0x203))
      or (pair=='general__mossdeep' and mid>=0x33B and mid<=0x33D)) then
      -- A raised coastal ridge belongs to the cliff mesh before loose rocks are grouped.
-     local p=V.require('Gen3PinData').MAPS[regionId]
+     local p=V.require('Gen3PinData').of(regionDef)
      local k=rx..':'..ry
      if p and p.cells and (p.arrows[k] or (p.cells[k] and not p.objects[k] and p[p.cells[k]][3]>0)) then
-      c.shape={kind='cliff',coastalRidge=true}
+      c.shape={kind='cliff',coastalRidge=true,terrace=mid==0x170 and p.cells[k] and p[p.cells[k]][3]>=2}
      end
     end
     if c.shape and (c.shape.kind=='obwall' or c.shape.kind=='partition' or c.shape.noFurniture) then c.noFurniture=true end
@@ -938,7 +940,8 @@ local function build(req,cache,previous)
     local g
     for _,d in ipairs({{0,1},{0,-1},{-1,0},{1,0}})do
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
-     if n and n.ts and n.mid and n.shape and n.shape.kind~='ladder' and n.shape.kind~='water' and not n.blocks then g=n;break end
+     if n and n.ts and n.mid and n.shape and n.shape.kind~='ladder' and n.shape.kind~='water' and not n.blocks
+       and (c.pair~='general__navel_rock' or (n.collision~=7 and n.shape.kind=='flat' and n.base==c.base)) then g=n;break end
     end
     plane(b.v,b.i,x,z,(g and uvFor(g.ts,g.mid)) or uvFor(ts,shape.ground) or uv)
    end
@@ -1627,7 +1630,7 @@ local function build(req,cache,previous)
      ts.canopyTreeCards=ts.canopyTreeCards or {}
      card=ts.canopyTreeCards.big
      if card==nil then
-      card=V.require('NativeTreeArt').gen3({ts=ts,mid=0x1DC,shape={art={{0x1CE,0x1CF},{0x1D4,0x1D5},{0x1DC,0x1DD}},artTipRows=1,ground=shape.ground}})or false
+      card=V.require('NativeTreeArt').gen3({ts=ts,mid=0x1DC,shape={art={{0x1CE,0x1CF},{0x1D4,0x1D5},{0x1DC,0x1DD}},artTipRows=1,ground=shape.ground}})
       ts.canopyTreeCards.big=card
      end
      if not card then big=nil end
@@ -1646,7 +1649,7 @@ local function build(req,cache,previous)
      local ck=fv2 and 'fv2'..top or top
      card=ts.canopyTreeCards[ck]
      if card==nil then
-      card=V.require('NativeTreeArt').gen3({ts=ts,mid=top,shape={art={{top},{top+8}},ground=fv2 and 0 or shape.ground}})or false
+      card=V.require('NativeTreeArt').gen3({ts=ts,mid=top,shape={art={{top},{top+8}},ground=fv2 and 0 or shape.ground}})
       ts.canopyTreeCards[ck]=card
      end
     end
@@ -1966,7 +1969,7 @@ local function build(req,cache,previous)
   if Cable.skipsOver(c) then for q=starts[1],#b.v-4,4 do b.skipOver[#b.skipOver+1]=q end end
   if shape.ashTop then b.skipOver[#b.skipOver+1]=starts[1] end
   if shape.lampTop and V.require('Gen3Lamp').isTop(c,cells) then b.skipOver[#b.skipOver+1]=starts[1] end
-  if Cable.owns(M.sceneDef and M.sceneDef.id,c) then Cable.append(M.sceneDef.id,c,function(p,t,s)quad(b.v,b.i,p,t,s)end,uvFor) end
+  if Cable.owns(M.sceneDef and M.sceneDef.id,c) then Cable.append(M.sceneDef.id,c,function(p,t,s)quad(b.v,b.i,p,t,s)end,uvFor,regions[1].floorField) end
   local walkCanopy=not c.stageHidden and Canopy.applies(c)
   if (c.object or c.objectTop or c.treeOwned or (shape.kind=='tree' and not shape.canopy) or walkCanopy) and #b.v>=starts[1]+4 then
    local v1,v2,v3,v4=b.v[starts[1]+1],b.v[starts[1]+2],b.v[starts[1]+3],b.v[starts[1]+4]
@@ -2014,7 +2017,8 @@ local function build(req,cache,previous)
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
    local base=c.pinnedStone and c.base or ftree and (c.canopyBottom or base) or base
-   local uv=(c.pinnedStone or shape.exitRock) and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
+   local dropMid=V.require('Gen3Cave').dropFloor(c)
+   local uv=(c.pinnedStone or shape.exitRock or (dropMid and V.require('Gen3Blocks').grassTop(ts,dropMid))) and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or (dropMid and uvFor(ts,dropMid)) or uv
    if not deck and (c.collision or 0)~=0 then
     for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]

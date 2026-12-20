@@ -177,7 +177,7 @@ function M.extrude(c,cells,quad,uvFor,h,light,cool,maskGround)
  for y=0,15 do for x=0,15 do
   local r,g,b=ts.imageData:getPixel(ox+x,oy+y)
   if light then mask[y*16+x]=lumOf(r,g,b)>=light else mask[y*16+x]=not ground[key(r,g,b)] end
-  if cool and r>b+.03 then mask[y*16+x]=false end
+  if (cool or c.shape.planks) and r>b+.03 then mask[y*16+x]=false end
  end end
  local function on(x,y)return x>=0 and x<16 and y>=0 and y<16 and mask[y*16+x] end
  local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
