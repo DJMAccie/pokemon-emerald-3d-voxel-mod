@@ -591,8 +591,17 @@ end
 -- Cave rock: every plateau is drawn in the light floor colour, only its sides are dark. A small rock is mostly sides, so its
 -- own most common tile says nothing about its top.
 M.CAVE_TOP={general__cave=0x201,general__meteor_falls=0x201,general__mirage_tower=0x201,general__rusturf_tunnel=0x201}
+-- Navel Rock: the yellow pinnacle and the green mountain round it each keep their own floor and wall art.
+local NAVEL_SIDE={[0x370]=true,[0x372]=true,[0x393]=true,[0x394]=true}
+local function navelRock(c)
+ if c.pair~='general__navel_rock' then return end
+ local m=c.mid or 0
+ if m<0x33C or (m>=0x350 and m<=0x35A) or NAVEL_SIDE[m] then return 0x211,0x219 end
+ if m>=0x343 and m<=0x365 then return 0x34C,0x35C end
+end
 local function caveTop(c)
  local m=c.mid or 0
+ if c.pair=='general__navel_rock' then return (navelRock(c)) end
  if c.pair=='general__cave' and m>=0x300 then return m<0x380 and m>=0x310 and 0x31B or nil end -- the Cave of Origin has its own floor; ice keeps its own
  return M.CAVE_TOP[c.pair or '']
 end
@@ -628,6 +637,8 @@ local function faceMid(c,cells)
  local Rock=V.require('Gen3Rock')
  local forced=Rock.FACE_TILE[Rock.mapId or '']
  if forced and c.ts.midToSlot[forced] then return forced end
+ local _,own=navelRock(c)
+ if own and c.ts.midToSlot[own] then return own end
  local mass=c.mass
  local st=mass and massStats(mass)
  if faceLike(c.ts,c.mid,st) then return c.mid end
@@ -1073,12 +1084,9 @@ local function cliffArt(c)
 end
 local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
- -- Sky fill can win the lid vote on the pale summit ridges.
- if c.pair=='general__navel_rock' and c.shape.kind=='caveWall' and c.mid>=0x210 and c.mid<=0x21A and lid==uvFor(c.ts,0x33C) then lid=uvFor(c.ts,0x211) or lid end
- if c.pair=='general__navel_rock' and c.shape.kind=='caveWall' and c.mid>=0x340 and c.mid<=0x36F then
-  if lid==uvFor(c.ts,0x345) or lid==uvFor(c.ts,0x343) or lid==uvFor(c.ts,0x33C) then lid=uvFor(c.ts,0x34C) or lid end
-  if fm==0x345 or fm==0x343 or fm==0x33C then faceUV=uvFor(c.ts,0x347) or faceUV end
-  return lid,faceUV
+ local top,wall=navelRock(c)
+ if top and c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) then
+  return uvFor(c.ts,top) or lid,uvFor(c.ts,wall) or faceUV
  end
  if c.floor and c.floor.object and sandEnd(c,cells) then
   return uvFor(c.ts,c.base==0 and 0x124 or 0x071) or lid,uvFor(c.ts,0x0A9) or faceUV

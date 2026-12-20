@@ -69,7 +69,7 @@ function M.profile(def)
  do
   if tonumber(def.mapType)~=8 and not cave then return end
   if id:find('DEPARTMENT_STORE_ROOFTOP') or id=='EM_TRAINER_HILL_ROOF' then return end
-  if id:find('BATTLE_PYRAMID_TOP') then return end
+  if id:find('BATTLE_PYRAMID_TOP') or id=='EM_NAVEL_ROCK_TOP' then return end
   local pair=def.midLayout and def.midLayout.pair
   if not pair then return end
   spec=V.require('Gen3Tilesets').resolve(pair,require('src.import.gba.versions').TILESET_PAIRS)

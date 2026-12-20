@@ -50,7 +50,7 @@ local function crownTile(secondary,mid)
  local g=V.require('Gen3TreeStamps').GENERAL[secondary]
  if g then for _,o in ipairs(g.over)do if o==mid then return true end end end
 end
-M.SKY={EM_SKY_PILLAR_TOP=true}
+M.SKY={EM_SKY_PILLAR_TOP=true,EM_NAVEL_ROCK_TOP=true}
 M.SEA={EM_SOOTOPOLIS_CITY=0x279,EM_MT_PYRE_EXTERIOR=0x0A1,EM_MT_PYRE_SUMMIT=0x0A1}
 function M.resolve(rs,x,y)
  local owner,_,_,inside=Select.owner(rs,x,y)

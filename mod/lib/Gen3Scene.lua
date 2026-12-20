@@ -206,9 +206,9 @@ local function flightTreads(c,fl,cells,b,uv)
    local nb=n and n.base or 0
    local shoulder=n and n.shape and n.shape.cyclingRoad
    if shoulder then nb=0 end -- close the exposed side down to the bank
-   local isCliff=n and n.shape and n.shape.kind=='cliff'
+   local isCliff=n and n.shape and (n.shape.kind=='cliff' or n.shape.kind=='caveWall') -- its rounded edge stands back from the flight
    if n and (nb<H-.5 or isCliff) then
-    local low=isCliff and B or nb
+    local low=isCliff and math.min(B,nb) or nb
     if low<H then
      local px0,py0,pz0=P(t0,sw,low);local px1,py1,pz1=P(t1,sw,low)
      local px2,py2,pz2=P(t1,sw,H);local px3,py3,pz3=P(t0,sw,H)
@@ -430,7 +430,7 @@ local RAIL_EDGE={[0x316]=true,[0x31E]=true,[0x321]=true,[0x315]=true,[0x320]=tru
 local RAIL_POSTS={[0x315]=true,[0x316]=true,[0x31E]=true}
 local RAIL_ROCK={[0x312]=true,[0x314]=true}
 local OPEN_SKY={EM_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP=true,EM_TRAINER_HILL_ROOF=true,EM_BIRTH_ISLAND_HARBOR=true,EM_NAVEL_ROCK_HARBOR=true,
- EM_BIRTH_ISLAND_EXTERIOR=true,EM_FARAWAY_ISLAND_ENTRANCE=true,EM_FARAWAY_ISLAND_INTERIOR=true,EM_NAVEL_ROCK_EXTERIOR=true}
+ EM_BIRTH_ISLAND_EXTERIOR=true,EM_FARAWAY_ISLAND_ENTRANCE=true,EM_FARAWAY_ISLAND_INTERIOR=true,EM_NAVEL_ROCK_EXTERIOR=true,EM_NAVEL_ROCK_TOP=true}
 M.OPEN_SKY=OPEN_SKY
 local firstArea=false
 function M.firstArea()return firstArea end
@@ -776,6 +776,7 @@ local function build(req,cache,previous)
  end
  Budget.check();V.require('Gen3Rock').mapId=def and def.id
  V.require('Gen3Rock').cave(def);Budget.check()
+ V.require('Gen3Cave').air(cells)
  if V.require('Gen3Rock').CAVES[def.id or ''] then
   for _,c in pairs(cells)do
    local k=c.shape and c.shape.kind
@@ -902,7 +903,7 @@ local function build(req,cache,previous)
  local batches={};local leaf,li={},{}
  local lampNight={lamps={},quad=quad}
  local kinds=stream.stats.kinds
- for _,c in pairs(cells)do
+ for _,c in V.require('Gen3Cave').solid,cells do
   Budget.tick()
   local kindT0=kinds and os.clock()
   local ts,x,z,shape=c.ts,c.cx*16,c.cy*16,c.shape

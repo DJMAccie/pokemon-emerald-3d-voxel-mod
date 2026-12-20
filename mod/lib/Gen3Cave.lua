@@ -285,6 +285,13 @@ M.CAP={general__pacifidlog={[0x23C]=1}}
 M.BOULDER_FLOOR={general__pacifidlog={[0x207]=0x235,[0x20F]=0x234,[0x217]=0x234,[0x21F]=0x234}}
 M.UNDERWATER_MAXH=16
 local baseMaxh
+-- Tiles that only paint the sky hold no ground: nothing is drawn there.
+local AIR={general__navel_rock=0x33C}
+function M.air(cells)
+ for _,c in pairs(cells)do if AIR[c.pair or '']==c.mid then c.air=true;c.shape={kind='flat'};c.collision=0;c.noFurniture=true end end
+end
+-- Iterator like next, without the air.
+function M.solid(t,k)local c;repeat k,c=next(t,k)until not (c and c.air);return k,c end
 function M.settle(def,cells)
  local Rock=V.require('Gen3Rock')
  baseMaxh=baseMaxh or Rock.CAVE_MAXH
