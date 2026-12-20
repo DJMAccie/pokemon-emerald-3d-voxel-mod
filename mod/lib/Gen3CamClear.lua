@@ -8,7 +8,7 @@ M.STEP=4 -- sampling step along the arm
 local CELL,OFF,STRIDE=M.CELL,4096,8192
 local floor,ceil=math.floor,math.ceil
 local function key(i,j)return (i+OFF)*STRIDE+(j+OFF)end
-function M.new()return {top={},crown={},round={},n=0}end
+function M.new()return {top={},crown={},round={},canopy={},under={},n=0}end
 local function mark(g,x0,x1,z0,z1,y,crown)
  local i0,i1,j0,j1=floor(x0/CELL),ceil(x1/CELL)-1,floor(z0/CELL),ceil(z1/CELL)-1
  if i1<i0 then i1=i0 end
@@ -22,8 +22,24 @@ end
 M.mark=mark
 -- `round` lists vertex ranges of round rocks. A round rock is not a wall: it is narrow, the player
 -- passes close by it, and a sea full of them would send the camera up and down. See M.rise.
-function M.addQuads(g,v,idx,skip,tick,round)
- local skipAt,roundAt
+-- `canopy` lists vertex ranges of roofs on posts (a gate, a market awning). The player walks under or
+-- beside one: the grid keeps its top and its underside, and M.rise lets the line pass below it.
+local function markCanopy(g,x0,x1,z0,z1,top,under)
+ local i0,i1,j0,j1=floor(x0/CELL),ceil(x1/CELL)-1,floor(z0/CELL),ceil(z1/CELL)-1
+ if i1<i0 then i1=i0 end
+ if j1<j0 then j1=j0 end
+ for i=i0,i1 do for j=j0,j1 do
+  local k=key(i,j)
+  if not g.canopy[k] or top>g.canopy[k] then g.canopy[k]=top end
+  if not g.under[k] or under<g.under[k] then g.under[k]=under end
+ end end
+ g.n=g.n+1
+end
+function M.addQuads(g,v,idx,skip,tick,round,canopy)
+ local skipAt,roundAt,canopyAt
+ if canopy and #canopy>0 then
+  canopyAt={};for _,r in ipairs(canopy)do for n=r[3],r[4]do canopyAt[n]=true end end
+ end
  if skip and #skip>0 then
   skipAt={};for _,r in ipairs(skip)do for n=r[3],r[4]do skipAt[n]=true end end
  end
@@ -39,7 +55,10 @@ function M.addQuads(g,v,idx,skip,tick,round)
     if y>=M.MIN_TOP or a[2]>=M.MIN_TOP or b[2]>=M.MIN_TOP or c[2]>=M.MIN_TOP or d[2]>=M.MIN_TOP then
      local x0=math.min(a[1],b[1],c[1],d[1]);local x1=math.max(a[1],b[1],c[1],d[1])
      local z0=math.min(a[3],b[3],c[3],d[3]);local z1=math.max(a[3],b[3],c[3],d[3])
-     if x1-x0>.01 and z1-z0>.01 then mark(g,x0,x1,z0,z1,y,roundAt and roundAt[ia] and 'round') end
+     if x1-x0>.01 and z1-z0>.01 then
+      if canopyAt and canopyAt[ia] then markCanopy(g,x0,x1,z0,z1,math.max(a[2],b[2],c[2],d[2]),math.min(a[2],b[2],c[2],d[2]))
+      else mark(g,x0,x1,z0,z1,y,roundAt and roundAt[ia] and 'round') end
+     end
     end
    end
   end
@@ -97,6 +116,29 @@ M.HEAD=14 -- over a crown only the head has to show, or the camera bobs all thro
 -- Over a round rock only the head has to show too, and the eye goes at most this far up: right behind a
 -- tall rock the player stays hidden even from straight above, so a bird's-eye view gains nothing.
 M.ROUND_RISE=64
+-- A canopy between the lens and the player. The line to the head may pass under it (a gate roof over
+-- the path) or over it (a low awning in front). Only a line that cuts through it sends the eye up, and
+-- then as for a round rock: until the head shows, at most M.ROUND_RISE.
+local function overCanopies(g,tx,ty,tz,vx,vz,L,e,ey)
+ local hy=ty+M.HEAD
+ for _=1,3 do
+  local want=e
+  local t=M.NEAR_SKIP
+  while t<L do
+   local u=t/L
+   local k=key(floor((tx+vx*u)/CELL),floor((tz+vz*u)/CELL))
+   local top=g.canopy[k]
+   if top then
+    local h=hy+(e-hy)*u
+    if h<top and h>g.under[k]-M.CLEAR then want=math.max(want,math.min(hy+(top-hy)/u,ey+M.ROUND_RISE))end
+   end
+   t=t+M.STEP
+  end
+  if want<=e then break end
+  e=want
+ end
+ return e
+end
 function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
  if not g or g.n==0 then return ey end
  local vx,vz=ex-tx,ez-tz
@@ -115,6 +157,12 @@ function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
   t=t+M.STEP
  end
  need=math.max(need,math.max(M.topAt(g,ex,ez),crownAt(g,ex,ez),roundAt(g,ex,ez))+M.CLEAR)
+ if next(g.canopy) then
+  need=overCanopies(g,tx,ty,tz,vx,vz,L,need,ey)
+  -- The lens itself stays under a canopy's underside or goes over its top, never inside the roof.
+  local k=key(floor(ex/CELL),floor(ez/CELL))
+  if g.canopy[k] and need>g.under[k]-M.CLEAR then need=math.max(need,g.canopy[k]+M.CLEAR)end
+ end
  return math.min(need,cap or need)
 end
 -- The rise above the normal eye: goes up fast (`up` per second), comes down slowly (`down`).

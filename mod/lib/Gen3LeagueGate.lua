@@ -5,7 +5,7 @@ M.ROOF={}
 for mid=0x248,0x25F do M.ROOF[mid]=true end
 M.POST_W,M.POST_E,M.FOOT=0x260,0x264,0x26C
 M.GROUND=0x001 -- the grass round the posts' feet
-M.POST_H=50 -- post top / roof underside
+M.POST_H=58 -- post top / roof underside: the walking camera's lens (48 over the ground) passes below it
 M.ROOF_H=M.POST_H+8 -- roof top
 M.ROOF_D=38 -- roof depth (its top rows 0..37)
 M.POST_D=32.05
@@ -28,7 +28,8 @@ local function gate(c,cells)
 end
 function M.owns(c,cells)return gate(c,cells)~=nil end
 
-function M.append(c,cells,solid,over,uvFor)
+-- `roof`, when given, is called once: all quads after it are the roof, all before it the posts.
+function M.append(c,cells,solid,over,uvFor,roof)
  local xr=gate(c,cells);if not xr then return end
  local xl,yf=c.cx,c.cy
  local W=(xr-xl+1)*16
@@ -66,6 +67,7 @@ function M.append(c,cells,solid,over,uvFor)
   for y=PH,35,-8 do course(48,8,y) end
   course(46,34,34)
  end
+ if roof then roof()end
  local x0,x1,zb=X0,X0+W,zf-RD
  -- The rear corners in the drawing are transparent. Continue the end trim to the back.
  art(0,8,W,RD-8,{x0,RH,zb+8},{x1,RH,zb+8},{x1,RH,zf},{x0,RH,zf},1)

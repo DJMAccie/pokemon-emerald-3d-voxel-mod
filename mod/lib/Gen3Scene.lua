@@ -840,7 +840,7 @@ local function build(req,cache,previous)
   local kindT0=kinds and os.clock()
   local ts,x,z,shape=c.ts,c.cx*16,c.cy*16,c.shape
   local b=batches[c.pair]
-  if not b then b={pair=c.nativePair,secondary=c.secondary,v={},i={},rv={},ri={},pv={},pi={},wv={},wi={},roofMids={},skipOver={},underSkip={},deckV={},roundV={},cv={},ci={}};batches[c.pair]=b end
+  if not b then b={pair=c.nativePair,secondary=c.secondary,v={},i={},rv={},ri={},pv={},pi={},wv={},wi={},roofMids={},skipOver={},underSkip={},deckV={},roundV={},canopyV={},camSkipV={},cv={},ci={}};batches[c.pair]=b end
   local uv=V.require('Gen3Parapet').floorUV(c,uvFor) or uvFor(ts,c.mid)
   if not c.blocks and V.require('Gen3Blocks').DOOR_BEHAVIOR[c.behavior or -1] and uv then local u=uv;local function at(a,b)local function m(j)return u[1][j]*(1-a)*(1-b)+u[2][j]*a*(1-b)+u[3][j]*a*b+u[4][j]*(1-a)*b end;return {m(1),m(2)} end;uv={at(.3,.3),at(.7,.3),at(.7,.7),at(.3,.7)} end -- a cave threshold: the dark middle of its tile, not the grey step and pale foot row
   local ledgeUV=c.floor and (c.floor.ledge or c.floor.bareDrop) and not c.boundary and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or nil
@@ -1211,8 +1211,13 @@ local function build(req,cache,previous)
    plane(b.v,b.i,x,z,uvFor(ts,Gate.ground(c)) or uv)
    if Gate.overArt(c.mid) then b.skipOver[#b.skipOver+1]=q end
    if not c.stageHidden and Gate.owns(c,cells) then
+    -- For the camera the roof is a canopy the player walks under, and the posts are no wall (Gen3CamClear).
+    local first,roofFirst=#b.v+1,nil
     Gate.append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,
-     function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);b.underSkip[#b.underSkip+1]=k end,uvFor)
+     function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);b.underSkip[#b.underSkip+1]=k end,uvFor,function()roofFirst=#b.v+1 end)
+    roofFirst=roofFirst or #b.v+1
+    if roofFirst>first then b.camSkipV[#b.camSkipV+1]={c.cx,c.cy,first,roofFirst-1} end
+    if #b.v>=roofFirst then b.canopyV[#b.canopyV+1]={c.cx,c.cy,roofFirst,#b.v} end
    end
   elseif shape.cyclingRoad then
    local deckFirst,groundFirst=#b.v+1,nil
@@ -1769,7 +1774,9 @@ local function build(req,cache,previous)
    local gu=uvFor(ts,shape.ground) or uv
    if not (shape.kind=='ledge' and Outdoor.ledgeFloor(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,gu)) then plane(b.v,b.i,x,z,gu) end
    local plant=shape.kind=='flowers' or shape.kind=='shrub' or shape.kind=='grass'
+   local first=#b.v+1
    if not c.stageHidden then Outdoor.append(c,function(vertices,tex,shade,anchor)quad(plant and b.pv or b.v,plant and b.pi or b.i,vertices,tex,shade,anchor)end,uvFor,cells,function(v,t,shade)quad(leaf,li,v,t,shade,{0,0,0})end)end
+   if shape.kind=='awning' and #b.v>=first then b.canopyV[#b.canopyV+1]={c.cx,c.cy,first,#b.v} end -- a roof on posts, see Gen3CamClear
   elseif c.object or c.objectTop then
    local o=c.object or c.objectTop
    if o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05) else plane(b.v,b.i,x,z,uvFor(ts,c.objGround or o.ground) or uv) end
@@ -2026,7 +2033,9 @@ local function build(req,cache,previous)
    part[name]=mesh
    Budget.check()
   end
-  CamClear.addQuads(cache.solid,b.v,b.i,b.deckV,Budget.check,b.roundV)
+  local camSkip=b.deckV
+  if #b.camSkipV>0 then camSkip={};for _,r in ipairs(b.deckV)do camSkip[#camSkip+1]=r end;for _,r in ipairs(b.camSkipV)do camSkip[#camSkip+1]=r end end
+  CamClear.addQuads(cache.solid,b.v,b.i,camSkip,Budget.check,b.roundV,b.canopyV)
   CamClear.addQuads(cache.solid,b.rv,b.ri,nil,Budget.check)
   CamClear.addQuads(cache.solid,b.cv,b.ci,nil,Budget.check)
   if #b.underSkip>0 then

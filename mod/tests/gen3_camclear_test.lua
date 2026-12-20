@@ -62,6 +62,23 @@ local g8=C.new();C.mark(g8,0,16,96,104,90,'round')
 eq(C.rise(g8,8,100,8,16,0,48,200),90+C.CLEAR,'the eye never sits inside a round rock')
 -- addQuads: a round vertex range goes to the round grid, not to the solid tops
 local g9=C.new();C.addQuads(g9,v,i,nil,nil,{{0,0,1,4}});eq(C.topAt(g9,168,8),0,'a round range is no solid top')
+-- a canopy (a roof on posts): the line passes under a gate roof, the lens stays out of the roof itself
+local function roof(x0,x1,z0,z1,under,top)
+ local cv,ci={},{}
+ local function q(y)local b=#cv;local p={{x0,y,z0},{x1,y,z0},{x1,y,z1},{x0,y,z1}}
+  for k=1,4 do cv[b+k]={p[k][1],p[k][2],p[k][3],0,0,1}end;local n=#ci;ci[n+1],ci[n+2],ci[n+3],ci[n+4],ci[n+5],ci[n+6]=b+1,b+2,b+3,b+1,b+3,b+4 end
+ q(top);q(under)
+ local gc=C.new();C.addQuads(gc,cv,ci,nil,nil,nil,{{0,0,1,8}});return gc
+end
+local g10=roof(0,80,40,78,58,66)
+eq(C.topAt(g10,40,60),0,'a canopy is no solid top');eq(C.arm(g10,40,59,0,-1,48,75),75,'the arm passes under a canopy')
+eq(C.rise(g10,40,134,40,4,59,48,200),48,'the player under a gate roof: the line passes below it')
+eq(C.rise(g10,40,20,40,4,95,48,200),48,'the gate between the lens and the player: still below it')
+eq(C.rise(g10,40,70,40,4,45,60,200),66+C.CLEAR,'a lens raised into the roof goes over it')
+local g11=roof(0,16,20,60,28,32)
+local low=C.rise(g11,8,83,8,4,8,48,200)
+assert(low>48 and low<=48+C.ROUND_RISE,'a low awning right in front: the eye rises, at most ROUND_RISE ('..low..')')
+eq(C.rise(roof(0,16,60,70,28,32),8,83,8,4,8,48,200),48,'a low awning near the lens: the head shows over it')
 -- lift: up fast, down slowly, a new key resets
 local ls={}
 eq(C.lift(ls,0,.016,240,60,'a'),0,'first value')
