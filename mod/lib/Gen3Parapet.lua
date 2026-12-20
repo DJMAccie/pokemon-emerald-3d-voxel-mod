@@ -17,7 +17,10 @@ M.SPEC={
  [0x243]={bars={{0,16}},capL=true,capR=true},
  [0x246]={bars={{0,10}},posts={{10,15,2,16,10,15}}},
  [0x247]={bars={{6,16}},posts={{1,6,2,16,1,6}}},
- -- The west railing turns at both ends and follows the terrace between them.
+ -- Mirrored returns on the east and west terrace edges.
+ [0x255]={bars={{0,2}},posts={{2,7,2,16,2,7}},turn=true},
+ [0x25F]={posts={{2,7,0,16,2,7}}},
+ [0x25C]={bars={{0,2}},posts={{2,7,0,6,2,7}},turn=true},
  [0x254]={bars={{14,16}},posts={{9,14,2,16,9,14}},turn=true},
  [0x25E]={posts={{9,14,0,16,9,14}}},
  [0x25D]={bars={{14,16}},posts={{9,14,0,6,9,14}},turn=true},
@@ -198,7 +201,7 @@ function M.append(c,cells,emit,uvFor,T)
   local back=(za>0 or not post(north)) and endUV or nil
   box(emit,X+xa,X+xb,Z+za,Z+zb,y0,y1,top,front,back,sideUV,sideUV)
   -- A terrace step needs a riser between the two rails.
-  if c.mid==0x25E and post(north) and north.base>T then
+  if (c.mid==0x25E or c.mid==0x25F) and post(north) and north.base>T then
    for h=y1,north.base,M.H do
     box(emit,X+xa,X+xb,Z,Z+4,h,h+M.H,h==north.base and up(side,0,2,5,6) or nil,endUV,nil,endUV,endUV)
    end
