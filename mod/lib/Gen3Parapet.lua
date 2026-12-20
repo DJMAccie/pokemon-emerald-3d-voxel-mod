@@ -17,6 +17,10 @@ M.SPEC={
  [0x243]={bars={{0,16}},capL=true,capR=true},
  [0x246]={bars={{0,10}},posts={{10,15,2,16,10,15}}},
  [0x247]={bars={{6,16}},posts={{1,6,2,16,1,6}}},
+ -- The west railing turns at both ends and follows the terrace between them.
+ [0x254]={bars={{14,16}},posts={{9,14,2,16,9,14}},turn=true},
+ [0x25E]={posts={{9,14,0,16,9,14}}},
+ [0x25D]={bars={{14,16}},posts={{9,14,0,6,9,14}},turn=true},
  [0x262]={posts={{9,15,0,5,9,15}},endFace=true,lid=M.ROCK},
  [0x263]={posts={{1,7,0,5,1,7}},endFace=true,lid=M.ROCK},
  -- the gate frame round the cave door: a level ring of stone beams hanging round the entrance (see gate)
@@ -189,10 +193,16 @@ function M.append(c,cells,emit,uvFor,T)
   local len=math.min(zb-za,12)
   local sideUV=up(side,2,M.FACE0,2+len,M.FACE1)
   local endUV=up(side,2,M.FACE0,2+(xb-xa),M.FACE1)
-  local top=spec.endFace and up(uv,ua,0,ub,4) or up(uv,ua,3,ub,13)
-  local front=spec.endFace and up(uv,ua,M.FACE0,ub,M.FACE1) or (not post(south) and endUV or nil)
+  local top=spec.turn and up(side,0,M.TOP0,5,M.TOP1) or spec.endFace and up(uv,ua,0,ub,4) or up(uv,ua,3,ub,13)
+  local front=spec.endFace and up(uv,ua,M.FACE0,ub,M.FACE1) or (zb<16 or not post(south)) and endUV or nil
   local back=(za>0 or not post(north)) and endUV or nil
   box(emit,X+xa,X+xb,Z+za,Z+zb,y0,y1,top,front,back,sideUV,sideUV)
+  -- A terrace step needs a riser between the two rails.
+  if c.mid==0x25E and post(north) and north.base>T then
+   for h=y1,north.base,M.H do
+    box(emit,X+xa,X+xb,Z,Z+4,h,h+M.H,h==north.base and up(side,0,2,5,6) or nil,endUV,nil,endUV,endUV)
+   end
+  end
  end
 end
 
