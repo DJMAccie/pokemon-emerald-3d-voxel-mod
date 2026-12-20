@@ -662,8 +662,9 @@ M.BLUE_COL=.6
 M.CROP_MAX=6
 -- A face tile's art often carries a strip of what lies beside the rock (water, grass, sand) along an edge.
 -- Edge columns and rows that are mostly not rock are cut off, so a wall shows rock only.
+local function isLava(r,g,b)return r>.7 and g<.32 and b<.25 end
 local function notRock(r,g,b)
- return (b>r+.15 and b>g-.05) or (g>r+.12 and g>b+.04) or (r>.78 and g>.68 and r-b>.2)
+ return (b>r+.15 and b>g-.05) or (g>r+.12 and g>b+.04) or (r>.78 and g>.68 and r-b>.2) or isLava(r,g,b)
 end
 local function edgeCrop(ts,mid)
  ts.blocksCrop=ts.blocksCrop or {}
@@ -795,7 +796,7 @@ local function topLike(c,st)
  if t and t.foliage then return true end
  return not faceLike(c.ts,c.mid,st)
 end
-local function wet(ts,mid) -- share of a tile's pixels that are water-blue (a lid tile with a water notch)
+local function wet(ts,mid) -- share of a tile's pixels that are water-blue or lava-red (a lid tile with a liquid notch)
  ts.blocksWet=ts.blocksWet or {}
  local v=ts.blocksWet[mid]
  if v then return v end
@@ -804,7 +805,7 @@ local function wet(ts,mid) -- share of a tile's pixels that are water-blue (a li
  if slot then
   local gx,gy=slot%ts.cols*16,math.floor(slot/ts.cols)*16;local n=0
   for y=0,15 do for x=0,15 do
-   local r,g,b=ts.imageData:getPixel(gx+x,gy+y);if b>r+.15 and b>g-.05 then n=n+1 end
+   local r,g,b=ts.imageData:getPixel(gx+x,gy+y);if (b>r+.15 and b>g-.05) or isLava(r,g,b) then n=n+1 end
   end end
   v=n/256
  end
