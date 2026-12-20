@@ -153,6 +153,26 @@ local function model(name)
    for i,v in ipairs(m.tiles or {})do t[i+d.rows*w]=v end -- the added roof rows take the map's own tiles
    m.tiles=m.tiles and t
   end
+  -- The arch is upright in the cliff face. The upper course continues behind it.
+  if loaded[name] and name=='x_trainerhill_entrance' then
+   local q={}
+   local function face(...)
+    for _,v in ipairs({...})do q[#q+1]=v end
+   end
+   local edge={3,1}
+   for y=3,31 do
+    local z=y>=16 and 0 or 1
+    local inset=edge[y-2] or 0
+    for x=inset,15-inset do face(1,x,x+1,31-y,32-y,z,z,x,y,0) end
+    for _,x in ipairs({inset,16-inset})do face(x<8 and 5 or 4,x,x,31-y,32-y,-16,z,0,y,0) end
+   end
+   for x=0,15 do
+    local h=29
+    for _,cut in ipairs(edge)do if x<cut or x>=16-cut then h=h-1 end end
+    face(3,x,x+1,h,h,-16,1,x,3,0)
+   end
+   m.quads=q
+  end
   -- Continue the factory's three roof spans and striped walls to the rear terrace, leaving the low rails alone.
   if loaded[name] and name=='x_frontier_factory' then
    local q=m.quads
@@ -383,8 +403,10 @@ function M.prepare(cells,def,claim)
        if best.shape.kind=='water' then c.roofSea=bld end
       end
      end
+     if name=='x_trainerhill_entrance' and c.mid==0x3AD then
+      c.civic=nil;c.bldModel=nil;c.mid=0x07C;c.shape={kind='cliff'}
      -- Keep the moat outside the foundation, including the two projecting roof tips.
-     if (name=='x_frontier_arena' and c.mid==0x2A6) or (name=='x_frontier_factory' and c.mid==0x2DC) then
+     elseif (name=='x_frontier_arena' and c.mid==0x2A6) or (name=='x_frontier_factory' and c.mid==0x2DC) then
       c.civic=nil;c.bldModel=nil;c.mid=0x170;c.shape={kind='water',river=true,reviewedSurface=true}
      elseif name=='x_frontier_factory' and c.shape.kind=='water' then c.civic=nil;c.bldModel=nil
      elseif (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
