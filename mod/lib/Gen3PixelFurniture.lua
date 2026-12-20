@@ -110,6 +110,11 @@ local BACK_NO={'cabinet','counter','desk','pc','tv','shelf','machine','console',
  'roulette','gate','partition','fence','rail','railflag','flag','umbrella','kitchen','stove','laptop','appliance','case','showcase'}
 local WALL_PIECE={'cabinet','counter','shelf','fridge','sink','kitchen','stove','drawer','wardrobe','rack','appliance','showcase','desk'}
 local function prepare(a)
+ -- The badge is one course high. Its stone ball stands on top.
+ if a[1]:find('^em_gym_statue_') then
+  a[4][2]={2,14,11,12,true,0,nil,'ball',nil,nil,16}
+  a[7]=28;a[9]=a[9] or {};a[9].lift=0
+ end
  if a[1]:find('plant') and not a[1]:find('planter') then
   a[9]=a[9] or {};a[9].lift=0
   local pot,leaves
