@@ -82,7 +82,7 @@ end
 -- Wrap the gym facade's plain panel strip around the walls instead of the export's diagonal dither.
 local function gymPanels(m)
  for _,tile in ipairs(m.tiles or {})do
-  if tile[3]==0x1BA and tile[1]==2 and m.x1-m.x0==5 then
+  if (tile[3]==0x1BA or (m.pair=='general__dewford' and tile[3]==0x22D)) and tile[1]==2 and m.x1-m.x0==5 then
    local q=m.quads
    for i=1,#q,10 do
     local f,h=q[i],q[i+3]
