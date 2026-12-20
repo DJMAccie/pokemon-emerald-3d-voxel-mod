@@ -341,6 +341,8 @@ function M.of(primary,secondary,mid,behavior,collision)
  end
  local stake=not pin and STAKE_FENCE[mid]
  if stake then pin='fence' end
+ -- The walkable crown above a tree already has foliage on the tree below.
+ if secondary=='fortree' and mid==0x24B then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
  if secondary=='fortree' and FORTREE_CANOPY[mid] and (collision==BLOCKED or mid==0x241) then
   return {kind='tree',root=true,canopy=true,fortree=true,ground=ground,anchorX=8,anchorZ=8,art={{mid}},
    topMid=FORTREE_PALM_FLAT[mid] and 0x0C7 or nil,palmCrown=FORTREE_PALM_CROWN[mid] or nil}
