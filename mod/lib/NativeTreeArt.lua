@@ -2,11 +2,23 @@
 local V=...
 local Budget=V.require('BuildBudget')
 local M={}
-local size,cell=2048,128
+-- 4096 px = 1024 cells. A 2048 atlas (256 cells) was full after about 50 maps in one session; after that every
+-- new map lost its trees and plants. A graphics card that cannot do 4096 keeps the small atlas.
+local size,cell=4096,128
+do
+ local ok,limit=pcall(function()return love.graphics.getSystemLimits().texturesize end)
+ if ok and type(limit)=='number' and limit<size then size=2048 end
+end
 M.TREE_DEPTH=28
 M.SPECK=8
 local data,image,dirty
 local entries,content,count={},{},0
+local refused=0 -- art that found no room; never silent
+local function full()
+ refused=refused+1
+ if refused==1 then print('[EM atlas] tree atlas full ('..count..' cells): new tree and plant art is skipped') end
+end
+function M.used()return count,(size/cell)^2,refused end
 local function background(w,h,pixel)
  local counts={};local best,n=nil,0
  for y=0,h-1 do for x=0,w-1 do
@@ -35,7 +47,7 @@ local function card(id,w,h,pixel,ground,shadowRows,keep)
  local fingerprint=w..':'..h..':'..tostring(shadowRows)..':'..table.concat(bytes)
  for k in pairs(ground)do fingerprint=fingerprint..':'..k end
  if content[fingerprint] then entries[id]=content[fingerprint];return entries[id]end
- if count>=(size/cell)^2 then return end
+ if count>=(size/cell)^2 then full();return end
  if not data then data=love.image.newImageData(size,size)end
  local mask=V.require('SceneryMask').mask(w,function(x,y)
   if keep and keep(x,y) then return false end
@@ -111,7 +123,7 @@ local function slot(w,h)
  if w>cell-2 or h>cell-2 then return end
  if shelf and shelf.x+w>cell-1 then shelf.x,shelf.y,shelf.row=1,shelf.y+shelf.row+1,0 end
  if not shelf or shelf.y+h>cell-1 then
-  if count>=(size/cell)^2 then return end
+  if count>=(size/cell)^2 then full();return end
   shelf={x0=count%(size/cell)*cell,y0=math.floor(count/(size/cell))*cell,x=1,y=1,row=0}
   count=count+1
  end
