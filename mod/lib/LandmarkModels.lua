@@ -4,39 +4,62 @@ local SpriteVoxel=V.require('SpriteVoxel')
 local M={log=false}
 local built={}
 
-local TRUCK={
- width=48,
- boxes={
-  {name='nose',x0=0,x1=3,y0=6,y1=17,d0=0,d1=16,
-   paint={south={x=0,y=31,w=3,h=11},north={x=0,y=31,w=3,h=11},top={x=1,y=24,w=1,h=1},
-    west={x=1,y=31,w=1,h=11},east={x=2,y=31,w=1,h=11},bottom={x=0,y=41,w=3,h=1}}},
-  {name='cab_edge',x0=3,x1=5,y0=6,y1=21,d0=0,d1=16,
-   paint={south={x=3,y=27,w=2,h=15},north={x=3,y=27,w=2,h=15},top={x=3,y=14,w=2,h=13},
-    west={x=5,y=30,w=1,h=1},east={x=4,y=27,w=1,h=15},bottom={x=3,y=41,w=2,h=1}}},
-  {name='cab',x0=5,x1=16,y0=6,y1=21,d0=0,d1=16,
-   paint={south={x=5,y=27,w=11,h=15},north={x=5,y=27,w=11,h=15},top={x=5,y=12,w=11,h=15},
-    west={x=5,y=30,w=1,h=1},east={x=15,y=27,w=1,h=15},bottom={x=5,y=41,w=11,h=1}}},
-  {name='body',x0=16,x1=48,y0=6,y1=24,d0=0,d1=16,
-   paint={south={x=16,y=24,w=32,h=18},north={x=16,y=24,w=32,h=18},
-    top={x=16,y=8,w=32,h=16},
-    east={x=46,y=24,w=1,h=18},west={x=17,y=24,w=1,h=18},
-    bottom={x=16,y=41,w=32,h=1}}},
-  {name='chassis',x0=0,x1=48,y0=4,y1=6,d0=4,d1=12,flat={x=20,y=44,w=1,h=1},
-   paint={south={x=20,y=44,w=1,h=1}}},
-  {name='wheel_fl',x0=6,x1=16,y0=0,y1=6,d0=0,d1=4,
-   paint={south={x=6,y=42,w=10,h=6},north={x=9,y=42,w=1,h=1},top={x=9,y=42,w=1,h=1},
-    bottom={x=9,y=42,w=1,h=1},east={x=9,y=42,w=1,h=1},west={x=9,y=42,w=1,h=1}}},
-  {name='wheel_fr',x0=6,x1=16,y0=0,y1=6,d0=12,d1=16,
-   paint={north={x=6,y=42,w=10,h=6},south={x=9,y=42,w=1,h=1},top={x=9,y=42,w=1,h=1},
-    bottom={x=9,y=42,w=1,h=1},east={x=9,y=42,w=1,h=1},west={x=9,y=42,w=1,h=1}}},
-  {name='wheel_rl',x0=32,x1=41,y0=0,y1=6,d0=0,d1=4,
-   paint={south={x=32,y=42,w=9,h=6},north={x=35,y=43,w=1,h=1},top={x=35,y=43,w=1,h=1},
-    bottom={x=35,y=43,w=1,h=1},east={x=35,y=43,w=1,h=1},west={x=35,y=43,w=1,h=1}}},
-  {name='wheel_rr',x0=32,x1=41,y0=0,y1=6,d0=12,d1=16,
-   paint={north={x=32,y=42,w=9,h=6},south={x=35,y=43,w=1,h=1},top={x=35,y=43,w=1,h=1},
-    bottom={x=35,y=43,w=1,h=1},east={x=35,y=43,w=1,h=1},west={x=35,y=43,w=1,h=1}}},
- },
-}
+local TRUCK={width=48,relief=false,boxes={}}
+do
+ local function art(x,y,w,h) return {x=x,y=y,w=w or 1,h=h or 1} end
+ local ink,rubber,steel,silver,white,light=art(5,30),art(9,42),art(6,30),art(5,27),art(6,16),art(4,16)
+ local function box(x,X,y,Y,d,D,color,side,top)
+  local boxes=TRUCK.boxes
+  boxes[#boxes+1]={x0=x,x1=X,y0=y,y1=Y,d0=d,d1=D,
+   paint={all=color,south=side,north=side,top=top}}
+ end
+
+ -- Keep the sprite's roof and both profiles at one texel per voxel.
+ box(16,48,6,24,0,16,art(17,25),art(16,24,32,18),art(16,8,32,16))
+ box(4,16,6,21,0,16,steel,art(4,27,12,15),white)
+ box(1,4,6,13,0,16,white,art(1,35,3,7),white)
+ box(1,47,4,6,3,13,ink)
+ -- Raked glass, pillars and reflected sky.
+ for i=0,1 do
+  local x,y=2+i,13+3*i
+  box(x,4,y,y+3,0,16,white)
+  box(x,x+1,y,y+3,1,15,ink)
+  box(x,x+1,y,y+3,2,14,art(8,33))
+  box(x,x+1,y,y+3,4+i*2,6+i*2,steel)
+ end
+ box(3,5,19,21,0,16,white)
+ box(0,2,5,7,0,16,steel)
+ box(0,2,7,8,0,16,silver)
+ box(1,2,8,12,4,12,ink)
+ for y=8,10,2 do box(1,2,y,y+1,5,11,steel) end
+ -- Double doors inside the rear frame.
+ box(47,48,6,23,1,15,ink)
+ box(46,48,5,7,0,16,steel)
+ for _,d in ipairs({1,12}) do
+  box(0,2,9,12,d,d+3,steel)
+  box(0,1,10,12,d,d+3,light)
+  local a=d==1 and 2 or 8
+  box(47,48,8,22,a,a+6,art(17,25))
+  box(47,48,9,21,a+1,a+5,art(17,8))
+  box(47,48,12,14,d==1 and 6 or 9,d==1 and 7 or 10,silver)
+ end
+
+ -- Flush tyre faces replace the lower body pixels at each wheel arch.
+ for _,cx in ipairs({10,36}) do
+  for _,d in ipairs({0,12}) do
+   for y=0,8 do
+    local r=math.floor(math.sqrt(20-(y-4)^2))
+    box(cx-r,cx+r+1,y,y+1,d,d+4,rubber)
+   end
+   for y=2,6 do
+    local r=math.abs(y-4)==2 and 1 or 2
+    box(cx-r,cx+r+1,y,y+1,d,d+4,steel)
+   end
+   box(cx-1,cx+2,3,6,d,d+4,silver)
+   box(cx,cx+1,4,5,d,d+4,ink)
+  end
+ end
+end
 
 local CUTTABLE_TREE={
  width=16,
