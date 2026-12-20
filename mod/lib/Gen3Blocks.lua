@@ -826,6 +826,7 @@ local function wet(ts,mid) -- share of a tile's pixels that are water-blue or la
  ts.blocksWet[mid]=v
  return v
 end
+M.NO_LID={general__meteor_falls={[0x255]=true,[0x256]=true,[0x257]=true}} -- the purple slides: never the top of the rock beside them
 local lidUV0
 local function lidUV(c,cells,uvFor,st)
  local u=lidUV0(c,cells,uvFor,st,false)
@@ -851,6 +852,7 @@ function lidUV0(c,cells,uvFor,st,clean)
      elseif not n.boundary and math.abs((n.floorHigh or n.base or 0)-T)<=2 and not (n.floor and n.floor.step) then
       local k=n.shape.kind
       local g=(k=='flat' or k=='grass') and (n.collision or 0)==0 and (n.shape.groundMid or n.mid) or (k=='tree' or k=='flat' or k=='grass') and n.shape.ground or nil
+      if g and (M.NO_LID[n.pair or ''] or {})[g] then g=nil end
       if g and not clean then local u=uvFor(n.ts,g);if u then return u end end
      end
     end
@@ -1250,14 +1252,14 @@ function M.append(c,cells,emit,uvFor)
   for _,j in ipairs({2,1})do local n=nb[j];if n and n.blocks and n.base==c.base and not n.doorArch then lid=lidUV(n,cells,uvFor,n.mass and massStats(n.mass) or nil) or lid;break end end
  end
  local lean,R=M.LEAN,M.FILLET
- local function insetOwn(i,y)local h=drops[i];if not h then return 0 end;local drop=T-h;return insetAt(h,T,lean*drop,math.min(R,drop/2),y) end
+ local function insetOwn(i,y)local h=drops[i];if not h or (nb[i] and nb[i].jumpSlope) then return 0 end;local drop=T-h;return insetAt(h,T,lean*drop,math.min(R,drop/2),y) end
  local function rampAt(o,px,py)local r=o.ramp;local dx,dy=px-o.cx,py-o.cy
   return r[(dy==0) and (dx==0 and 1 or 2) or (dx==1 and 3 or 4)] end
  local function endAt(i,j)
   local n,q=nb[j],cells[key(c.cx+DIRS[i][1]+DIRS[j][1],c.cy+DIRS[i][2]+DIRS[j][2])]
   local px,py=c.cx+((i==1 or j==1) and 1 or 0),c.cy+((i==3 or j==3) and 1 or 0)
   local hn,hq,he=top[j],besideHeight(q),drops[i] or T
-  if n and n.ramp then hn=rampAt(n,px,py) end
+  if n and n.ramp then hn=rampAt(n,px,py) elseif n and n.jumpSlope and drops[j] then hn=drops[j] end
   if q and q.ramp then hq=rampAt(q,px,py) end
   return function(y)
    local nS=hn and hn>=y-.25
@@ -1281,7 +1283,7 @@ function M.append(c,cells,emit,uvFor)
  local function convex(i,j)
   if not drops[i] or not drops[j] or T-math.max(drops[i],drops[j])<7.99 or door or c.doorArch or par or c.boundary or c.primary~='general' or (c.shape.kind~='cliff' and c.shape.kind~='caveWall' and not (c.shape.kind=='rock' and cliffArt(c))) then return end
   local a,b=nb[i],nb[j]
-  if a.ramp or b.ramp or a.stairs or b.stairs or a.doorArch or b.doorArch then return end
+  if a.ramp or b.ramp or a.stairs or b.stairs or a.doorArch or b.doorArch or a.jumpSlope or b.jumpSlope then return end
   if M.DOOR_BEHAVIOR[a.behavior] or M.DOOR_BEHAVIOR[b.behavior] then return end
   if (a.ts and a.mid and darkHole(a.ts,a.mid)) or (b.ts and b.mid and darkHole(b.ts,b.mid)) then return end
   local q=cells[key(c.cx+DIRS[i][1]+DIRS[j][1],c.cy+DIRS[i][2]+DIRS[j][2])]

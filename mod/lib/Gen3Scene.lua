@@ -1392,12 +1392,12 @@ local function build(req,cache,previous)
    quad(b.wv,b.wi,{{x,.05,z},{x+16,.05,z},{x+16,.05,z+2},{x,.05,z+2}},strip(uv,7,9))
    quad(b.wv,b.wi,{{x,.05,z+2},{x+16,.05,z+2},{x+16,.05,z+16},{x,.05,z+16}},strip(sea,2,16))
   elseif shape.kind=='water' then
-   plane(b.wv,b.wi,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uv,.05)
+   plane(b.wv,b.wi,x,z,uvFor(ts,shape.groundMid or V.require('Gen3Falls').topMid(c)) or uv,.05)
   elseif shape.kind=='interiorFloor' then
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
   elseif (shape.kind=='caveWall' or shape.kind=='rock') and c.blocks then
    M.cliffCount=M.cliffCount+1
-   if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
+   if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor);V.require('Gen3Flowstone').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
   elseif shape.kind=='caveWall' and c.mass and (c.mass.blocksOwned or Mass.usable(c.mass,cells)) then -- blocksOwned: the height drawing gives this tile its height; usable reads pixels of a tile that may be animated, so it changes per visit
    local g=Mass.ground(c.mass,cells,c) or shape.ground
    plane(b.v,b.i,x,z,uvFor(ts,g) or uvFor(ts,shape.ground) or uv,c.base or 0)
@@ -2007,6 +2007,7 @@ local function build(req,cache,previous)
      local bx,bz=ax+(d[1]==0 and 16 or 0),az+(d[2]==0 and 16 or 0)
      local lo,hi=(n.base or 0)+.05,base+.05
      local y=lo
+     if d[2]==1 and V.require('Gen3Falls').sheet(c,cells,x,z+16,lo,hi,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) then y=hi end
      while y<hi-.01 do
       local yt=math.min(hi,y+16)
       quad(b.v,b.i,{{ax,y,az},{bx,y,bz},{bx,yt,bz},{ax,yt,az}},uv,.78)
