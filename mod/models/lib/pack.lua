@@ -376,10 +376,33 @@ local function restoreSubstituteIdle(m)
   m.staticPose=false
 end
 
+-- These skins are grey pictures; the game colours them with the material.
+-- A skin whose alpha repeats its grey is a one-channel picture and is solid.
+local SKIN_TINT = {
+  [337] = { 1.18, 1.04, 0.74 }, [367] = { 0.75, 1.34, 1.53 },
+  [377] = { 1.50, 1.28, 0.95 }, [379] = { 1, 1, 1 },
+}
+-- Roselia shares one grey petal picture: red in the right hand, blue in the left.
+local ROSES = { [6] = { 120, 25, 45, 255, 130, 165 }, [8] = { 25, 60, 120, 130, 195, 255 } }
+local function paintRoses(m)
+  local grey = m.textures[2]
+  if #m.prims ~= 17 or not grey then return end
+  for first, c in pairs(ROSES) do
+    local out = {}
+    for p = 1, #grey.rgba, 4 do
+      local r, _, _, a = grey.rgba:byte(p, p + 3)
+      local k = r / 255
+      out[#out + 1] = string.char(math.floor(c[1] + (c[4] - c[1]) * k),
+        math.floor(c[2] + (c[5] - c[2]) * k), math.floor(c[3] + (c[6] - c[3]) * k), a)
+    end
+    m.textures[#m.textures + 1] = { w = grey.w, h = grey.h, rgba = table.concat(out) }
+    m.prims[first].tex, m.prims[first + 1].tex = #m.textures, #m.textures
+  end
+  m.texCount = #m.textures
+end
+
 -- Colosseum draws ice and metal with a picture of a ball that follows the normals, and the
 -- pack has the same corner for every vertex there (0,1). Lay the picture on by the normal.
--- Regirock's rock pictures are grey; the game colours them with the material.
-local ROCK_TINT = { [377] = { 1.16, 0.82, 0.60 } }
 function Pack.colosseumSurfaces(m)
   if m.species <= 251 then return end
   for _, prim in ipairs(m.prims) do
@@ -394,17 +417,23 @@ function Pack.colosseumSurfaces(m)
       end
     end
   end
-  local tint = ROCK_TINT[m.species]
+  if m.species == 315 then paintRoses(m) end
+  local tint = SKIN_TINT[m.species]
   if not tint then return end
   for _, texture in ipairs(m.textures) do
-    local grey, out = true, {}
+    local grey, single, rgb, alpha = true, true, {}, {}
     for p = 1, #texture.rgba, 4 do
       local r, g, b, a = texture.rgba:byte(p, p + 3)
       if math.max(r, g, b) - math.min(r, g, b) > 40 then grey = false; break end
-      out[#out + 1] = string.char(math.min(255, math.floor(r * tint[1])),
-        math.floor(g * tint[2]), math.floor(b * tint[3]), a)
+      if a ~= r then single = false end
+      rgb[#rgb + 1] = string.char(math.min(255, math.floor(r * tint[1])),
+        math.min(255, math.floor(g * tint[2])), math.min(255, math.floor(b * tint[3])))
+      alpha[#alpha + 1] = string.char(a)
     end
-    if grey then texture.rgba = table.concat(out) end
+    if grey then
+      for k = 1, #rgb do rgb[k] = rgb[k] .. (single and "\255" or alpha[k]) end
+      texture.rgba = table.concat(rgb)
+    end
   end
 end
 

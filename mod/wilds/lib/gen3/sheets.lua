@@ -2,7 +2,7 @@
 -- The game renders the model here, one row per frame of the game; sheet_worker.lua (a thread) turns the
 -- renders into small sprites and saves them in sprites/<version>/ of this mod's save folder.
 return function(mod)
- local VERSION='v2' -- another look or another size? Then another version: the old sheets go away.
+ local VERSION='v3' -- another look or another size? Then another version: the old sheets go away.
  local FOLDER='mods/emerald_3d_voxel_mod/sprites/'
  local Sizes=assert((loadstring or load)(assert(mod:read('wilds/lib/gen3/sheet_sizes.lua')),'@wilds/gen3/sheet_sizes'))()
  local SAMPLES=8 -- the same as in sheet_worker.lua

@@ -1,5 +1,5 @@
 -- Only the field actors get the lower-resolution colour pass. Composite with the corresponding depth.
-local w,h,canRead=1280,720,true
+local w,h,canRead=1920,1080,true
 local active,stack='world',{}
 local drawn,paints,released,allocs=0,0,0,0
 local setDepth,shader
@@ -36,12 +36,12 @@ love={graphics=g}
 local p=dofile('tests/modload.lua').load('Gen3LegendPixels',{Voxel3D=R})
 local function render()
  paints=paints+1
- assert(active[1]:getHeight()==360 and active.depthstencil:getHeight()==360)
- assert(active[1]:getWidth()==640)
+ assert(active[1]:getHeight()==540 and active.depthstencil:getHeight()==540)
+ assert(active[1]:getWidth()==960)
 end
 assert(p.draw(render) and p.draw(render))
 assert(allocs==3 and paints==2 and drawn==2 and #stack==0)
-w,h=1920,1080
+w,h=2880,1620
 assert(p.draw(render) and drawn==3)
 canRead=false
 assert(not p.draw(render) and paints==3)

@@ -68,7 +68,7 @@ end
 function M.draw(render)
  if disabled or not (R.depthReadable and R.depthReadable())then return false end
  local w,h=R.size()
- local step=math.max(1,math.floor(h/360+.5))
+ local step=math.max(1,math.floor(h/540+.5))
  love.graphics.push('all')
  local ok,err=pcall(paint,render,w,h,step)
  love.graphics.pop()

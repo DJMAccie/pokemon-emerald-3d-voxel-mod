@@ -2994,7 +2994,7 @@ function M.draw(game,vw,vh,cam)
    R.camera={eye={cx-dx*dist,ground+height,cz-dz*dist},focus={cx+dx*look,ground+lookY,cz+dz*look},fov=math.rad(cam.fov or bc.fov)}
   end
  else
-  if indoor and tonumber(def.mapType)==4 and cache.solid and not flying then
+  if indoor and tonumber(def.mapType)==4 and cache.solid and not(flying or cam.battle or cam.replay)then
    local Clear=V.require('Gen3CamClear')
    local feet=M.groundAt(cx,cz+8-.001,Player.elevation)
    local want=Clear.tilt(cache.solid,cx,cz,feet,S.angle,math.rad(25),200)

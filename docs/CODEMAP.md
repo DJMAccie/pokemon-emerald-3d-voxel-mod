@@ -179,7 +179,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `mod_lifecycle` 97: Older hosts do not expose a mod-unload callback. Observe their real teardown boundaries with reversible patche
 - `model_api` 375: 
 - `model_handlers` 685: 
-- `pack` 545: 
+- `pack` 574: 
 - `palette` 290: 
 - `patch_scope` 48: Own direct engine replacements, including raw/inherited fields and sentinels. A later mod may wrap ours: retai
 - `render_contract` 52: Renderer-facing state that is part of Stadium's model format contract. Keep it separate from the drawing imple
