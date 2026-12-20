@@ -120,31 +120,35 @@ function M.append(c,cells,quad,uvFor)
   quad({{b,y1,zb},{b,y1,za},{b,y0,za},{b,y0,zb}},t,.8)
  end
  local function boat(dy)
-  local limit=rows-1-dy
-  local Z0=Y0+dy
-  local function hull(px,py)return py>=0 and py<=limit and px>=0 and px<48 and T.hull[py*48+px] end
+  -- A quay hides the last tile row in the drawing. Moor the complete hull just clear of it.
+  local Z0=Y0+math.min(dy,rows-41)
+  local function hull(px,py)return py>=0 and px>=0 and px<48 and T.hull[py*48+px] end
   local first,last={},{}
-  for px=0,47 do for py=0,math.min(47,limit) do if hull(px,py) then first[px]=first[px] or py;last[px]=py end end end
+  for px=0,47 do for py=0,47 do if hull(px,py) then first[px]=first[px] or py;last[px]=py end end end
+  -- Keep the beam independent of the sail obscuring the far gunwale.
+  local function radius(px)
+   return math.floor(7.5*math.sqrt(math.max(0,1-((px-24)/24)^2))+.5)
+  end
   for px=0,47 do local a,b=first[px],last[px]
    if a then
-    local fz=Z0+b+1
-    local deckH=math.min(F,b-a+1)
-    for py=math.max(a,b-F+1),b do
+    local fz=Z0+32+radius(px)
+    local deckH=F
+    for py=b-F+1,b do
      local t=hull(px,py) and T.uv[py*48+px] or T.body
      local h=b-py;quad({{X0+px,h+1,fz},{X0+px+1,h+1,fz},{X0+px+1,h,fz},{X0+px,h,fz}},t,.88)
+     local far=Z0+32-radius(px)
+     quad({{X0+px+1,h+1,far},{X0+px,h+1,far},{X0+px,h,far},{X0+px+1,h,far}},t,.66)
     end
-    local backZ=fz-1
-    for py=b-F,a,-1 do
+    local backZ=Z0+32-radius(px)
+    for py=b-F,b-F+1-2*radius(px),-1 do
      local t=hull(px,py) and T.uv[py*48+px] or T.body
-     local z=Z0+py+deckH
+     local z=fz-1+py-b+F
      quad({{X0+px,deckH,z},{X0+px+1,deckH,z},{X0+px+1,deckH,z+1},{X0+px,deckH,z+1}},t,1)
-     backZ=z
     end
-    quad({{X0+px+1,deckH,backZ},{X0+px,deckH,backZ},{X0+px,0,backZ},{X0+px+1,0,backZ}},T.body,.62)
     for _,d in ipairs({-1,1})do
      local na,nb=first[px+d],last[px+d]
-     local nfz=nb and Z0+nb+1 or nil
-     local nback=na and (Z0+math.min(nb-F+1, na)+math.min(F,nb-na+1)) or nil
+     local nfz=nb and Z0+32+radius(px+d) or nil
+     local nback=na and (Z0+32-radius(px+d)) or nil
      local x=d<0 and X0+px or X0+px+1
      local function side(z0,z1)if z1>z0 then
       if d<0 then quad({{x,deckH,z0},{x,deckH,z1},{x,0,z1},{x,0,z0}},T.body,.74)
@@ -160,12 +164,10 @@ function M.append(c,cells,quad,uvFor)
   local zm=Z0+M.MAST_FOOT+F
   for py=6,M.MAST_FOOT do
    local h=F+M.MAST_FOOT-py
-   if py<=limit then
     for px=M.MAST_X0,M.MAST_X1-1 do
      local k=py*48+px
      if T.sail[k] or T.hull[k] or T.pole[k] then box(X0+px,h,zm-.9,X0+px+1,h+1,zm+.9,T.uv[k] or T.body) end
     end
-   end
   end
   local function belly(px)
    local u=math.max(0,math.min(1,(px-2)/44))
@@ -173,7 +175,7 @@ function M.append(c,cells,quad,uvFor)
   end
   for k in pairs(T.sail)do
    local px,py=k%48,math.floor(k/48)
-   if py<=limit and not (px>=M.MAST_X0 and px<M.MAST_X1 and py>=6) then
+   if not (px>=M.MAST_X0 and px<M.MAST_X1 and py>=6) then
     local h=F+M.MAST_FOOT-py
     local z0,z1=zm+belly(px),zm+belly(px+1)
     quad({{X0+px,h,z0},{X0+px+1,h,z1},{X0+px+1,h+1,z1},{X0+px,h+1,z0}},T.uv[k],1)
