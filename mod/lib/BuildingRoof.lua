@@ -1,6 +1,8 @@
 local M={}
 -- Corrugated house roofs: the upper two art rows are a roof, not another storey.
-local profiles={general__mossdeep={
+local profiles={general__petalburg={
+ [0x26D]={wall=24,rise=18,rows=35,eave=2},
+},general__mossdeep={
  [0x295]={wall=28,rise=16,rows=32,window=40,span=16},
  [0x361]={wall=28,rise=16,rows=32,window=48,span=16},
  [0x371]={wall=80,window=8,span=48},
@@ -11,7 +13,7 @@ function M.build(m)
  if not p then return m.quads end
  local out,q={},m.quads
  local width=(m.x1-m.x0+1)*16
- local back=0
+ local back,siding=0,{[4]={},[5]={}}
  for i=1,#q,10 do if q[i]==2 then back=math.min(back,q[i+5]) end end
  local function put(f,x0,x1,h0,h1,z0,z1,px,py,shade)
   for _,v in ipairs({f,x0,x1,h0,h1,z0,z1,px,py,shade or 0})do out[#out+1]=v end
@@ -20,7 +22,10 @@ function M.build(m)
   local f,x0,x1,h0,h1,z0,z1,px,py,shade=unpack(q,i,i+9)
   if not p.rise or h0<p.wall then
    if p.rise then h1=math.min(h1,p.wall) end
-   if f==2 and h1<=p.wall then
+   if p.eave and siding[f] and h0==p.wall-1 then
+    for z=z0,z1-1 do siding[f][z]=i end
+   end
+   if p.window and f==2 and h1<=p.wall then
     for x=x0,x1-1 do for h=h0,h1-1 do
      put(f,x,x+1,h,h+1,z0,z1,p.window+x%p.span,(m.y1-m.y0+1)*16-1-h)
     end end
@@ -28,19 +33,41 @@ function M.build(m)
   end
  end
  if not p.rise then return out end
- local function height(z)return p.wall+math.floor(p.rise*math.min(-z,z-back)/(-back/2)+.5) end
- for z=back,-1 do
+ local e=p.eave or 0
+ local front=e
+ back=back-e
+ local function height(z)return p.wall+2*e+math.floor(p.rise*math.min(front-z,z-back)/((front-back)/2)+.5) end
+ for z=back,front-1 do
   local h=height(z+.5)
-  local py=math.max(0,math.min(p.rows-1,p.rows-1-(h-p.wall)-math.floor(math.min(-z-1,z-back))))
-  for x=0,width-1 do put(3,x,x+1,h,h,z,z+1,x,py) end
-  for _,f in ipairs({4,5})do
-   local x=f==4 and width or 0
-   for y=p.wall,h-1 do put(f,x,x,y,y+1,z,z+1,f==4 and width-1 or 0,p.rows-1-(y-p.wall)) end
+  local depth=math.min(front-z-1,z-back)
+  local py=math.max(0,p.rows-1-(h-p.wall)-depth)
+  if p.eave then
+   -- Keep the gold ridge across the crest and mirror the clay courses below it.
+   py=depth<19 and 33-depth or (z<(back+front)/2 and depth-18 or 32-depth)
   end
+  for x=0,width+e-1 do put(3,x,x+1,h,h,z,z+1,math.min(x,width-1),py) end
+  for _,f in ipairs({4,5})do
+   local x=f==4 and width+e or 0
+   if p.eave then
+    -- Continue the last siding course up to the underside of the overhang.
+    local i=siding[f][z]
+    if i then put(f,q[i+1],q[i+1],p.wall,h-3,z,z+1,q[i+7],q[i+8]) end
+    put(f,x,x,h-3,h,z,z+1,1,35)
+    local edge=f==4 and width or 0
+    put(3,edge,edge+e,h-3,h-3,z,z+1,1,35)
+   else
+    for y=p.wall,h-1 do put(f,x,x,y,y+1,z,z+1,f==4 and width-1 or 0,p.rows-1-(y-p.wall)) end
+   end
+  end
+  if p.eave and depth<e then put(3,e,width,p.wall,p.wall,z,z+1,1,35) end
   for _,d in ipairs({-1,1})do
-   local nh=(z+d<back or z+d>=0) and p.wall or height(z+d+.5)
-   if h>nh then for x=0,width-1 do
-    put(d==1 and 1 or 2,x,x+1,nh,h,d==1 and z+1 or z,d==1 and z+1 or z,x,py)
+   local nh=(z+d<back or z+d>=front) and p.wall or height(z+d+.5)
+   if h>nh then for x=0,width+e-1 do
+    local edge=d==1 and z+1 or z
+    local u=math.min(x,width-1)
+    if p.eave and depth==0 then
+     for y=nh,h-1 do put(d==1 and 1 or 2,x,x+1,y,y+1,edge,edge,u,math.min(35,33+h-1-y)) end
+    else put(d==1 and 1 or 2,x,x+1,nh,h,edge,edge,u,py) end
    end end
   end
  end
