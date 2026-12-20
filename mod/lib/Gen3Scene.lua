@@ -576,7 +576,8 @@ local function build(req,cache,previous)
  -- as its neighbours. Outside the model 2A2 is still a cliff.
  for _,bld in ipairs(bldModels)do
   for _,c in ipairs(bld.claimed or {})do
-   if (c.pair=='general__pacifidlog' and c.mid==0x2A2) or (bld.name=='weather_institute' and c.mid>=0x200 and c.shape.kind=='cliff') then
+   if (c.pair=='general__pacifidlog' and c.mid==0x2A2) or (bld.name=='weather_institute' and c.mid>=0x200 and c.shape.kind=='cliff')
+    or (c.pair=='general__lilycove' and c.mid>=0x350 and c.mid<=0x352 and c.shape.kind=='cliff') then
     c.shape={kind='flat',reviewedSurface=true}
    end
   end
