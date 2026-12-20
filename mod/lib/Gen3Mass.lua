@@ -522,6 +522,10 @@ local function extractDomes(mass,cells)
    else mass.domes[#mass.domes+1]={set=set,x0=x0,x1=x1,y0=y0,y1=y1} end
   end
  end
+ -- A boulder is its dome. A loose speck of a few pixels beside it is no rock: as a column it stood up as a thin pole.
+ if mass.boulder and #mass.domes>0 then
+  for _,list in ipairs(comps)do if #list<10 then for _,k in ipairs(list)do pic[k]=nil end end end
+ end
 end
 
 local function solidSet(d,W,reject)

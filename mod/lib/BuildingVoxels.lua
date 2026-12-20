@@ -562,6 +562,13 @@ function M.prepare(cells,def,claim,regions)
       if c and c.mid==0x239 then c.shape={kind='shrub',height=10,ground=0x124,groundMid=0x124} end
      end
     end
+    -- The wreck's cabin roof is drawn over the shallows behind it.
+    if name=='abandoned_ship_wreck' then
+     for x=bld.cx,bld.cx+bld.width-1 do
+      local c=cells[x..':'..bld.cy]
+      if c and c.mid>=0x351 and c.mid<=0x354 then c.mid=0x19E end
+     end
+    end
     -- The emblem's roof peak is drawn over the cliff behind the building.
     if name=='x_frontier_exchange' then
      for x=bld.cx,bld.cx+bld.width-1 do
