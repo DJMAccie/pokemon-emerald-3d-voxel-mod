@@ -431,6 +431,8 @@ function M.of(primary,secondary,mid,behavior,collision)
   end
   if G.ledgeLeft[mid] then return {kind='ledge',ground=ground,left=true} end
   if G.ledgeRight[mid] then return {kind='ledge',ground=ground,right=true} end
+  -- The gym emblem continues on the standing 131 sign below.
+  if mid==0x130 then return {kind='flat',reviewedSurface=true,groundMid=0x001} end
   if G.roof[mid] then return {kind='roof',ground=ground,roofType='front'} end
   if G.wall[mid] then return {kind='wall',ground=ground} end
   local t=tree(G,mid,ground);if t then return t end

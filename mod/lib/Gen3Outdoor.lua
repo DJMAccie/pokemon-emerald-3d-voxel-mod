@@ -690,6 +690,14 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
    local y=stack(x+3,x+14,z+5.5,z+10.5,0,3,12,14,15,1,R(5,13,6,14))
    y=stack(x+5,x+12,z+6,z+10,y,5,11,12,11,n*2,R(6,11,7,12))
    sbox(x+1,y,z+6,x+16,y+11,z+10,R(1,0,16,11),nil,R(1,4,2,5),R(3,0,4,1))
+   -- The seven rows above the seam narrow by one pixel on each of the last two rows.
+   local cap=mid==0x131 and c.primary=='general' and uvFor(c.ts,0x130)
+   if cap then
+    local rim=R(1,4,2,5)
+    sbox(x+1,y+11,z+6,x+16,y+16,z+10,sub(cap,1,11,16,16),nil,rim,rim)
+    sbox(x+2,y+16,z+6,x+15,y+17,z+10,sub(cap,2,10,15,11),nil,rim,rim)
+    sbox(x+3,y+17,z+6,x+14,y+18,z+10,sub(cap,3,9,14,10),nil,rim,rim)
+   end
   else
    sbox(x+0,0,z+6,x+16,15,z+10,R(0,0,16,15),nil,R(15,6,16,7),R(1,1,2,2))
   end
