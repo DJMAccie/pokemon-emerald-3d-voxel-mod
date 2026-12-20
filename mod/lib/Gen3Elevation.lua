@@ -547,7 +547,9 @@ function M.bind(cells,regions)
     local d=(c.cx-r.x-x)^2+(c.cy-r.y-y)^2
     if not distance or d<distance then
      local q=r.floorField and r.floorField.cells[Levels.key(x,y)]
-     if c.primary=='general' and c.mid==0x0A1 then q={height=0}
+     -- Sea outside the connected floor field follows the waterline, even beside a high bank.
+     if c.pair=='general__dewford' and not c.boundary and c.shape.kind=='water' then q={height=0}
+     elseif c.primary=='general' and c.mid==0x0A1 then q={height=0}
      elseif q and q.cls and r.floorField.classes and c.boundary then
       local want=(c.boundary=='mountain') and 'rock' or (c.boundary=='water') and 'water' or 'floor'
       local function fam(cell)
