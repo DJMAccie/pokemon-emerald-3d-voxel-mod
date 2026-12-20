@@ -400,8 +400,9 @@ local function windowBody(m)
  return m.window
 end
 
-function M.prepare(cells,def,claim)
- local out={}
+function M.prepare(cells,def,claim,regions)
+ local out,fallback={},{}
+ local boundary=V.require("BoundaryScenery")
  local mapId=def and def.id
  local indoorMap=def and tonumber(def.mapType)==8
  for _,name in ipairs(M.MODELS)do
@@ -423,9 +424,16 @@ function M.prepare(cells,def,claim)
     if #inner>=2 then anchor=inner end
    end
   end
-  local function matches(dx,dy)
+  local function matches(dx,dy,region)
    for _,a in ipairs(anchor)do
     local c=cells[(a[1]+dx)..':'..(a[2]+dy)]
+    -- Only a known neighbour layout can verify anchors beyond the scene crop.
+    if not c and region and m.tiles and not M.LOOSE[name] then
+     local x,y=a[1]+dx-region.x,a[2]+dy-region.y
+     local L=region.def.midLayout
+     if x<0 or y<0 or x>=region.w or y>=region.h or not L or L:midAt(x,y)~=a[3] then return false end
+     c={mid=a[3],pair=L.pair}
+    end
     if not (c and c.mid==a[3] and not c.bldModel) then return false end
     local pair=c.pair or (c.ts and c.ts.pair) or ''
     if M.FAMILY[name] then
@@ -528,17 +536,26 @@ function M.prepare(cells,def,claim)
   end
   local foreign = m and not M.FAMILY[name] and m.map ~= mapId
   if (m and M.FAMILY[name] or foreign) and anchor[1] then
-   local a=anchor[1]
+   local first,last=anchor[1],anchor[#anchor]
    for _,c in pairs(cells)do
-    if c.mid==a[3] and not c.bldModel then
+    if not c.bldModel and (c.mid==first[3] or c.mid==last[3]) then
+     local a=c.mid==first[3] and first or last
      local dx,dy=c.cx-a[1],c.cy-a[2]
-     if matches(dx,dy) then place(dx,dy) end
+     local r,_,_,inside=boundary.owner(regions or {},c.cx,c.cy)
+     if not inside or r.def.id==mapId or (foreign and r.def.id~=m.map) then r=nil end
+     -- Sibling houses share anchor art. Give their own translated footprints first claim.
+     if r and foreign and (dx~=r.x or dy~=r.y) then
+      if matches(dx,dy) then
+       fallback[#fallback+1]=function()if matches(dx,dy) then place(dx,dy) end end
+      end
+     elseif (r or a==first) and matches(dx,dy,r) then place(dx,dy) end
     end
    end
   elseif m and m.map==mapId and matches(0,0) then
    place(0,0)
   end
  end
+ for _,try in ipairs(fallback)do try()end
  return out
 end
 

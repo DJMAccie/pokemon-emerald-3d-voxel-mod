@@ -586,7 +586,7 @@ function M.prepare(cells, def, regions)
  if not def or not cells then return out end
  local mapId = def.id or ''
 
- for _, bld in ipairs(V.require('BuildingVoxels').prepare(cells, def, claim)) do out[#out + 1] = bld end
+ for _, bld in ipairs(V.require('BuildingVoxels').prepare(cells, def, claim, regions)) do out[#out + 1] = bld end
 
  if not M.RECIPES then return out end
 
