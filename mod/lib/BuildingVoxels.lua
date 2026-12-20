@@ -224,6 +224,31 @@ local function model(name)
     if b<=-41 then q[i+6]=b-32 end
    end
   end
+  -- Repeat two full side bays and the roof above them. The courtyard gets windows, not a second entrance.
+  if loaded[name] and name=='devon_corp' then
+   local q,out=m.quads,{}
+   local function add(i,a,b,z,w)
+    for _,v in ipairs({q[i],a,b,q[i+3],q[i+4],z,w,q[i+7],q[i+8],q[i+9]})do out[#out+1]=v end
+   end
+   for i=1,#q,10 do
+    local f,a,b,z,w=q[i],q[i+1],q[i+2],q[i+5],q[i+6]
+    if f==2 and z==-48 and q[i+3]<32 then
+     if a<56 then add(i,a,math.min(b,56),-80,-80) end
+     if b>104 then add(i,math.max(a,104),b,-80,-80) end
+     if a<48 then add(i,a+56,math.min(b,48)+56,-80,-80) end
+    elseif f<3 or w<=-36 then
+     local d=z<=-36 and 32 or 0
+     add(i,a,b,z-d,w-d)
+    else
+     if z< -36 then add(i,a,b,z-32,-68) end
+     add(i,a,b,math.max(z,-36),w)
+     if z< -20 then
+      for d=16,32,16 do add(i,a,b,math.max(z,-36)-d,math.min(w,-20)-d) end
+     end
+    end
+   end
+   m.quads=out
+  end
   -- Centre the round eaves on the walls and close the underside across each roof strip.
   if loaded[name] and name=='pacifidlog_hut' then
    local q,out=m.quads,{}
