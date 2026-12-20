@@ -166,6 +166,12 @@ local function flightTreads(c,fl,cells,b,uv)
  local function vt(f) return uv[1][2]+(uv[3][2]-uv[1][2])*f end
  local function ut(f) return uv[1][1]+(uv[2][1]-uv[1][1])*f end
  local function Q(p,uvs,shade)quad(b.v,b.i,p,uvs,shade)end
+ -- Keep the back of the steps solid when the camera cuts away the road.
+ if c.mid==0x2D4 and fl.dhi and fl.dhi.shape and fl.dhi.shape.cyclingRoad=='deck' then
+  local u,v=ut(.5/16),vt(.5/T)
+  local ax,ay,az=P(15.99,0,0);local bx,by,bz=P(15.99,16,0)
+  Q({{bx,B+R,bz},{ax,B+R,az},{ax,ay,az},{bx,by,bz}},{{u,v},{u,v},{u,v},{u,v}},.65)
+ end
  local dlo=fl.dlo
  if dlo and dlo.base and dlo.base<B-.5 then
   plane(b.v,b.i,x0,z0,uvFor(dlo.ts,dlo.mid) or uv,dlo.base)
