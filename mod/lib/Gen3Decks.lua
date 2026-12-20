@@ -130,7 +130,7 @@ function M.prepare(cells,def)
     c.shape={kind='deckFloor'};c.noFurniture=true
    elseif d.backdrop and d.backdrop.only then
     if not d.backdrop.at or d.backdrop.at(c.cx,c.cy) then
-     for _,m in ipairs(d.backdrop.sky)do if m==c.mid then c.shape={kind='deckBack'};c.noFurniture=true;break end end
+     for _,m in ipairs(d.backdrop.sky)do if m==c.mid then c.shape=d.head and {kind='deckFloor'} or {kind='deckBack'};c.noFurniture=true;break end end
     end
    elseif d.backdrop then
     local q=skyRows(d,c)
@@ -199,7 +199,8 @@ function M.append(def,c,quad,uvFor,cells)
    if not f or r>=f then return H,r+H end
    if r>=f-hd.wall then return H+(f-r),f+H end
    local dd=(f-hd.wall)-r
-   return H+hd.wall+dd/2,f+H-dd/2
+   -- Carry the pitched roof to the back of the deck while retaining the facade.
+   return H+hd.wall+dd/2,H+f*r/(f-hd.wall)
   end
   for x=0,15 do
    local X=X0+x
@@ -221,7 +222,7 @@ function M.append(def,c,quad,uvFor,cells)
     local shade=(f and a<f and a>=f-hd.wall) and .9 or 1
     quad({{X,ya,za},{X+1,ya,za},{X+1,yb,zb},{X,yb,zb}},t,shade)
     local fn=F[X+1]
-    if fn~=f and (f or fn) and a<math.max(f or 0,fn or 0) then
+    if X<(hd.cx1+1)*16-1 and fn~=f and (f or fn) and a<math.max(f or 0,fn or 0) then
      local yc,zc=at(X+1,a+.001);local yd,zd=at(X+1,b-.001)
      quad({{X+1,ya,za},{X+1,yc,zc},{X+1,yd,zd},{X+1,yb,zb}},t,math.abs((fn or 0)-(f or 0))<=2 and shade or .8)
     end
@@ -229,6 +230,19 @@ function M.append(def,c,quad,uvFor,cells)
    if f and c.cy==0 then
     local yt,zt=at(X,0)
     local u=uv[1][1]+(uv[2][1]-uv[1][1])*(x+.5)/16;local v=uv[1][2]+(uv[3][2]-uv[1][2])*.5/16
+    local wall=cells[c.cx..':'..math.floor((f-8)/16)]
+    local art=wall and uvFor(wall.ts,wall.mid) or uv
+    local wu=art[1][1]+(art[2][1]-art[1][1])*(x<8 and 6.5 or 9.5)/16
+    local wv=art[1][2]+(art[3][2]-art[1][2])*((f-8)%16+.5)/16
+    local sw={{wu,wv},{wu,wv},{wu,wv},{wu,wv}}
+    if X==hd.x0 or X==(hd.cx1+1)*16-1 then
+     local edge=X==hd.x0 and X or X+1
+     quad({{edge,H,zt},{edge,yt,zt},{edge,H+hd.wall,f+H},{edge,H,f+H}},sw,.8)
+    end
+    local side=uvFor(c.ts,d.side[1]) or uv
+    local su=side[1][1]+(side[2][1]-side[1][1])*(d.side[2]+.5)/16
+    local sv=side[1][2]+(side[3][2]-side[1][2])*(d.side[3]+.5)/16
+    quad({{X+1,H,zt},{X,H,zt},{X,0,zt},{X+1,0,zt}},{{su,sv},{su,sv},{su,sv},{su,sv}},.62)
     quad({{X+1,yt,zt},{X,yt,zt},{X,H,zt},{X+1,H,zt}},{{u,v},{u,v},{u,v},{u,v}},.62)
    end
   end
@@ -306,6 +320,7 @@ function M.append(def,c,quad,uvFor,cells)
   return
  end
  if c.shape.kind=='deckFloor' then
+  if d.head then uv=uvFor(c.ts,d.head.floorMid) end
   local x0,z0=c.cx*16,c.cy*16
   quad({{x0,0,z0},{x0+16,0,z0},{x0+16,0,z0+16},{x0,0,z0+16}},uv,1)
   return
