@@ -126,6 +126,8 @@ function M.field(def)
    if roadStep then c.step=true end
    if c.step then c.low=a.lo*M.PIN_PX;c.high=a.hi*M.PIN_PX;c.height=c.low;c.stairUp=dirs[a.dir];c.treads=roadStep and FLIGHT_TREADS[l.pair][raw.mid] or 4
    elseif a and shape.kind=='ledge' and a.hi>a.lo then c.height=a.hi*M.PIN_PX;c.pin=c.height;c.ledgeLow=a.lo*M.PIN_PX end
+   -- Three boards rise from the two-pixel logs to the eight-pixel raft.
+   if shape.raftStep then c.step,c.low,c.high,c.treads,c.stairUp=true,h+2,h+8,3,dirs.N end
    f.cells[Levels.key(x,y)]=c;f.classes[cls]=(f.classes[cls] or 0)+1
   end end
   -- A closed four-tile peak has one foot, even where it touches a cliff.

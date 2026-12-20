@@ -1117,6 +1117,23 @@ local function build(req,cache,previous)
    if not c.stageHidden and V.require('Gen3Fence').posts(c,function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);if overPosts then b.underSkip[#b.underSkip+1]=k end end,uvFor)==0 then
     V.require('Gen3Fence').extrude(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,shape.h or 6,shape.light)
    end
+  elseif shape.raftStep then
+   plane(b.wv,b.wi,x,z,uvFor(ts,0x170),.05)
+   local function board(row)
+    local l,r=uv[1][1],uv[2][1]
+    local t,h=uv[1][2],(uv[3][2]-uv[1][2])/16
+    return {{l,t+h*row},{r,t+h*row},{r,t+h*(row+4)},{l,t+h*(row+4)}}
+   end
+   local side=board(12)
+   for k=0,2 do
+    local h=8-2*k
+    local a,bz=z+k*16/3,z+(k+1)*16/3
+    quad(b.v,b.i,{{x,h,a},{x+16,h,a},{x+16,h,bz},{x,h,bz}},board(k*4),1)
+    quad(b.v,b.i,{{x,h,bz},{x+16,h,bz},{x+16,k==2 and 0 or h-2,bz},{x,k==2 and 0 or h-2,bz}},side,.86)
+    for _,u in ipairs({x,x+16})do
+     quad(b.v,b.i,{{u,h,a},{u,h,bz},{u,0,bz},{u,0,a}},side,.74)
+    end
+   end
   elseif shape.logPair then
    -- Keep the wake on the water and bend just the bound logs over it.
    local H=shape.h
