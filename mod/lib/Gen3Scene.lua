@@ -1822,7 +1822,7 @@ local function build(req,cache,previous)
    if shape.kind=='awning' and #b.v>=first then b.canopyV[#b.canopyV+1]={c.cx,c.cy,first,#b.v} end -- a roof on posts, see Gen3CamClear
   elseif c.object or c.objectTop then
    local o=c.object or c.objectTop
-   if c.objectTop and c.base==0 and o.owner.shape.flagGround then plane(b.wv,b.wi,x,z,uvFor(ts,0x170),.05)
+   if c.flagSea then plane(b.wv,b.wi,x,z,uvFor(ts,0x170),.05)
    elseif o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05) else plane(b.v,b.i,x,z,uvFor(ts,shape.flagGround or c.objGround or o.ground) or uv) end
    if c.objectOwner and not c.stageHidden and not (o.merged and c.mass and Mass.usable(c.mass,cells)) then Standing.append(o,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,function(v,t,shade)quad(leaf,li,v,t,shade,{0,0,0})end) end
   else
@@ -1839,7 +1839,7 @@ local function build(req,cache,previous)
    local bank=cells[c.cx..':'..(c.cy+(c.mid>=0x218 and 1 or -1))]
    if bank then plane(b.v,b.i,x,z,uvFor(ts,bank.collision==7 and bank.shape.kind=='flat' and bank.mid or 0x001),(bank.base or 0)-(c.base or 0)) end
   end
-  local base=c.base or 0
+  local base=c.flagSea and 0 or c.base or 0
   if shape.kind=='cliff' or shape.kind=='caveWall' then base=0 end
   if shape.level then base=shape.level end
   -- Over-player art is in the 3D model: do not also paint it flat on the ground.
@@ -1906,7 +1906,7 @@ local function build(req,cache,previous)
     local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
     local inBand=n and n.civic and n.shape.kind=='cliff'
     if n and (n.shape.kind~='cliff' or n.pinnedStone or inBand) and n.shape.kind~='caveWall' and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
-     local low=n.base or 0
+     local low=n.flagSea and 0 or n.base or 0
      if FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and n.shape.kind=='tree' and shape.kind~='tree' and n.cx>=0 and n.cy>=0
       and n.cx<def.midLayout.width and n.cy<def.midLayout.height then low=n.canopyBottom or 0 end
      local uv=uv
@@ -1921,7 +1921,7 @@ local function build(req,cache,previous)
      if c.pair=='general__pacifidlog' and base-low==8 and
         ((c.mid>=0x050 and c.mid<=0x053) or (c.mid>=0x210 and c.mid<=0x214) or (c.mid>=0x218 and c.mid<=0x21C) or c.mid==0x220 or c.mid==0x221 or c.mid==0x224) then uv=uvFor(ts,0x221) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
-     elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (shape.flagGround and n.objectTop and low==0) or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
+     elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
      if low<base or (low==base and n.jumpSlope and not c.jumpSlope) then

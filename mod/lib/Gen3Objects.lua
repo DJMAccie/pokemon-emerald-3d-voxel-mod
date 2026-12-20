@@ -400,6 +400,9 @@ function M.prepare(cells,outdoor)
      and (not (ts and ts.overImageData) or overInk(ts,c.mid)>=8) then
      row[#row+1]=c
      c.objectTop=o
+     -- A banner marks the height of its support. The sea beneath it stays at zero.
+     if below.shape.flagGround or below.flagSea or (c.pair=='general__battle_frontier_outside_west'
+        and (c.mid==0x3CE or c.mid==0x3CF)) then c.flagSea=true end
     end
    end
    if #row==0 then break end
