@@ -442,7 +442,7 @@ function M.prepare(cells,def,claim)
      elseif (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
     end
     bld.claimed=kept
-    if m.flatten then -- tiles of the model's own walls that read as rock bands stay flat floor under it
+    if m.flatten or name=='sootopolis_box2' then -- tiles of the model's own walls that read as rock bands stay flat floor under it
      local flat
      for _,c in ipairs(kept)do if c.shape and c.shape.kind=='flat' then flat=c.shape;break end end
      if flat then for _,c in ipairs(kept)do if c.shape and c.shape.kind=='cliff' then c.shape=flat end end end
