@@ -1960,7 +1960,9 @@ local function build(req,cache,previous)
      -- The floating decks have timber skirts, even beneath the huts.
      if c.pair=='general__pacifidlog' and base-low==8 and
         ((c.mid>=0x050 and c.mid<=0x053) or (c.mid>=0x210 and c.mid<=0x214) or (c.mid>=0x218 and c.mid<=0x21C) or c.mid==0x220 or c.mid==0x221 or c.mid==0x224) then uv=uvFor(ts,0x221) or uv
-     elseif c.boundary and c.pair=='general__dewford' and shape.kind=='tree' and n.mid==0x170 and low<base then
+     elseif c.boundary and shape.kind=='tree' and low<base and
+        ((c.pair=='general__dewford' and n.mid==0x170) or
+         (c.pair=='general__lilycove' and ((n.boundary and n.shape.kind=='tree') or n.mid==0x189))) then
       -- Continue the coastal cliff below the forest instead of repeating the crown on its vertical face.
       uv=uvFor(ts,0x0A9) or uv
      elseif c.primary=='general' and shape.kind=='flat' and (c.mid==0x06C or c.mid==0x0BE) and d[2]==-1 and low<base then
