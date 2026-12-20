@@ -1920,7 +1920,12 @@ local function build(req,cache,previous)
     if not shape.planks then quad(b.v,b.i,{{x,y,z+16},{x+16,y,z+16},{x+16,y,z},{x,y,z}},uv,.6) end
     if under and shape.underGrass then -- its ground is drawn above
     elseif lowN.shape.kind=='water' then
-     plane(b.wv,b.wi,x,z,uvFor(ts,lowN.mid) or uv,lowest+.05)
+     -- Continue water under the deck without copying the north bank into the pond.
+     local water=lowN.mid
+     if c.pair=='general__fortree' and lowN.cy==c.cy-1 then
+      if water==0x0B1 or water==0x0C2 then water=0x0A1 elseif water==0x0C4 then water=0x0BA end
+     end
+     plane(b.wv,b.wi,x,z,uvFor(ts,water) or uv,lowest+.05)
     else
      plane(b.v,b.i,x,z,uvFor(ts,lowN.mid) or uv,lowest)
     end
