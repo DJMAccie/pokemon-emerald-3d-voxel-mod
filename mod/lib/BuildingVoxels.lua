@@ -481,9 +481,9 @@ function M.prepare(cells,def,claim,regions)
       end end
       if best then
        c.mid,c.shape=best.mid,best.shape
-       if best.shape.kind=='water' then c.roofSea=bld end
       end
      end
+     if c.cy<from and c.shape and c.shape.kind=='water' then c.roofSea=bld end
      if name=='x_trainerhill_entrance' and c.mid==0x3AD then
       c.civic=nil;c.bldModel=nil;c.mid=0x07C;c.shape={kind='cliff'}
      -- Keep the moat outside the foundation, including the two projecting roof tips.
