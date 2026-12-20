@@ -759,13 +759,12 @@ function M.mesh(bld, cells)
  if bld.voxels and bld.claimed then
   -- Window-only cliff houses span several terraces in the drawing. Only the facade foot stands on the doorstep.
   local terrace = bld.name == 'sootopolis_box2'
-  local votes, best, bn = {}, nil, 0
+  local votes, best, bn, off = {}, nil, 0, 0
   for _, c in ipairs(bld.claimed) do
    local h = (not terrace or c.cy == bld.cy + bld.depth - 1) and c.floor and c.floor.height
-   if h then votes[h] = (votes[h] or 0) + 1; if votes[h] > bn then best, bn = h, votes[h] end end
+   if h then votes[h] = (votes[h] or 0) + 1; if votes[h] > bn then best, bn, off = h, votes[h], c.floorOffset or 0 end end
   end
   if best then
-   local off = 0
    local front = cells[(bld.cx + math.floor(bld.width / 2)) .. ':' .. (bld.cy + bld.depth)]
    if front and front.floor and front.floor.height and bld.groundHeight then off = bld.groundHeight - front.floor.height end
    local row = bld.cy + bld.depth - 1
