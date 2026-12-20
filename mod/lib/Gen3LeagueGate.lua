@@ -69,14 +69,22 @@ function M.append(c,cells,solid,over,uvFor,roof)
  end
  if roof then roof()end
  local x0,x1,zb=X0,X0+W,zf-RD
- -- The rear corners in the drawing are transparent. Continue the end trim to the back.
- art(0,8,W,RD-8,{x0,RH,zb+8},{x1,RH,zb+8},{x1,RH,zf},{x0,RH,zf},1)
- art(0,8,16,8,{x0,RH,zb},{x0+16,RH,zb},{x0+16,RH,zb+8},{x0,RH,zb+8},1)
- art(16,0,W-32,8,{x0+16,RH,zb},{x1-16,RH,zb},{x1-16,RH,zb+8},{x0+16,RH,zb+8},1)
- art(W-16,8,16,8,{x1-16,RH,zb},{x1,RH,zb},{x1,RH,zb+8},{x1-16,RH,zb+8},1)
- art(0,RD,W,RH-PH,{x0,RH,zf},{x1,RH,zf},{x1,PH,zf},{x0,PH,zf},.86)
- art(0,RD,W,RH-PH,{x1,RH,zb},{x0,RH,zb},{x0,PH,zb},{x1,PH,zb},.62)
- art(0,RD+6,W,1,{x0,PH,zf},{x1,PH,zf},{x1,PH,zb},{x0,PH,zb},.55)
+ -- The orange centre rises above the wings. Leave the post bearings level.
+ local profile={{0,0,0},{9,0,0},{15,6,0},{16,6,0},{22,6,6},
+  {W-22,6,6},{W-16,6,0},{W-15,6,0},{W-9,0,0},{W,0,0}}
+ for k=2,#profile do
+  local l,r=profile[k-1],profile[k]
+  local u,w=l[1],r[1]-l[1]
+  local a,b=x0+u,x0+r[1]
+  local t,v=RH+l[2],RH+r[2]
+  local h,j=PH+l[3],PH+r[3]
+  local row=(u<16 or u>=W-16) and 8 or 0
+  art(u,row,w,8,{a,t,zb},{b,v,zb},{b,v,zb+8},{a,t,zb+8},1)
+  art(u,8,w,RD-8,{a,t,zb+8},{b,v,zb+8},{b,v,zf},{a,t,zf},1)
+  art(u,RD,w,8,{a,t,zf},{b,v,zf},{b,j,zf},{a,h,zf},.86)
+  art(W-r[1],RD,w,8,{b,v,zb},{a,t,zb},{a,h,zb},{b,j,zb},.62)
+  art(u,RD+6,w,1,{a,h,zf},{b,j,zf},{b,j,zb},{a,h,zb},.55)
+ end
  for d=0,RD-1,8 do
   local z=zf-d
   local w=math.min(8,RD-d)
