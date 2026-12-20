@@ -1585,7 +1585,9 @@ local function build(req,cache,previous)
     end end
     for _,a in ipairs(group)do
      if def.id=='EM_ROUTE119' then a.canopyBottom=a.base or 0
-     elseif fortreeWood(a) or (fortreeMap and a.boundary) then a.canopyBottom=lowIn or low else a.canopyBottom=near[a] or low end
+     elseif fortreeWood(a) or (fortreeMap and a.boundary) then a.canopyBottom=lowIn or low
+     elseif a.hmap then a.canopyBottom=a.base or 0
+     else a.canopyBottom=near[a] or low end
     end
    end
    local fv2=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY'
@@ -2006,7 +2008,7 @@ local function build(req,cache,previous)
    for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
     local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
     local inBand=n and n.civic and n.shape.kind=='cliff'
-    if n and (n.shape.kind~='cliff' or n.pinnedStone or inBand) and n.shape.kind~='caveWall' and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
+    if n and (n.shape.kind~='cliff' or not n.blocks or n.pinnedStone or inBand) and n.shape.kind~='caveWall' and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
      local low=n.flagSea and 0 or n.base or 0
      if FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and n.shape.kind=='tree' and shape.kind~='tree' and n.cx>=0 and n.cy>=0
       and n.cx<def.midLayout.width and n.cy<def.midLayout.height then low=n.canopyBottom or 0 end
