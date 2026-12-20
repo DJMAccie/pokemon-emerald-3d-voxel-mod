@@ -1210,8 +1210,13 @@ local function build(req,cache,previous)
   elseif shape.reef then
    plane(b.wv,b.wi,x,z,shape.nativeReefFloor and uv or uvFor(ts,0x170) or uv,.05)
    Reef.append(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end)
+  elseif shape.kind=='feeder' then
+   local foot=cells[c.cx..':'..(c.cy+1)]
+   if foot and foot.mid==0x319 then plane(b.wv,b.wi,x,z,uvFor(ts,0x0A1),.05)
+   else plane(b.v,b.i,x,z,uvFor(ts,shape.ground)) end
+   if not c.stageHidden then Outdoor.append(c,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor,cells) end
   elseif shape.kind=='water' then
-   plane(b.wv,b.wi,x,z,uv,.05)
+   plane(b.wv,b.wi,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uv,.05)
   elseif shape.kind=='interiorFloor' then
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
   elseif (shape.kind=='caveWall' or shape.kind=='rock') and c.blocks then

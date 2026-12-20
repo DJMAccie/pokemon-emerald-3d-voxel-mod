@@ -299,6 +299,12 @@ function M.of(primary,secondary,mid,behavior,collision)
  end
  local sec=S[secondary]
  local ground=(sec and sec.ground) or G.grass
+ if secondary=='lilycove' then
+  -- Feeder legs in the second row belong on the blocked cell above.
+  if mid==0x310 then return {kind='feeder',height=16,ground=0x001} end
+  if mid==0x318 then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
+  if mid==0x319 then return {kind='water',river=true,groundMid=0x0A1,reviewedSurface=true} end
+ end
  if mid==woodSign[secondary] then
   return {kind='sign',woodSign=true,height=12,ground=secondary=='fallarbor' and 0x218 or 0x124}
  end

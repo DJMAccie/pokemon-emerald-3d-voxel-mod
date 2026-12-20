@@ -653,7 +653,21 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
   emit({{x0,y1,z0},{x0,y1,z1},{x0,y0,z1},{x0,y0,z0}},tex,.78)
   emit({{x1,y1,z1},{x1,y1,z0},{x1,y0,z0},{x1,y0,z1}},tex,.9)
  end
- if s.kind=='sign' then
+ if s.kind=='feeder' then
+  local dark,metal,lip,pale=sub(uv,5,5,6,6),sub(uv,2,12,3,13),sub(uv,5,10,6,11),sub(uv,4,1,5,2)
+  -- Four feet, a dark sole, and the original front panel.
+  for _,dx in ipairs({1,11})do for _,dz in ipairs({3,10})do
+   box(x+dx,0,z+dz,x+dx+4,1,z+dz+3,dark)
+   box(x+dx,1,z+dz,x+dx+4,6,z+dz+3,metal,lip)
+  end end
+  box(x,6,z+2,x+16,7,z+14,dark)
+  box(x,7,z+2,x+16,13,z+14,metal,sub(uv,0,10,16,16))
+  -- The white rim surrounds a recessed 8 by 5 tray.
+  box(x+4,13,z+5,x+12,13.2,z+10,dark)
+  box(x,13,z+2,x+16,16,z+5,pale)
+  box(x,13,z+10,x+16,16,z+14,pale,lip)
+  for _,dx in ipairs({0,12})do box(x+dx,13,z+5,x+dx+4,16,z+10,pale) end
+ elseif s.kind=='sign' then
   local function R(l,t,r,b)return sub(uv,l,t,r,b)end
   local function sbox(x0,y0,z0,x1,y1,z1,front,back,side,top)
    emit({{x0,y1,z1},{x1,y1,z1},{x1,y0,z1},{x0,y0,z1}},front,1) -- south: the drawing
