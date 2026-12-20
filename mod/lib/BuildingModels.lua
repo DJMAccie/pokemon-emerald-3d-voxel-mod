@@ -764,7 +764,7 @@ function M.mesh(bld, cells)
    local h = (not terrace or c.cy == bld.cy + bld.depth - 1) and c.floor and c.floor.height
    if h then votes[h] = (votes[h] or 0) + 1; if votes[h] > bn then best, bn, off = h, votes[h], c.floorOffset or 0 end end
   end
-  if best then
+  if best and not bld.ownGround then
    local front = cells[(bld.cx + math.floor(bld.width / 2)) .. ':' .. (bld.cy + bld.depth)]
    if front and front.floor and front.floor.height and bld.groundHeight then off = bld.groundHeight - front.floor.height end
    local row = bld.cy + bld.depth - 1

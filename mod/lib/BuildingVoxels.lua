@@ -7,8 +7,9 @@ local M={}
 M.REPAINT_GROUND=8
 M.REPAINT_SHARE=.05
 
-M.MODELS={'frontier_gate','meteorite_machine','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
+M.MODELS={'frontier_gate','meteorite_machine','magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_drill','magma_drill_b','magma_robot','magma_console','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
 M.FAMILY={pokemon_center=true,poke_mart=true,fortree_treehouse=true,sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true,pacifidlog_hut=true}
+for _,n in ipairs({'magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_drill','magma_drill_b','magma_robot'})do M.FAMILY[n]=true end
 -- Door and window variants of a house share its roof row: match that row only, and take the facade art from the map cells.
 M.LOOSE={sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true}
 do
@@ -555,7 +556,7 @@ function M.prepare(cells,def,claim,regions)
     local votes,best,bn,tpl={},nil,0,{}
     for x=bld.cx-1,bld.cx+bld.width do for y=bld.cy,bld.cy+bld.depth do
      local n=cells[x..':'..y]
-     if n and not n.bldModel and (n.collision or 0)==0 and n.shape and n.shape.kind=='flat' then
+     if n and not n.bldModel and ((n.collision or 0)==0 or m.own and n.collision~=7) and n.shape and n.shape.kind=='flat' then
       votes[n.mid]=(votes[n.mid] or 0)+1;tpl[n.mid]=n
       if votes[n.mid]>bn then best,bn=n.mid,votes[n.mid] end
      end
@@ -564,6 +565,7 @@ function M.prepare(cells,def,claim,regions)
     if name=="b057_mossdeepcity_gym" and best==0x119 and tpl[0x001] then best=0x001 end
     -- A walkable 207 roof corner can tie with the actual terrace paving.
     if name=='sootopolis_cone' and tpl[0x2D9] then best=0x2D9 end
+    if m.own and (best or 0)==0 then best=0x271 end -- no free floor beside it
     bld.groundMid=best
     -- A crown with its trunk hidden by a roof belongs at shrub height.
     if name=='b091_dewfordtown_house2' then
@@ -574,7 +576,7 @@ function M.prepare(cells,def,claim,regions)
     end
     -- Under a mound lies plain ground: its own tiles are no rock of the map any more.
     if m.mound then
-     bld.mound={}
+     bld.mound={};bld.ownGround=m.own
      for _,c in ipairs(bld.claimed)do c.shape={kind='flat',reviewedSurface=true};bld.mound[#bld.mound+1]=c end
     end
     -- Rock goes on behind the meteorite machine, where its pod is drawn.
