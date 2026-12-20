@@ -671,7 +671,7 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
   end
   local mid=c.mid
   local n=M.SIGN_POST_REPEAT
-  if mid==0x01B then
+  if s.woodSign then
    local y=stack(x+3,x+12,z+5.5,z+10.5,0,3,13,12,15,1,R(4,14,5,15))
    y=stack(x+6,x+9,z+6.5,z+9.5,y,6,11,9,12,n,R(6,11,7,12))
    sbox(x+0,y,z+6,x+15,y+10,z+10,R(0,1,15,11),nil,R(0,5,1,6),R(2,2,3,3))

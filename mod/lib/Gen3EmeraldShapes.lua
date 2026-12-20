@@ -281,6 +281,7 @@ local FORTREE_CANOPY={[0x22A]=true,[0x243]=true,[0x244]=true,[0x246]=true,[0x247
 local FORTREE_PALM_CROWN={[0x250]=true,[0x251]=true,[0x252]=true}
 local FORTREE_PALM_FLAT={[0x248]=true,[0x249]=true,[0x24A]=true,[0x250]=true,[0x251]=true,[0x252]=true,
  [0x25C]=true,[0x273]=true,[0x241]=true}
+local woodSign={dewford=0x232,slateport=0x294,fallarbor=0x216}
 local stamps,stampsTried
 function M.of(primary,secondary,mid,behavior,collision)
  if type(mid)~='number' then return nil end
@@ -293,6 +294,9 @@ function M.of(primary,secondary,mid,behavior,collision)
  end
  local sec=S[secondary]
  local ground=(sec and sec.ground) or G.grass
+ if mid==woodSign[secondary] then
+  return {kind='sign',woodSign=true,height=12,ground=secondary=='fallarbor' and 0x218 or 0x124}
+ end
  local pin=PINS[secondary] and PINS[secondary][mid]
  if stampsTried==nil then
   local ok,m=pcall(function()return V and V.require and V.require('Gen3TreeStamps')end)
@@ -404,7 +408,7 @@ function M.of(primary,secondary,mid,behavior,collision)
   if G.treeOverhangGrass[mid] then return {kind='grass',ground=ground,groundMid=G.grass,height=4} end
   if G.flowers[mid] then return {kind='flowers',ground=G.grass,height=6} end
   if G.shrub[mid] then return {kind='shrub',ground=G.grass,height=10} end
-  if G.sign[mid] then return {kind='sign',height=12,ground=ground} end
+  if G.sign[mid] then return {kind='sign',woodSign=mid==0x01B,height=12,ground=ground} end
   if G.rockInWater[mid] or G.surface[mid] then return {kind='flat',reviewedSurface=true} end
   if G.rock[mid] then
    if collision==BLOCKED then return {kind='rock',ground=ground,height=8} end
