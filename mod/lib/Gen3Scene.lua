@@ -508,6 +508,7 @@ local function build(req,cache,previous)
     if Reef.maps[regionId] and c.primary=='general' and Reef.tiles[mid] then
      c.shape={kind='water',reef=true,level=0}
     elseif not c.boundary and regionId and (pale or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
+     or (pair=='general__rustboro' and (mid==0x175 or mid==0x17A))
      or (c.primary=='general' and (mid==0x172 or mid==0x174))
      or (pair=='general__mossdeep' and (mid==0x202 or mid==0x203))
      or (pair=='general__mossdeep' and mid>=0x33B and mid<=0x33D)) then
