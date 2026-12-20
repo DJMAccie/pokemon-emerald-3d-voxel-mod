@@ -1,4 +1,5 @@
 -- Which tiles draw a tree and how each is stood up
+local V=...
 local M={}
 M.FAMILIES={dewford=true,lavaridge=true,mossdeep=true}
 M.CLUSTERS={mossdeep={art={{0x31A,0x31B},{0x322,0x323}},
@@ -43,6 +44,12 @@ end
 
 function M.claim(cells)
  for _,c in pairs(cells)do
+  -- Shore crowns sometimes overlap the next row instead of a normal trunk.
+  if c.primary=='general' and (c.mid==0x1FC or c.mid==0x1FD) then
+   local foot=cells[c.cx..':'..(c.cy+1)]
+   c.shape={kind='tree',ground=0x001,root=c.mid==0x1FC and foot and foot.mid==0x1F3,
+    anchorX=16,anchorZ=28,art=V.require('Gen3EmeraldShapes').treeArt,artTipRows=1}
+  end
   -- The shared corner starts a second sand tree only beside its sand crown.
   if c.secondary=='mossdeep' and c.mid==0x356 and c.shape.kind=='tree' then
    local east=cells[(c.cx+1)..':'..c.cy]
