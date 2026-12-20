@@ -319,6 +319,10 @@ function M.of(primary,secondary,mid,behavior,collision)
  if secondary=='dewford' and (mid==0x228 or mid==0x229 or mid==0x230 or mid==0x231) then
   return {kind='pier',lowPier=true,h=2,reviewedSurface=true}
  end
+ -- the boarding stage beside the wreck on Route 108
+ if secondary=='slateport' and mid>=0x369 and mid<=0x36B then
+  return {kind='pier',lowPier=true,stage=true,h=3,reviewedSurface=true}
+ end
  if secondary=='rustboro' and (mid==0x344 or mid==0x346 or mid==0x347 or mid==0x34C or mid==0x34E or mid==0x34F) then
   return {kind='pier',lowPier=true,rustBridge=true,h=3,water=0x20A,reviewedSurface=true}
  end

@@ -1191,6 +1191,8 @@ local function build(req,cache,previous)
       if c.mid==0x344 then wood[py*16+px]=px%8<6 and py>=1
       elseif c.mid==0x34C then wood[py*16+px]=px%8<6 and py<=14
       else wood[py*16+px]=py%8<6 end
+     elseif shape.stage then
+      wood[py*16+px]=py<8 and (c.mid==0x36A or (c.mid==0x369 and px>=13) or (c.mid==0x36B and px<=2))
      elseif shape.lowPier then
       -- Six-pixel boards with two-pixel seams. Leave the beach and painted shadow at sea level.
       wood[py*16+px]=px%8<6 and ((c.mid<0x230 and py>=2) or (c.mid>=0x230 and py<8))

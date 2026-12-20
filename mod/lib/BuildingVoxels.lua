@@ -493,6 +493,21 @@ function M.prepare(cells,def,claim,regions)
      tiles[11],tiles[14]=nil,nil
     end
    end
+   -- Pipes that the art draws above the roof stand on it where the map shows them.
+   local pipe=m.stack and cells[(m.x0+dx+2)..':'..(m.y0+dy-1)]
+   if pipe and pipe.mid==0x320 then
+    if not m.stacked then
+     local q={}
+     for _,v in ipairs(m.quads)do q[#q+1]=v end
+     for _,v in ipairs(m.stack)do q[#q+1]=v end
+     m.stacked=setmetatable({quads=q},{__index=m})
+    end
+    body=m.stacked
+    for x=2,3 do
+     local c=cells[(m.x0+dx+x)..':'..(m.y0+dy-1)]
+     if c then c.mid=0x279 end
+    end
+   end
    local bld=claim(cells,{cx=m.x0+dx,cy=m.y0+dy,width=m.x1-m.x0+1,depth=m.y1-m.y0+1,name=kind,voxels=body,
     tiles=tiles})
    if bld then
@@ -545,6 +560,25 @@ function M.prepare(cells,def,claim,regions)
      for x=bld.cx,bld.cx+bld.width-1 do
       local c=cells[x..':'..(bld.cy-1)]
       if c and c.mid==0x239 then c.shape={kind='shrub',height=10,ground=0x124,groundMid=0x124} end
+     end
+    end
+    -- The emblem's roof peak is drawn over the cliff behind the building.
+    if name=='x_frontier_exchange' then
+     for x=bld.cx,bld.cx+bld.width-1 do
+      local c=cells[x..':'..(bld.cy-1)]
+      if c and c.mid>=0x365 and c.mid<=0x367 then c.mid=0x079;c.shape={kind='cliff'} end
+     end
+    end
+    -- The dome's art shares its side tiles with two rows of stakes.
+    if name=='x_frontier_dome' then
+     for y=bld.cy+2,bld.cy+bld.depth-2 do
+      for _,e in ipairs({{bld.cx-1,0x138,0x140},{bld.cx+bld.width-1,0x13A,0x142}})do
+       local c=cells[e[1]..':'..y]
+       if c then
+        c.civic=nil;c.bldModel=nil
+        c.mid=y==bld.cy+2 and e[2] or e[3];c.shape={kind='fence',ground=0x001,reviewedSurface=true}
+       end
+      end
      end
     end
     -- The cliff lip carries one scanline of the tower facade in the flat art.
