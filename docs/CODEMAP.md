@@ -23,7 +23,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 94: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 282: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
-- `Gen3TileShape` 270: Emerald's native metatiles, scoped to their PRIMARY/SECONDARY tileset pair
+- `Gen3TileShape` 272: Emerald's native metatiles, scoped to their PRIMARY/SECONDARY tileset pair
 - `Gen3Tilesets` 27: The importer adds generated pairs to Versions only while importing a ROM
 - `RenderDistance` 52: A conservative world-space draw/build budget for the voxel neighborhood
 - `RenderRecovery` 16: Quarantine a broken scene, not the renderer for the rest of the session
@@ -44,7 +44,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3Rock` 942: Terrain rock as real rock
   - key@51 walk@52 lum@56 isCave@79 cave@85 bluff@92 handles@100 tile@168 isFace@201 floorOf@203 sideFloor@207 prepare@218 sub@453 groundSet@460 groundCount@488 occupancy@503 cleanPatch@525 segment@558 smoothPrep@595 flat@687 append@699 checkFloat@906
 - `Gen3RockSprites` 375: Overworld rocks that are actors
-- `Gen3Stairs` 219: Interior stairs: source-textured flights, back-wall doorways, steps and ladders
+- `Gen3Stairs` 269: Interior stairs: source-textured flights, back-wall doorways, steps and ladders
 - `Gen3Terrain` 158: Native General cliff masses
 - `VoxelHull` 502: Closed, greedy-meshed voxel volumes
   - meshVox@21 wobble@71 lathe@72 build@178 finish@470 volume@474 card@481 append@492

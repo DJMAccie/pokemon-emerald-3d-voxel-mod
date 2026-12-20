@@ -786,7 +786,7 @@ local function build(req,cache,previous)
    if c.collision==7 and (k=='caveWall' or k=='cliff' or k=='flat' or k=='rock') and not c.prop then
     for dx=-1,1 do
      local m=cells[(c.cx+dx)..':'..(c.cy-1)]
-     if m and Elevation.isExit(m) then
+     if m and Elevation.isExit(m) and not (m.shape and m.shape.kind=='ladder') then -- a ladder has no mat
       local door=cells[c.cx..':'..(c.cy-1)]
       -- Beside the mat stands raised rock: its art holds a sliver of the light mat, which belongs on the mat only.
       local rock=not (door and Elevation.isExit(door)) and (c.base or 0)>(m.base or 0) and (c.base or 0)-(m.base or 0)<=Elevation.EXIT_NOTCH

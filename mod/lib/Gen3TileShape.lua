@@ -19,7 +19,9 @@ function M.of(primary,secondary,mid,behavior,collision)
  if shape then return shape end
  if behavior==0x2A then return {kind='steps',height=6} end
  if behavior==0x61 then
-  return {kind='ladder',down=(mid==0x285 or mid==0x2AF),ground=0x281}
+  local S=primary=='general' and V and V.require and V.require('Gen3Stairs')
+  if S and S.PIT[mid] then return {kind='ladder',down=true,hole=true,ground=0x201} end
+  return {kind='ladder',down=(mid==0x285 or mid==0x2AF),lean=S and S.LEAN[mid] or nil,ground=0x281}
  end
  if behavior and require('src.core.game3.collision').isSurfable(behavior) then
   return {kind='water',reviewedSurface=true,behavior=behavior}

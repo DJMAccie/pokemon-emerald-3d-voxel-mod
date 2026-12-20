@@ -74,6 +74,38 @@ local function builder(c,emit,uvFor)
  end
  return tex,solid,box,face,ox,oz
 end
+-- Cave floors: a round pit in the ground with a ladder going down into the dark.
+-- Value = the pixel of the tile that shows the lit ladder wood.
+M.PIT={[0x205]={8.5,5.5},[0x20D]={8.5,5.5},[0x23F]={4.5,8.5},[0x33D]={4.5,8.5}}
+M.LEAN={[0x20C]=true,[0x216]=true,[0x217]=true,[0x341]=true,[0x366]=true,[0x37F]=true,[0x38B]=true}
+function M.pit(c,tex,solid,box,face,ox,oz)
+ local mid=c.mid
+ local function open(x,y)return (x-7.5)^2+(y-7.5)^2<=52 end
+ for y=0,15 do -- the floor around it keeps its own art
+  local x=0
+  while x<16 do
+   if open(x,y) then x=x+1 else
+    local a=x;while x<16 and not open(x,y)do x=x+1 end
+    face({{ox+a,0,oz+y},{ox+x,0,oz+y},{ox+x,0,oz+y+1},{ox+a,0,oz+y+1}},{tex(mid,a,y),tex(mid,x,y),tex(mid,x,y+1),tex(mid,a,y+1)},1)
+   end
+  end
+ end
+ local rim,dark=solid(mid,.6,.6),solid(mid,1.5,8.5)
+ local bands={{0,-3,rim,.72},{-3,-7,rim,.5},{-7,-11,rim,.3},{-11,-24,dark,.9}}
+ local function wall(x0,z0,x1,z1,k)
+  for _,b in ipairs(bands)do face({{ox+x0,b[1],oz+z0},{ox+x1,b[1],oz+z1},{ox+x1,b[2],oz+z1},{ox+x0,b[2],oz+z0}},b[3],b[4]*k)end
+ end
+ for y=0,15 do for x=0,15 do if open(x,y) then
+  if not open(x,y-1) then wall(x,y,x+1,y,1)end
+  if not open(x,y+1) then wall(x+1,y+1,x,y+1,.8)end
+  if not open(x-1,y) then wall(x,y+1,x,y,.88)end
+  if not open(x+1,y) then wall(x+1,y,x+1,y+1,.94)end
+ end end end
+ face({{ox,-24,oz},{ox+16,-24,oz},{ox+16,-24,oz+16},{ox,-24,oz+16}},dark,.8)
+ local p=M.PIT[mid];local wood=solid(mid,p[1],p[2])
+ box(4,-24,2.6,5.4,3,4,wood);box(10.6,-24,2.6,12,3,4,wood)
+ for y=-22,1,4 do box(5.4,y,2.9,10.6,y+1.2,3.8,wood)end
+end
 function M.append(c,emit,uvFor)
  local tex,solid,box,face,ox,oz=builder(c,emit,uvFor)
  local g=c.stairs
@@ -136,6 +168,24 @@ function M.append(c,emit,uvFor)
    local uv={tex(c.mid,0,z),tex(c.mid,16,z),tex(c.mid,16,z+4),tex(c.mid,0,z+4)}
    for x=0,15,8 do box(x,0,z,x+8,h,z+4,solid(c.mid,x+4,z+2))end
    face({{ox,h,oz+z},{ox+16,h,oz+z},{ox+16,h,oz+z+4},{ox,h,oz+z+4}},uv,1)
+  end
+ elseif s.kind=='ladder' and s.hole then M.pit(c,tex,solid,box,face,ox,oz)
+ elseif s.kind=='ladder' and s.lean then
+  -- its foot stands on the cave floor, its head rests against the rock behind it
+  local rail,rung=solid(c.mid,4.5,4.5),solid(c.mid,6.5,1.5)
+  local H,z0,z1=38,13,3
+  local function beam(x0,x1)
+   local a,b=ox+x0,ox+x1;local n,f,d=oz+z0,oz+z1,1.8
+   face({{a,H,f+d},{b,H,f+d},{b,0,n+d},{a,0,n+d}},rail,1)
+   face({{b,H,f},{a,H,f},{a,0,n},{b,0,n}},rail,.7)
+   face({{a,H,f},{a,H,f+d},{a,0,n+d},{a,0,n}},rail,.75)
+   face({{b,H,f+d},{b,H,f},{b,0,n},{b,0,n+d}},rail,.82)
+   face({{a,H,f},{b,H,f},{b,H,f+d},{a,H,f+d}},rail,1)
+  end
+  beam(3.5,5.3);beam(10.7,12.5)
+  for y=4,H-3,5 do
+   local z=z0+(z1-z0)*y/H
+   box(5.3,y,z+.3,10.7,y+1.3,z+1.5,rung)
   end
  elseif s.kind=='ladder' then
   local down=s.down
