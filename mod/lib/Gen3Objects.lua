@@ -432,6 +432,14 @@ function M.prepare(cells,outdoor)
  do
   local starts={}
   for _,c in pairs(cells)do
+   -- Only the curb below the rest of the banner belongs to the post.
+   if c.shape and c.shape.flagCurb then
+    for dx=1,2 do
+     local n=cells[key(c.cx+dx,c.cy)]
+     if not n or n.pair~=c.pair or n.mid~=c.shape.flagCurb then break end
+     n.shape={kind='flat',flagGround=c.shape.flagGround}
+    end
+   end
    if c.shape and c.shape.ash and blocked(c) then
     local up=cells[key(c.cx,c.cy-1)]
     if not (up and up.pair==c.pair and up.shape and up.shape.ash and blocked(up)) then starts[#starts+1]=c end
