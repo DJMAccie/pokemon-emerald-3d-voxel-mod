@@ -757,9 +757,11 @@ function M.mesh(bld, cells)
  if not data or not img then return nil end
  V.require('BuildBudget').check()
  if bld.voxels and bld.claimed then
+  -- Window-only cliff houses span several terraces in the drawing. Only the facade foot stands on the doorstep.
+  local terrace = bld.name == 'sootopolis_box2'
   local votes, best, bn = {}, nil, 0
   for _, c in ipairs(bld.claimed) do
-   local h = c.floor and c.floor.height
+   local h = (not terrace or c.cy == bld.cy + bld.depth - 1) and c.floor and c.floor.height
    if h then votes[h] = (votes[h] or 0) + 1; if votes[h] > bn then best, bn = h, votes[h] end end
   end
   if best then
