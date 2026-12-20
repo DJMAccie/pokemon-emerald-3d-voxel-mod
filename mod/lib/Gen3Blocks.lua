@@ -818,10 +818,24 @@ end
 local corners={{2,4},{4,1},{1,3},{3,2}}
 local arc={{1,0},{.61732,.07612},{.29289,.29289},{.07612,.61732},{0,1}}
 -- Both walls use the deeper inset and start bending above the higher landing.
-local function radius(y,lo,hi,wetFoot,other)
+-- Opposite bends normally share one tile. A three-wide sand outcrop
+-- has a whole tile at each corner and a straight section in between.
+local sandCorners={[0x080]={2,2},[0x082]={-2,2},[0x090]={2,-2},[0x092]={-2,-2}}
+local function sandCorner(c,cells)
+ local d=sandCorners[c.mid]
+ if not d or c.primary~='general' then return false end
+ local x,z=c.cx+d[1],c.cy+d[2]
+ local function match(i,j,dx,dz)
+  local n=cells[key(i,j)]
+  local a=n and sandCorners[n.mid]
+  return a and a[1]==dx and a[2]==dz
+ end
+ return match(x,c.cy,-d[1],d[2]) and match(c.cx,z,d[1],-d[2]) and match(x,z,-d[1],-d[2])
+end
+local function radius(y,lo,hi,wetFoot,other,wide)
  local bottom=math.min(lo,other)
  local d=hi-bottom
- local room=7.5-insetAt(bottom,hi,M.LEAN*d,math.min(M.FILLET,d/2),y)
+ local room=(wide and 15 or 7.5)-insetAt(bottom,hi,M.LEAN*d,math.min(M.FILLET,d/2),y)
  return math.max(0,math.min(room,wetFoot and 8 or (lo==other and 4 or 1.25)*(y-math.max(lo,other))))
 end
 local function face(emit,uv,shade,ax,az,bx,bz,ix,iz,lo,hi,ends,plain)
@@ -844,13 +858,13 @@ local function face(emit,uv,shade,ax,az,bx,bz,ix,iz,lo,hi,ends,plain)
   if (a and ra) or (not a and rb) then
    local other=a and ends.loA or ends.loB
    joint=y==lo and other<lo
-   local r=radius(y,lo,hi,a and ends.wetA or not a and ends.wetB,other)
+   local r=radius(y,lo,hi,a and ends.wetA or not a and ends.wetB,other,ends.wide)
    t=t+arc[k][1]*r;o=o+arc[k][2]*r
   else t=t-S end
   return {(a and ax+ex*t or bx-ex*t)+ix*o,not joint and y<lo+1e-6 and y-S or y,(a and az+ez*t or bz-ez*t)+iz*o}
  end
  local function span(y,other)
-  return (u2-u1)*.19*(lo==other and 1 or math.max(0,math.min(1,(y-math.max(lo,other))/6)))
+  return (u2-u1)*(ends.wide and .36 or .19)*(lo==other and 1 or math.max(0,math.min(1,(y-math.max(lo,other))/6)))
  end
  local function strip(ya,yb)
   local ct=hi-math.floor((hi-ya)/16+1e-6)*16
@@ -1195,6 +1209,7 @@ function M.append(c,cells,emit,uvFor)
   end
  end
  local function ins(i,j)if not drops[i] then return (top[i] and top[i]>T+.25) and -1 or 0 end;local o=endAt(i,j)(T);return o-M.SEAM end
+ local wide=not (drops[1] and drops[2] or drops[3] and drops[4]) and sandCorner(c,cells)
  c.roundSea,c.roundShallow=nil,nil
  local function convex(i,j)
   if not drops[i] or not drops[j] or T-math.max(drops[i],drops[j])<7.99 or door or c.doorArch or par or c.boundary or c.primary~='general' or (c.shape.kind~='cliff' and c.shape.kind~='caveWall' and not (c.shape.kind=='rock' and cliffArt(c))) then return end
@@ -1231,7 +1246,7 @@ function M.append(c,cells,emit,uvFor)
     c.roundSea[k]=drops[i]
     if water==0x19E then c.roundShallow=c.roundShallow or {};c.roundShallow[k]=true end
    end
-   local r=bend and radius(T,drops[i],T,false,drops[j]) or 0
+   local r=bend and radius(T,drops[i],T,false,drops[j],wide) or 0
    for t=1,bend and #arc or 1 do
     local u,v=arc[t][1]*r,arc[t][2]*r
     if k%2==1 then u,v=v,u end
@@ -1257,7 +1272,7 @@ function M.append(c,cells,emit,uvFor)
    end
   end
   return {edge(ja,ra),edge(jb,rb),breaks=b,loA=drops[ja],loB=drops[jb],
-   ra=ra,rb=rb,wetA=ra and sea(i,ja),wetB=rb and sea(i,jb)}
+   wide=wide,ra=ra,rb=rb,wetA=ra and sea(i,ja),wetB=rb and sea(i,jb)}
  end
  if drops[1] then face(emit,fuv,M.SHADE[1],x+16,z,x+16,z+16,-1,0,drops[1],T,ends(1,4,3)) end
  if drops[2] then face(emit,fuv,M.SHADE[2],x,z+16,x,z,1,0,drops[2],T,ends(2,3,4)) end
