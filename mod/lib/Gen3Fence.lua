@@ -25,7 +25,7 @@ M.SPECS={
   alongPanel=0x2FC},
  -- Lilycove's blue iron fences in front of the houses and the Center
  general__lilycove={ground=0x001,foot=12,shadow={0x251,1,14},
-  across={[0x250]=true,[0x251]=true,[0x252]=true},along={}},
+  across={[0x250]=true,[0x251]=true,[0x252]=true},along={[0x258]=true,[0x25A]=true},alongPanel=0x251},
 }
 M.CURB={
  general__mauville={
@@ -251,7 +251,7 @@ local function stoneRail(c,quad,uvFor)
  quad({{x,h,z},{x,h,z+16},{x,0,z+16},{x,0,z}},wall,.76)
  quad({{x+16,h,z+16},{x+16,h,z},{x+16,0,z},{x+16,0,z+16}},wall,.8)
 end
-function M.append(c,quad,uvFor)
+function M.append(c,quad,uvFor,cells)
  if c.shape.stoneRail then return stoneRail(c,quad,uvFor) end
  local kind,s=M.kind(c);if not kind then return end
  local ts=c.ts
@@ -392,17 +392,26 @@ function M.append(c,quad,uvFor)
    local rox,roy=ref%ts.cols*16,math.floor(ref/ts.cols)*16
    local ruv=uvFor(ts,s.alongPanel)
    local function rfence(x,y)
+    x=x%16
     local r,g,b=ts.imageData:getPixel(rox+x,roy+y)
     return not no[key(r,g,b)]
    end
    local function rsw(x,y)
+    x=x%16
     local u=ruv[1][1]+(ruv[2][1]-ruv[1][1])*(x+.5)/16
     local v=ruv[1][2]+(ruv[3][2]-ruv[1][2])*(y+.5)/16
     return {{u,v},{u,v},{u,v},{u,v}}
    end
    local onRow={}
    for y=0,15 do for _,x in ipairs(cols)do if fence(x,y) then onRow[y]=true;break end end end
-   for k=0,15 do if onRow[k] then
+   -- Return the blue panel to the crossbar inside each corner tile.
+   local first,last=0,15
+   if cells and c.pair=='general__lilycove' then
+    local north,south=cells[c.cx..':'..(c.cy-1)],cells[c.cx..':'..(c.cy+1)]
+    if north and north.pair==c.pair and s.across[north.mid] then first=s.foot-15 end
+    if south and south.pair==c.pair and s.across[south.mid] then last=16+s.foot-M.POST end
+   end
+   for k=first,last do if k<0 or k>15 or onRow[k] then
     local top,rows
     for y=0,s.foot do if rfence(k,y) then top=top or y end end
     if top then

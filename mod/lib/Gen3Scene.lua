@@ -1230,7 +1230,7 @@ local function build(req,cache,previous)
    else plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv) end
    if not c.stageHidden then
     local Fence=V.require('Gen3Fence');local over=Fence.overInk(c)
-    Fence.append(c,function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);if over then b.underSkip[#b.underSkip+1]=k end end,uvFor)
+    Fence.append(c,function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);if over then b.underSkip[#b.underSkip+1]=k end end,uvFor,cells)
    end
   elseif shape.kind=='hang' then
    local ez=shape.edge*16

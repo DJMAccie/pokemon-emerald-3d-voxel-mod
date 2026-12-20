@@ -220,9 +220,8 @@ for _,mid in ipairs({0x23D,0x26C,0x26B,0x23F})do PINS.slateport[mid]='awningFoot
 PINS.slateport[0x243]='shrub'
 PINS.sootopolis={[0x244]='steps',[0x245]='steps'}
 PINS.lilycove={}
-for _,mid in ipairs({0x258,0x25A})do PINS.lilycove[mid]='fenceline' end
 PINS.lilycove[0x2A2]='flatart'
-for _,mid in ipairs({0x250,0x251,0x252})do PINS.lilycove[mid]='fence' end
+for _,mid in ipairs({0x250,0x251,0x252,0x258,0x25A})do PINS.lilycove[mid]='fence' end
 PINS.mauville=PINS.mauville or {}
 for _,mid in ipairs({0x04E,0x04D,0x03E,0x03F,0x045,0x047})do PINS.mauville[mid]='fence' end
 for _,mid in ipairs({0x149,0x148,0x13A,0x138,0x14A,0x142,0x140,0x139})do PINS.mauville[mid]='fence' end
