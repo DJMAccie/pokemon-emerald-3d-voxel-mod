@@ -121,7 +121,10 @@ function M.field(def)
    if a and a.dir=='N' and spec.secondary=='cave' and raw.mid==0x306 and y>0 and l:cellAt(x,y-1).mid==0x2FE then c.height=a.lo*M.PIN_PX;c.pin=c.height end
    -- A model on inward arrows already supplies the rise above the foot.
    if a and spec.secondary=='fallarbor' and (raw.mid==0x238 or raw.mid==0x23A or raw.mid==0x248 or raw.mid==0x24A) and shape.kind=='flat' then c.height=a.lo*M.PIN_PX;c.pin=c.height end
-   if c.step then c.low=a.lo*M.PIN_PX;c.high=a.hi*M.PIN_PX;c.height=c.low;c.stairUp=dirs[a.dir];c.treads=4
+   -- The cycling stairs have plain north arrows. Use the same treads as the rendered flight.
+   local roadStep=a and a.dir=='N' and spec.secondary=='mauville' and raw.mid==0x2D4
+   if roadStep then c.step=true end
+   if c.step then c.low=a.lo*M.PIN_PX;c.high=a.hi*M.PIN_PX;c.height=c.low;c.stairUp=dirs[a.dir];c.treads=roadStep and FLIGHT_TREADS[l.pair][raw.mid] or 4
    elseif a and shape.kind=='ledge' and a.hi>a.lo then c.height=a.hi*M.PIN_PX;c.pin=c.height;c.ledgeLow=a.lo*M.PIN_PX end
    f.cells[Levels.key(x,y)]=c;f.classes[cls]=(f.classes[cls] or 0)+1
   end end

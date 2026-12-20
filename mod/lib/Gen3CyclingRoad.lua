@@ -36,7 +36,18 @@ end
 local function road(n)return n and n.shape and n.shape.cyclingRoad end
 local function isDeck(n)return n and (n.stairs or (n.shape and n.shape.cyclingRoad=='deck'))end
 
+local function stairBeside(c,cells)
+ for dx=-1,1,2 do
+  local n=cells[(c.cx+dx)..':'..c.cy]
+  if n and n.mid==0x2D4 and n.floor and n.floor.step then return n,dx end
+ end
+end
 local function groundOf(c,cells)
+ -- Keep the landing dry through the two rows occupied by the deck fascia.
+ for dz=0,2 do for dx=-5,5 do
+  local n=cells[(c.cx+dx)..':'..(c.cy+dz)]
+  if n and n.mid==0x2D4 and n.floor and n.floor.step then return 'grass' end
+ end end
  -- The abutments on either side encode the surface hidden by the three deck tiles.
  if isDeck(c) then
   for dx=-3,3 do
@@ -72,18 +83,7 @@ local function face(q,ax,az,bx,bz,y1,edge,beam,shade)
  q.solid({{ax,y1-16,az},{bx,y1-16,bz},{bx,y1-32,bz},{ax,y1-32,az}},beam,shade)
 end
 
-local function deck(c,cells,ts,q,uvFor)
- local x,z=c.cx*16,c.cy*16;local base=c.base or 0
- q.solid({{x,0,z},{x+16,0,z},{x+16,0,z+16},{x,0,z+16}},uvFor(ts,c.mid),1)
- local edge,beam=uvFor(ts,M.EDGE_MID),uvFor(ts,M.BEAM_MID)
- local function open(dx,dz)
-  local n=cells[(c.cx+dx)..':'..(c.cy+dz)]
-  return not (isDeck(n) and (n.base or 0)>=base-1)
- end
- if open(0,1) then face(q,x,z+16,x+16,z+16,0,edge,beam,.82) end
- if open(0,-1) then face(q,x+16,z,x,z,0,edge,beam,.62) end
- if open(-1,0) then face(q,x,z,x,z+16,0,edge,beam,.7) end
- if open(1,0) then face(q,x+16,z+16,x+16,z,0,edge,beam,.7) end
+local function rails(ts,q,uvFor,edge)
  local function swatch(mid,px,py)
   local t=uvFor(ts,mid);if not t then return end
   local u=t[1][1]+(t[2][1]-t[1][1])*(px+.5)/16
@@ -100,7 +100,7 @@ local function deck(c,cells,ts,q,uvFor)
   q.solid({{x1,y1,z1},{x1,y1,z0},{x1,y0,z0},{x1,y0,z1}},t,.78*sh)
  end
  local R=M.RAIL_H
- local function railing(ax,az,bx,bz)
+ return function(ax,az,bx,bz)
   local alongX=az==bz
   local len=alongX and math.abs(bx-ax) or math.abs(bz-az)
   local lx,lz=math.min(ax,bx),math.min(az,bz)
@@ -113,7 +113,23 @@ local function deck(c,cells,ts,q,uvFor)
    else box(ax-.6,y,lz,ax+.6,y+1.5,lz+len,rail,1) end
   end
  end
- if open(0,1) then railing(x,z+15,x+16,z+15) end
+end
+
+local function deck(c,cells,ts,q,uvFor)
+ local x,z=c.cx*16,c.cy*16;local base=c.base or 0
+ q.solid({{x,0,z},{x+16,0,z},{x+16,0,z+16},{x,0,z+16}},uvFor(ts,c.mid),1)
+ local edge,beam=uvFor(ts,M.EDGE_MID),uvFor(ts,M.BEAM_MID)
+ local function open(dx,dz)
+  local n=cells[(c.cx+dx)..':'..(c.cy+dz)]
+  return not (isDeck(n) and (n.base or 0)>=base-1)
+ end
+ if open(0,1) then face(q,x,z+16,x+16,z+16,0,edge,beam,.82) end
+ if open(0,-1) then face(q,x+16,z,x,z,0,edge,beam,.62) end
+ if open(-1,0) then face(q,x,z,x,z+16,0,edge,beam,.7) end
+ if open(1,0) then face(q,x+16,z+16,x+16,z,0,edge,beam,.7) end
+ local railing=rails(ts,q,uvFor,edge)
+ local exit=cells[c.cx..':'..(c.cy+1)]
+ if open(0,1) and not (exit and exit.floor and exit.floor.step) then railing(x,z+15,x+16,z+15) end
  if open(0,-1) then railing(x,z+1,x+16,z+1) end
  if open(-1,0) then railing(x+1,z,x+1,z+16) end
  if open(1,0) then railing(x+15,z,x+15,z+16) end
@@ -172,7 +188,19 @@ end
 function M.append(c,cells,ts,q,uvFor)
  local role=c.shape.cyclingRoad
  if role=='deck' then deck(c,cells,ts,q,uvFor)
- else ground(c,cells,ts,q,uvFor);leg(c,cells,ts,q,uvFor) end
+ else
+  ground(c,cells,ts,q,uvFor);leg(c,cells,ts,q,uvFor)
+  local step,dx=stairBeside(c,cells)
+  if step then
+   local x,z=c.cx*16+(dx==1 and 17 or -1),c.cy*16
+   local rise=step.floor.high-step.floor.low
+   local function incline(p,t,sh)
+    for _,v in ipairs(p)do v[2]=v[2]+step.base-c.base+(z+16-v[3])*rise/16 end
+    q.solid(p,t,sh)
+   end
+   rails(ts,{solid=incline},uvFor,uvFor(ts,M.EDGE_MID))(x,z,x,z+16)
+  end
+ end
 end
 
 return M

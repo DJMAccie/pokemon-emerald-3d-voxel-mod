@@ -187,13 +187,16 @@ local function flightTreads(c,fl,cells,b,uv)
    local sw=side[1]
    local n=across and cells[(c.cx)..':'..(c.cy+(sw==0 and -1 or 1))] or cells[(c.cx+(sw==0 and -1 or 1))..':'..c.cy]
    local nb=n and n.base or 0
+   local shoulder=n and n.shape and n.shape.cyclingRoad
+   if shoulder then nb=0 end -- close the exposed side down to the bank
    local isCliff=n and n.shape and n.shape.kind=='cliff'
    if n and (nb<H-.5 or isCliff) then
     local low=isCliff and B or nb
     if low<H then
      local px0,py0,pz0=P(t0,sw,low);local px1,py1,pz1=P(t1,sw,low)
      local px2,py2,pz2=P(t1,sw,H);local px3,py3,pz3=P(t0,sw,H)
-     Q({{px0,py0,pz0},{px1,py1,pz1},{px2,py2,pz2},{px3,py3,pz3}},{{side[2],vt(1-t0/16)},{side[2],vt(1-t1/16)},{side[2],vt(1-t1/16)},{side[2],vt(1-t0/16)}},.7)
+     local va,vb=shoulder and rv or v0,shoulder and rv or v1
+     Q({{px0,py0,pz0},{px1,py1,pz1},{px2,py2,pz2},{px3,py3,pz3}},{{side[2],va},{side[2],vb},{side[2],vb},{side[2],va}},.7)
     end
    end
   end
