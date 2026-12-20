@@ -32,6 +32,9 @@ function M.append(c,cells,spec,quad,uvFor)
   local v=t[1][2]+(t[3][2]-t[1][2])*(py%16+.5)/16
   return {{u,v},{u,v},{u,v},{u,v}}
  end
+ -- The 3E3–3E5 base has one doorway. Continue its gold panels around
+ -- the back. A sprite outline stretched across the flank makes a dark stripe.
+ local gold=c.pair=='general__mauville' and c.mid==0x3E3
  local span={}
  local foot
  for py=0,H-1 do
@@ -79,11 +82,17 @@ function M.append(c,cells,spec,quad,uvFor)
     if t then
      local d=dzOf(py,px);local a,b=X0+px,X0+px+1
      quad({{a,h1,zc+d},{b,h1,zc+d},{b,h0,zc+d},{a,h0,zc+d}},t,.9)
-     quad({{b,h1,zc-d},{a,h1,zc-d},{a,h0,zc-d},{b,h0,zc-d}},t,.62)
+     local back=t
+     if gold and px>=16 and px<32 and py>=72 then back=uvpx(14,py) or t end
+     quad({{b,h1,zc-d},{a,h1,zc-d},{a,h0,zc-d},{b,h0,zc-d}},back,.62)
      local du=dzOf(py-1,px) or 0
      if du<d then
       quad({{a,h1,zc+du},{b,h1,zc+du},{b,h1,zc+d},{a,h1,zc+d}},t,1)
       quad({{a,h1,zc-d},{b,h1,zc-d},{b,h1,zc-du},{a,h1,zc-du}},t,1)
+     end
+     if gold and s[2]-s[1]>=6 then
+      if px==s[1] then t=uvpx(px+2,py) or t
+      elseif px==s[2] then t=uvpx(px-2,py) or t end
      end
      local dn=dzOf(py,px+1)
      if px==s[2] then dn=0 end
