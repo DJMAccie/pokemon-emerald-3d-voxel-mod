@@ -39,7 +39,7 @@ function M.join(cells)
    local complete=true
    for i=2,4 do
     local n=parts[i]
-    if not n or n.boundary or n.pair~=c.pair or quadrants[n.mid]~=i then complete=false;break end
+    if not n or n.boundary or (n.pair~=c.pair and not (quadrants==brown and n.primary==c.primary)) or quadrants[n.mid]~=i then complete=false;break end
    end
    if complete then
     c.reefParts=parts
