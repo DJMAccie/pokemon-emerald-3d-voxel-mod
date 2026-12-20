@@ -413,7 +413,7 @@ return function(mod)
     row.py=row.py+((row.targetPy or row.py)-row.py)*math.min(1,dt*15)
    elseif not blocked then move(row,dt)end
    row.visible=row.ambient and get('town_pokemon')or not row.ambient and get('enabled')and Rules.visibleTerrain(get,row.terrain)
-   Presentation.apply(row,g)
+   Presentation.apply(row,g,Extras.unique)
   end
   if not blocked then
    for _,row in pairs(S.spawns)do

@@ -142,7 +142,13 @@ local function ladder(c,cells,emit,uvFor)
    local uvR=up(uvRail,2,r,4,r+4) -- 2 px wide, 4 rows: the rail's own pixels
    emit({{xr,y1,zb+1},{xr+2,y1,zb+1},{xr+2,y0,za+1},{xr,y0,za+1}},uvR,.82)
    emit({{xr+2,y1,zb-1},{xr,y1,zb-1},{xr,y0,za-1},{xr+2,y0,za-1}},uvR,.62)
+   -- The rails have a two-pixel square section. Close the sides all the
+   -- way up the slope, with end caps only at the ground and the deck.
+   emit({{xr,y1,zb-1},{xr,y1,zb+1},{xr,y0,za+1},{xr,y0,za-1}},uvR,.7)
+   emit({{xr+2,y1,zb+1},{xr+2,y1,zb-1},{xr+2,y0,za-1},{xr+2,y0,za+1}},uvR,.7)
   end
+  emit({{xr,32,zt-1},{xr+2,32,zt-1},{xr+2,32,zt+1},{xr,32,zt+1}},up(uvRail,2,0,4,2),1)
+  emit({{xr,0,zf+1},{xr+2,0,zf+1},{xr+2,0,zf-1},{xr,0,zf-1}},up(uvRail,2,14,4,16),.45)
  end
  for k=0,7 do
   local y0=4*k+2

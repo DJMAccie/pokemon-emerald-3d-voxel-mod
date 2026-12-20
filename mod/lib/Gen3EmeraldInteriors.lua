@@ -119,9 +119,13 @@ do
  end
 end
 if M.battle_frontier then
- M.battle_frontier.primary='general'
- M.battle_frontier.wallsAny=M.battle_frontier.wallsAny or {}
- M.battle_frontier.walls[0x255]=true;M.battle_frontier.wallsAny[0x255]=true
+ local p=M.battle_frontier
+ p.primary='general'
+ p.wallsAny=p.wallsAny or {}
+ -- The Battle Tower multi corridor's double door and frame are passable wall art.
+ for _,id in ipairs({0x255,0x2B0,0x2A5,0x2A6,0x2B1,0x2B8,0x2AD,0x2AE,0x2B9})do
+  p.walls[id]=true;p.wallsAny[id]=true
+ end
 end
 do
  local p=M.battle_tent

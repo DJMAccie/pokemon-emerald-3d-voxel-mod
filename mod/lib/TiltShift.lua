@@ -76,7 +76,7 @@ function TiltShift.setLevel(level)
   TiltShift.level = level
 end
 
-function TiltShift.apply(canvas)
+function TiltShift.apply(canvas, sharpTop, sharpBottom)
   local preset = TiltShift.PRESETS[TiltShift.level]
   if not (preset and canvas) then return canvas end
   local sh = getShader()
@@ -92,8 +92,14 @@ function TiltShift.apply(canvas)
   love.graphics.setShader(sh)
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.setBlendMode("replace", "premultiplied")
-  pcall(sh.send, sh, "focusY", TiltShift.focusY)
-  pcall(sh.send, sh, "band", preset.band)
+  local focus, band = TiltShift.focusY, preset.band
+  if sharpTop and sharpBottom then
+    local top = math.min(focus - band, sharpTop)
+    local bottom = math.max(focus + band, sharpBottom)
+    focus, band = (top + bottom) / 2, (bottom - top) / 2
+  end
+  pcall(sh.send, sh, "focusY", focus)
+  pcall(sh.send, sh, "band", band)
   pcall(sh.send, sh, "range", preset.range)
   pcall(sh.send, sh, "spacing", spacing)
   pcall(sh.send, sh, "saturation", preset.saturation)

@@ -28,6 +28,7 @@ local Interior=V.require('InteriorDiorama')
 local TreeStyle=V.require('TreePresentation')
 local Standing=V.require('Gen3Objects')
 local Landmarks=V.require('LandmarkModels')
+local Legends=V.require('Gen3Legends')
 local RockSprites=V.require('Gen3RockSprites')
 local Canopy=V.require('Gen3Canopy')
 local Decks=V.require('Gen3Decks')
@@ -893,11 +894,13 @@ local function build(req,cache,previous)
  V.require('Gen3Blocks').restoreHeights(cells);Budget.check()
  Reef.settle(cells);Budget.check()
  M.propCount=#props
+ local stageGround=BattleClear.ground(cam,cells)
  for _,p in ipairs(props)do p.stageHidden=BattleClear.hits(cam,p.cx*16,p.cy*16,p.cx*16+p.w,p.cy*16+p.d)end
  for _,c in pairs(cells)do
   Budget.tick()
   local col=c.column;local group=col and col.group
   c.stageHidden=BattleClear.hits(cam,c.cx*16,c.cy*16,c.cx*16+(c.shape.kind=='tree' and 32 or 16),c.cy*16+32)
+  if c.stageHidden then BattleClear.lower(c,stageGround,cam)end
   if col then col.stageHidden=group and BattleClear.hits(cam,group.left,group.back,group.right,group.front)or c.stageHidden end
  end
  M.cliffCount=0
@@ -1401,7 +1404,8 @@ local function build(req,cache,previous)
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv)
   elseif (shape.kind=='caveWall' or shape.kind=='rock') and c.blocks then
    M.cliffCount=M.cliffCount+1
-   if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor);V.require('Gen3Flowstone').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
+   V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)
+   if not c.stageHidden then V.require('Gen3Flowstone').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
    if c.roundSea and not c.stageHidden then V.require('Gen3Blocks').seaCorners(c,cells,uvFor,quad,b) end
   elseif shape.kind=='caveWall' and c.mass and (c.mass.blocksOwned or Mass.usable(c.mass,cells)) then -- blocksOwned: the height drawing gives this tile its height; usable reads pixels of a tile that may be animated, so it changes per visit
    local g=Mass.ground(c.mass,cells,c) or shape.ground
@@ -1430,7 +1434,7 @@ local function build(req,cache,previous)
    end
   elseif shape.kind=='cliff' and c.blocks then
    M.cliffCount=M.cliffCount+1
-   if not c.stageHidden then V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
+   V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)
    if c.roundSea and not c.stageHidden then V.require('Gen3Blocks').seaCorners(c,cells,uvFor,quad,b) end
   elseif shape.kind=='cliff' then
    M.cliffCount=M.cliffCount+1
@@ -2717,6 +2721,29 @@ function M.deckCut(p)
  for _,r in ipairs(p.deckV)do if math.abs(r[1]-pcx)<=4 and math.abs(r[2]-pcy)<=4 then for v=r[3],r[4]do cut[v]=true end end end
  apply(p.under,p.underIdx,cut);apply(p.over,p.overIdx,cut)
 end
+local function objectGraphics(eo)
+ local def=eo.def
+ local raw=def and tonumber(def.graphics or def.graphicsId)
+ -- A script can change the species after map load (Southern Island). The mod's
+ -- package.loaded is separate from the game's, so request the live resolver.
+ if def and (def.graphicsVar or raw and raw>=240 and raw<=255)then
+  local space=require('src.core.game3.scripting.space')
+  return space.resolveObjectGraphicsId(def) or eo.graphicsId or raw
+ end
+ return eo.graphicsId or (def and (def.graphicsId or def.graphics))
+end
+local function legendPosition(eo,gid)
+ local px,pz=eo.px or eo.cellX*16,eo.py or eo.cellY*16
+ local x,z=px+(eo.raiseX or 0)+8,pz+8
+ local c=cache.cells and cache.cells[math.floor(x/16)..':'..math.floor(z/16)]
+ if not c then return end
+ local floor=M.groundAt(x,z+8-.001,eo.elevation)
+ local back=M.sceneDef and Decks.MAPS[M.sceneDef.id or ''] and floor or 0
+ if c.prop then floor=c.prop.groundHeight or floor end
+ floor=floor+Furniture.flightHeight(cache.cells,x,z)
+ local support,offset=Furniture.support(cache.cells,gid,px,pz,not eo.moving)
+ return x,floor,z+back+(offset or 0),support-(eo.raiseY or 0)
+end
 local function actors(game,cam,draw)
  if cam.replay then
   local frame=cam.replay.frame
@@ -2733,9 +2760,8 @@ local function actors(game,cam,draw)
  local space=package.loaded['src.core.game3.scripting.space']
  local Fly=V.require('Gen3FlyOver')
  local flying=Fly.active()
- for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers())then
-  local gid=eo.graphicsId or (eo.def and (eo.def.graphicsId or eo.def.graphics))
-  if space and space.resolveObjectGraphicsId and eo.def then gid=space.resolveObjectGraphicsId(eo.def) or gid end
+ for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers()) and not Legends.replaced(eo,draw==Shadow.draw)then
+  local gid=objectGraphics(eo)
   local support,depthOffset=Furniture.support(cache.cells,gid,eo.px or eo.cellX*16,eo.py or eo.cellY*16,not eo.moving)
   actor(gid,(eo.px or eo.cellX*16)+(eo.raiseX or 0),eo.py or eo.cellY*16,
    eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,
@@ -2903,6 +2929,7 @@ function M.draw(game,vw,vh,cam)
  local nativeBackground=tonumber(def.mapType)==5 and {.08,.24,.42,1} or def.mapType==4 and {.045,.030,.034,1} or Interior.background
  local background=Options.environment(indoor,indoor and nativeBackground or {.60,.79,.82,1})
  local plate=cam.battle and cam.plate
+ Legends.prepare(def.id,built and not (plate or cam.battle or cam.replay) and Objects.forDraw(),objectGraphics,legendPosition)
  if plate then background=plate.color end
  local lantern=not cam.battle and not cam.replay and V.require('Gen3Cave').lantern(cx,cz)
  if lantern then background={0,0,0,1} end
@@ -2937,6 +2964,7 @@ function M.draw(game,vw,vh,cam)
     -- A roof, wall or crown between the lens and the player: the camera rises and looks down more
     -- steeply until it sees over it (no cut-outs). Only a top the capped eye cannot clear pulls the arm in.
     local need=Clear.rise(cache.solid,cx-dx*dist,cz-dz*dist,cx,ground+M.RISE_TARGET,tz,ey,ground+M.RISE_CAP)
+    need=Legends.eyeHeight(cx-dx*dist,cz-dz*dist,cx,ground+18,tz,need,ground+M.RISE_CAP)
     M.camNeed=need-ey
     rise=Clear.lift(camRise,need-ey,love.timer.getDelta(),M.RISE_UP,M.RISE_DOWN,cache)
     dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey+rise,dist),love.timer.getDelta(),90,cache)
@@ -2981,6 +3009,7 @@ function M.draw(game,vw,vh,cam)
   terrain(Shadow.draw)
   for _,d in ipairs(waterMeshes())do Shadow.draw(d[1],d[2])end
   if not cam.battle then
+   Legends.drawShadows()
    Shadow.sprites(true);actors(game,cam,Shadow.draw);Shadow.sprites(false)
   end
   Shadow.finish('firered')
@@ -3023,6 +3052,8 @@ function M.draw(game,vw,vh,cam)
   if cam.sheet then R.backdrop(cam.sheet,0,true) end
   V.require('Gen3StadiumModels').draw(game,cam,cx,cz,M.groundAt)
  else
+  -- The water pass copies this colour and depth. Its sprite callbacks must not draw models again.
+  Legends.draw()
   local waterLevels={}
   for _,d in ipairs(water)do local h=d[4];waterLevels[h]=waterLevels[h]or{};local group=waterLevels[h];group[#group+1]=d end
   for h,group in pairs(waterLevels)do
@@ -3068,7 +3099,7 @@ function M.blowUp(small,width,height)
  love.graphics.pop()
  return bigCanvas
 end
-function M.invalidate()M.lastFieldCanvas=nil;Boundary.clear();V.require('Gen3Horizon').release();stream:clear();cache={}end
+function M.invalidate()M.lastFieldCanvas=nil;Legends.release();Boundary.clear();V.require('Gen3Horizon').release();stream:clear();cache={}end
 function M.release()
  M.lastFieldCanvas=nil
  -- The debug radius override must not outlive the scene that set it.
@@ -3080,6 +3111,7 @@ function M.release()
  for _,mesh in pairs(spriteMeshes)do if mesh then mesh:release() end end
  spriteMeshes={}
  Landmarks.release()
+ Legends.release()
  Roof.release();Outdoor.release()
  R.invalidate();Shadow.invalidate();V.require('GlassMask').invalidate();V.require('Gen3Lamp').invalidate();V.require('Gen3Horizon').release()
  V.require('Gen3SceneOptions').release()

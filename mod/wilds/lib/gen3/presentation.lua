@@ -166,7 +166,8 @@ return function(mod,Actors,Sheets)
   return wet,seat(wet)or{back=math.max(0,high-sink)*.6,deep=0,neck=0},Sheets.span(nat)
  end
  local shader
- function P.apply(row,game)
+ function P.apply(row,game,unique)
+  row.legendDex=nil
   local gid=P.sprite(row.species,row.terrain,row.shiny);if not gid then return end
   local waterMode=mod.options:get('water_spawns')
   local hidden=row.behavior=='hidden' or row.terrain=='water' and waterMode=='hidden_silhouettes'
@@ -175,6 +176,11 @@ return function(mod,Actors,Sheets)
   silhouette=silhouette or row.terrain=='water'and waterMode=='silhouettes'
   local alpha=not row.ambient and mod.options:get('sprite_fade')=='faded' and .55 or 1
   local cut=mod.options:get('pokemon_grass_render_mode')=='immersed' and Collision.isGrass and Collision.isGrass(row.cellX,row.cellY)and 5 or 0
+  -- Keep the sprite for hidden or faded encounters and as a fallback while a model loads.
+  if unique and row.visible and not (row.ambient or row.scenery or row.mon or row.trainer or hidden or silhouette) and alpha==1 then
+   local nat=Pokemon.national and Pokemon.national(row.species)
+   if nat and unique[nat] then row.legendDex=nat end
+  end
   local key=gid..':'..tostring(hidden)..':'..tostring(silhouette)..':'..alpha..':'..cut
   if gid==cache.blank or not (hidden or silhouette)and alpha==1 and cut==0 and Actors.sprites[gid].frameCount==9 then cache[key]=gid end
   if not cache[key]then

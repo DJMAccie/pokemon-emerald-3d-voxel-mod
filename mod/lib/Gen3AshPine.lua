@@ -1,4 +1,4 @@
--- Mt
+-- Ash-covered pines on Mt. Chimney.
 local V=...
 local M={}
 local P=V.require('Gen3TreeStamps').PINE.lavaridge
@@ -60,7 +60,19 @@ function M.append(c,quad,uvFor)
  for _,q in ipairs(rows)do if q.span then maxW=math.max(maxW,q.span[2]-q.span[1]+1) end end
  local zc=zf-maxW*M.DEPTH/2 -- the crown's axis
  local N=#rows
- local prev
+ -- Join adjacent outlines. Separate stacked slices expose their undersides
+ -- on narrowing rows and leave a horizontal seam at every change of width.
+ local prev,centre
+ local function cap(ring,pointUV,shade,underside)
+  local function face(a,b,c,d)
+   if underside then a,b,c,d=d,c,b,a end
+   local p={ring[a],ring[b],ring[c],ring[d]}
+   quad(p,{pointUV(p[1]),pointUV(p[2]),pointUV(p[3]),pointUV(p[4])},shade)
+  end
+  face(7,6,3,2)
+  face(8,7,2,1)
+  face(6,5,4,3)
+ end
  for k,q in ipairs(rows)do
   local s=q.span
   if s then
@@ -81,37 +93,32 @@ function M.append(c,quad,uvFor)
    if t then
     local function U(x)return t[1][1]+(t[2][1]-t[1][1])*(x-xa)/wt end
     local v0,v1=t[1][2],t[3][2]
-    local function band(xL,zL,xR,zR,uL,uR,shade)
-     quad({{xL,h1,zL},{xR,h1,zR},{xR,h0,zR},{xL,h0,zL}},{{uL,v0},{uR,v0},{uR,v1},{uL,v1}},shade)
+    local function ring(y)
+     return {{xa,y,zb-cut},{xa+cut,y,zb},{xb-cut,y,zb},{xb,y,zb-cut},
+             {xb,y,za+cut},{xb-cut,y,za},{xa+cut,y,za},{xa,y,za+cut}}
     end
-    band(xa,zb-cut,xa+cut,zb,U(xa),U(xa+cut),.8)
-    band(xa+cut,zb,xb-cut,zb,U(xa+cut),U(xb-cut),.9)
-    band(xb-cut,zb,xb,zb-cut,U(xb-cut),U(xb),.84)
-    band(xb,zb-cut,xb,za+cut,U(xb-.5),U(xb-.5),.76)
-    band(xb,za+cut,xb-cut,za,U(xb),U(xb-cut),.7)
-    band(xb-cut,za,xa+cut,za,U(xb-cut),U(xa+cut),.64)
-    band(xa+cut,za,xa,za+cut,U(xa+cut),U(xa),.68)
-    band(xa,za+cut,xa,zb-cut,U(xa+.5),U(xa+.5),.72)
-    local function cap(pts)
-     local uv={}
-     for i,p in ipairs(pts)do uv[i]={U(math.max(xa,math.min(xb,p[1]))),(v0+v1)/2} end
-     quad(pts,uv,1)
+    local upper,lower=prev or ring(h1),ring(h0)
+    if not prev then cap(upper,function(p)return {U(p[1]),(v0+v1)/2} end,1) end
+    local function band(i,j,shade,side)
+     local uL,uR=U(side or lower[i][1]),U(side or lower[j][1])
+     quad({upper[i],upper[j],lower[j],lower[i]},{{uL,v0},{uR,v0},{uR,v1},{uL,v1}},shade)
     end
-    cap({{xa+cut,h1,za},{xb-cut,h1,za},{xb-cut,h1,zb},{xa+cut,h1,zb}})
-    cap({{xa,h1,za+cut},{xa+cut,h1,za},{xa+cut,h1,zb},{xa,h1,zb-cut}})
-    cap({{xb-cut,h1,za},{xb,h1,za+cut},{xb,h1,zb-cut},{xb-cut,h1,zb}})
+    band(1,2,.8)
+    band(2,3,.9)
+    band(3,4,.84)
+    band(4,5,.76,xb-.5)
+    band(5,6,.7)
+    band(6,7,.64)
+    band(7,8,.68)
+    band(8,1,.72,xa+.5)
+    prev,centre=lower,math.floor((l+r)/2)
    end
-   prev={l,r,d,h0}
   end
  end
  if prev then
-  local bottom=prev[4]
-  local m=math.floor((prev[1]+prev[2])/2)
-  local t=rowUv(M.BASE,M.CROWN_ROWS,m,m)
-  if t then
-   local pxa,pxb,pza,pzb=x0+prev[1],x0+prev[2]+1,zc-prev[3],zc+prev[3]
-   quad({{pxa,bottom,pzb},{pxb,bottom,pzb},{pxb,bottom,pza},{pxa,bottom,pza}},t,.5)
-  end
+  local bottom=prev[1][2]
+  local t=rowUv(M.BASE,M.CROWN_ROWS,centre,centre)
+  if t then cap(prev,function()return {(t[1][1]+t[3][1])/2,(t[1][2]+t[3][2])/2} end,.5,true) end
   local tr=rowUv(M.BASE,10,7,8)
   if tr and bottom>0 then
    local a,b=x0+6.5,x0+9.5

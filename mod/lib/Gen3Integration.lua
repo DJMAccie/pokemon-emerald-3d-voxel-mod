@@ -35,6 +35,7 @@ function M.install()
  local Battle=require('src.core.game3.battle')
  local Tilt=require('src.render.Tilt')
  local Scene=V.require('Gen3Scene')
+ local Legends=V.require('Gen3Legends')
  local SceneOptions=V.require('Gen3SceneOptions')
  local BattleStage=V.require('Gen3Battle')
  local uninstallBattle=BattleStage.install()
@@ -156,6 +157,8 @@ function M.install()
  mod.hooks:wrap('core.update',function(next,game,dt,...)
   recovery:update(dt)
   SceneOptions.update(dt)
+  Legends.update(dt)
+  if M.level==0 or not field(game) then Legends.release()end
   liveGame=game
   if Fly.active() then local okFly,errFly=pcall(Fly.update,dt,game);if not okFly then Fly.abort(errFly) end end
   local want=looking(game) and free()

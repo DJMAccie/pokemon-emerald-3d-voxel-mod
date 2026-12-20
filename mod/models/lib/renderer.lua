@@ -1,3 +1,4 @@
+-- Render animated 3D models, material effects and shadows in battle and in the overworld.
 local Build = require("mods.emerald_3d_voxel_mod.models.lib.build")
 local Pack = require("mods.emerald_3d_voxel_mod.models.lib.pack")
 local Handlers = require("mods.emerald_3d_voxel_mod.models.lib.model_handlers")
@@ -623,7 +624,12 @@ uniform mat4 lightVP;
 uniform mat4 modelMatrix;
 vec4 position(mat4 transform_projection,vec4 vertex_position) {
   vec4 c=lightVP*(modelMatrix*vertex_position);
+#ifdef FIELD_ACTOR_SHADOW
+  // ShadowMap.clipVP already maps depth to [0,1].
+  vDepth=c.z;
+#else
   vDepth=c.z*0.5+0.5;
+#endif
   return c;
 }
 #endif
@@ -631,7 +637,12 @@ vec4 position(mat4 transform_projection,vec4 vertex_position) {
 vec4 effect(vec4 color,Image tex,vec2 tc,vec2 sc) {
   if (Texel(tex,tc).a<0.5) discard;
   float d=clamp(vDepth,0.0,1.0)*255.0;
+#ifdef FIELD_ACTOR_SHADOW
+  // The field's water shader uses blue to distinguish actors from terrain.
+  return vec4(floor(d)/255.0,fract(d),1.0,1.0);
+#else
   return vec4(floor(d)/255.0,fract(d),0.0,1.0);
+#endif
 }
 #endif
 ]]
@@ -1484,7 +1495,8 @@ function Renderer.new(model, options)
           :format(self.shaderError, tostring(fallback))
       end
     end
-    local shadowOK,shadow=pcall(love.graphics.newShader,SHADOW_SHADER)
+    local shadowSource=options.fieldShadow and "#define FIELD_ACTOR_SHADOW 1\n"..SHADOW_SHADER or SHADOW_SHADER
+    local shadowOK,shadow=pcall(love.graphics.newShader,shadowSource)
     if shadowOK then self.shadowShader=shadow end
   elseif love and love.graphics then
     return nil, "Stadium 2 model shader support is unavailable"

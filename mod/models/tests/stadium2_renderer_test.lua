@@ -924,6 +924,13 @@ ok(gpuRig.canvasMSAA == 4, "viewer requests multisample render target")
 local sawFrontCull = false
 for _, call in ipairs(calls) do if call[1] == "cull" and call[2] == "front" then sawFrontCull = true end end
 ok(sawFrontCull, "vertical coordinate correction compensates triangle culling")
+do
+  local field = assert(Renderer.new(assert(Pack.parse(bytes)), {fieldShadow=true}))
+  local flag = "#define FIELD_ACTOR_SHADOW 1"
+  ok(field.shadowShader.code:find(flag, 1, true) == 1, "field uses the world shadow depth and actor mask")
+  ok(not gpuRig.shadowShader.code:find(flag, 1, true), "battle shadow packing is unchanged")
+  field:release()
+end
 gpuRig:release()
 
 p1.vertexSemantics, p1.lighting = "color", false

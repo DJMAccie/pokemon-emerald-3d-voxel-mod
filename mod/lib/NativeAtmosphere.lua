@@ -48,6 +48,12 @@ function M.fog(map)
  if part=='EXTERIOR' or part=='SUMMIT' then return end
  local f=F.frame(map,nil,opt);if not f then return end
  f.fog.color=kind=='underwater' and {.08,.24,.42} or misty(kind) and {.32,.30,.40} or {.26,.29,.32}
+ if kind=='underwater' then
+  -- In the overhead views the eye retreats as the viewport grows. Measure
+  -- visibility along the seabed from the player, keeping the near field clear.
+  local scene=V.require('Voxel3D')
+  if not scene.camera then f.fog.origin=scene.focus end
+ end
  return f.fog
 end
 function M.mistLayout(map)

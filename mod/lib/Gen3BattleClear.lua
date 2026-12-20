@@ -1,5 +1,27 @@
 -- Whole-object visibility for a battle clearing and its camera corridor
 local M={}
+-- The cells are private to the battle mesh. Cut the tops of obstructions down
+-- to the stage, keeping a solid lid and the exposed sides of adjacent cliffs.
+function M.ground(camera,cells)
+ if not (camera and camera.battle and camera.center)then return end
+ local x,z=math.floor(camera.center[1]/16),math.floor(camera.center[2]/16)
+ local center=cells[x..':'..z]
+ return center and center.base or 0
+end
+function M.lower(c,ground,camera)
+ if not (ground and c.blocks and c.stageHidden)then return end
+ local kind=c.shape.kind
+ if kind~='cliff' and kind~='caveWall' and kind~='rock' then return end
+ -- The rear wall is the backdrop, even when it touches the prop clearing.
+ if camera and camera.center and camera.yaw then
+  local x,z=c.cx*16+8-camera.center[1],c.cy*16+8-camera.center[2]
+  if x*math.sin(camera.yaw)-z*math.cos(camera.yaw)>24 then return end
+ end
+ if (c.base or 0)>ground then
+  c.base=ground
+  c.ramp,c.slope,c.arrow,c.doorArch=nil,nil,nil,nil
+ end
+end
 function M.hits(camera,x0,z0,x1,z1)
  if not (camera and camera.battle and camera.center)then return false end
  local x,z=camera.center[1],camera.center[2]

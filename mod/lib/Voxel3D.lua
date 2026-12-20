@@ -585,6 +585,7 @@ local function newDepth(w, h)
   pcall(c.setDepthSampleMode, c)
   return c
 end
+Voxel3D.newDepth = newDepth
 
 local function depthTarget()
   if held and held.depth then
