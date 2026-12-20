@@ -1698,12 +1698,23 @@ local function build(req,cache,previous)
        quad(b.v,b.i,pts(y,yb),{{t[1][1],T},{t[2][1],T},{t[3][1],B},{t[4][1],B}},sh);y=yb
       end
      end
+     -- The pale brick flats have doorless window rows. Wrap whole bays instead of a single pixel.
+     local brick=c.pair=='general__rustboro' and (c.mid==0x242 or (c.mid>=0x214 and c.mid<=0x216) or (c.mid>=0x21C and c.mid<=0x21E))
      for _,dx in ipairs({-1,1})do
       if Roof.sideVisible(cells,c,dx)then local sx=dx<0 and x or x+16
-       face(function(a,bb)return {{sx,a,column.back},{sx,a,column.front},{sx,bb,column.front},{sx,bb,column.back}}end,band(dx<0 and 2.5 or 13.5),.82)
+       if brick then
+        local inner=cells[(c.cx-dx)..':'..c.cy]
+        local tile=inner and inner.mid==0x242 and 0x242 or (c.cy==column.last and 0x21D or 0x215)
+        for z0=column.back,column.front-1,16 do
+         local z1=math.min(z0+16,column.front)
+         quad(b.v,b.i,{{sx,top,z0},{sx,top,z1},{sx,low,z1},{sx,low,z0}},uvFor(ts,tile),.82)
+        end
+       else
+        face(function(a,bb)return {{sx,a,column.back},{sx,a,column.front},{sx,bb,column.front},{sx,bb,column.back}}end,band(dx<0 and 2.5 or 13.5),.82)
+       end
       end
      end
-     local wallArt=band(2.5)
+     local wallArt=brick and {own[2],own[1],own[4],own[3]} or band(2.5)
      if (column.indoor or column.roofs==0) and c.cy==math.max(column.first,column.wallTop or column.first) then
       local cap=column.indoor and solid or band(8)
       quad(b.v,b.i,{{x,top,column.back},{x+16,top,column.back},{x+16,top,column.front},{x,top,column.front}},cap,.95)
