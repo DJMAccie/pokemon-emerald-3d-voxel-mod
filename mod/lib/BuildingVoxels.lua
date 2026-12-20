@@ -115,7 +115,15 @@ local function model(name)
    local function depth(z)
     return z+math.max(-3,math.min(3,z+12))+math.min(0,z+15)*.5-3
    end
-   for i=1,#q,10 do q[i+5],q[i+6]=depth(q[i+5]),depth(q[i+6]) end
+   for i=1,#q,10 do
+    q[i+5],q[i+6]=depth(q[i+5]),depth(q[i+6])
+    -- The rear has continuous siding between its two corner posts, no door.
+    if q[i]==2 and q[i+3]<21 then
+     if q[i+1]<5 or q[i+2]>43 then q[i+7],q[i+8]=11,50
+     elseif q[i+3]%2==0 then q[i+7],q[i+8]=0,36
+     else q[i+7],q[i+8]=20,12 end
+    end
+   end
   end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
  end
