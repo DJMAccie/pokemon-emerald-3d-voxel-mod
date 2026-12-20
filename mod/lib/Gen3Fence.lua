@@ -11,6 +11,9 @@ M.SPECS={
  -- the grey stake fences round Route 117's fields (same art)
  general__mauville={ground=0x001,foot=12,shadow={0x149,0,13},
   across={[0x149]=true,[0x148]=true,[0x13A]=true,[0x138]=true,[0x14A]=true},along={[0x142]=true,[0x140]=true,[0x139]=true}},
+ general__lilycove={
+  [0x03E]={dir='ew',t0=0,t1=4,f0=5,f1=7,h=5},
+  [0x045]={dir='ns',t0=0,t1=7,h=5},[0x047]={dir='ns',t0=8,t1=15,h=5}},
  general__slateport={ground=0x001,foot=12,shadow={0x149,0,13},
   across={[0x149]=true,[0x148]=true,[0x13A]=true,[0x14A]=true,[0x133]=true},along={[0x142]=true,[0x141]=true}},
  general__island_harbor={foot=15,grounds={0x3A1,0x3A0,0x170,0x189,0x181,0x180,0x19A,0x198},
@@ -28,6 +31,9 @@ M.SPECS={
   across={[0x250]=true,[0x251]=true,[0x252]=true},along={[0x258]=true,[0x25A]=true},alongPanel=0x251},
 }
 M.CURB={
+ general__lilycove={
+  [0x03E]={dir='ew',t0=0,t1=4,f0=5,f1=7,h=5},
+  [0x045]={dir='ns',t0=0,t1=7,h=5},[0x047]={dir='ns',t0=8,t1=15,h=5}},
  general__slateport={
   [0x045]={dir='ns',t0=0,t1=7,h=5},[0x047]={dir='ns',t0=8,t1=15,h=5}},
  general__mauville={
@@ -314,11 +320,21 @@ function M.append(c,quad,uvFor,cells)
    quad({{X,h,z0},{X+16,h,z0},{X+16,h,z1},{X,h,z1}},sub(0,s.t0,16,s.t1+1),1)
    quad({{X,h,z1},{X+16,h,z1},{X+16,0,z1},{X,0,z1}},sub(0,s.f0,16,s.f1+1),.86)
    quad({{X+16,h,z0},{X,h,z0},{X,0,z0},{X+16,0,z0}},sub(0,s.f0,16,s.f1+1),.66)
+   if c.pair=='general__lilycove' then
+    local edge=swatch(1,s.f0)
+    for _,dx in ipairs({-1,1})do
+     local n=cells[(c.cx+dx)..':'..c.cy]
+     if not n or n.mid~=c.mid or n.base~=c.base then
+      local x=dx<0 and X or X+16
+      quad({{x,h,z0},{x,h,z1},{x,0,z1},{x,0,z0}},edge,dx<0 and .74 or .8)
+     end
+    end
+   end
   else
    local x0,x1=X+s.t0,X+s.t1+1
    quad({{x0,h,Z},{x1,h,Z},{x1,h,Z+16},{x0,h,Z+16}},sub(s.t0,0,s.t1+1,16),1)
    local edge=swatch(s.t0,1)
-   if c.pair=='general__slateport' then
+   if c.pair=='general__slateport' or c.pair=='general__lilycove' then
     for _,dz in ipairs({-1,1})do
      local n=cells[c.cx..':'..(c.cy+dz)]
      if not n or n.mid~=c.mid or n.base~=c.base then
