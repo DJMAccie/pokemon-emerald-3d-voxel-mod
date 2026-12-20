@@ -122,6 +122,8 @@ function M.field(def)
    local zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k]
    local alt=M.ALT_PINS[def.id];if alt and x>=alt[1] and x<=alt[3] and y>=alt[2] and y<=alt[4] and ((l.overrides or {})[y*1024+x]~=nil)~=alt[5] then k=(alt[1]-1)..':'..math.min(y,drawn.h-1);zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k] end
    local h=zi and drawn[zi][3]*M.PIN_PX or a and (a.lo+a.hi)*M.PIN_PX/2 or 0
+   -- Open sea padding outside the heightmap drawing must stay at sea level, not inherit the edge rock height.
+   if raw.coll==255 and raw.mid==0x170 and (x>=drawn.w or y>=drawn.h) and spec.primary=='general' then h=0 end
    local shape=shapes.of(spec.primary,spec.secondary,raw.mid,behaviors[raw.mid],raw.coll)
    if shape.logPair or shape.lowPier then h=h+shape.h end
    -- Cycling road side art shares the deck pin but stands on the ground below.
