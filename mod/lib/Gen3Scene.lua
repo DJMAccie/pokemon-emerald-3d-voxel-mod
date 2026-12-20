@@ -1109,6 +1109,7 @@ local function build(req,cache,previous)
      Planter.append(c,function(p,t,sh)b.skipOver[#b.skipOver+1]=#b.v;quad(b.v,b.i,p,t,sh)end,
       function(p,t,sh)b.underSkip[#b.underSkip+1]=#b.v;quad(b.v,b.i,p,t,sh)end,uvFor,cells)
     end
+   elseif shape.pikeTail then if not c.stageHidden then V.require('Gen3PikeTail').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
    elseif not c.stageHidden and shape.dock then V.require('Gen3DryDock').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor)
    elseif not c.stageHidden then
     local sp=shape.sidePx and uvFor(ts,shape.sidePx[1])
