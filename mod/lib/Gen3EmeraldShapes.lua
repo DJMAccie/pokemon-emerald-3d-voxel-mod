@@ -292,6 +292,7 @@ function M.of(primary,secondary,mid,behavior,collision)
  if secondary=='pacifidlog' and (mid==0x250 or mid==0x251 or mid==0x258 or mid==0x260) then
   return {kind='pier',logPair=true,h=2,reviewedSurface=true}
  end
+ if mid>=0x005 and mid<=0x007 then return {kind='extrude',ground=0x001,smallPlanter=true,reviewedSurface=true} end
  local stoneSet=stones[mid<0x200 and primary or secondary]
  local stone=stoneSet and stoneSet[mid]
  if stone then

@@ -1,4 +1,4 @@
--- Battle Frontier flower planters
+-- Flower planters
 local M={}
 
 M.PAIR='general__battle_frontier_outside_west'
@@ -9,7 +9,10 @@ M.SOIL_H=3 -- the soil inside
 M.FLOWER_H=6 -- a flower stands this far above the soil
 local info=setmetatable({},{__mode='k'})
 
-local function planterMid(c)return c.pair==M.PAIR and (M.RIM[c.mid] or M.SOIL[c.mid]) and true or false end
+local function planterMid(c)
+ if c.shape and c.shape.smallPlanter then return true end
+ return c.pair==M.PAIR and (M.RIM[c.mid] or M.SOIL[c.mid]) and true or false
+end
 M.owns=function(c)return planterMid(c)end
 
 local function group(c,cells,pred,cache)
@@ -68,6 +71,13 @@ sampleRaw=function(ts,n,lx,ly)
  local r,gg,b=mr,mg,mb
  if over then r,gg,b=orr,og,ob end
  local green=gg>r*1.1 and gg>b*1.05
+ if n.shape and n.shape.smallPlanter then
+  -- Two half tiles. 005 ends in a white curb, 006 starts with it, 007 has two pots.
+  if (n.mid==0x005 and ly>=8) or (n.mid==0x006 and ly<8) then return {3,over} end
+  if lx==0 or lx==15 or ly%8==7 then return nil end
+  if green then return {gg>.68 and 9 or 7,over} end
+  return {M.RIM_H,over}
+ end
  local flower=(math.min(r,gg,b)>.9) or (r>.7 and gg<.47 and r-gg>.35)
  local h
  if M.RIM[n.mid] then h=M.RIM_H
