@@ -323,6 +323,13 @@ function M.append(c,quad,uvFor)
  end
  if kind=='across' then
   local zf=Z+s.foot+1
+  -- The east post of 14A also receives the two north-south rails of 142.
+  if c.pair=='general__mauville' and c.mid==0x14A then
+   local rail=swatch(11,8)
+   for h=M.RAIL_H-6,M.RAIL_H-2,4 do
+    box(X+12-M.RAIL/2,h,Z,X+12+M.RAIL/2,h+2,zf-M.POST,rail)
+   end
+  end
   local flat=s.flat and s.flat[c.mid]
   local bodySw
   do local votes,bn={},0
