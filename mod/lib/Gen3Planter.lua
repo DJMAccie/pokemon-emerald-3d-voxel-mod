@@ -89,6 +89,49 @@ sampleRaw=function(ts,n,lx,ly)
 end
 
 function M.append(c,emit,emitOver,uvFor,cells)
+ if c.shape and c.shape.woodPlanter then
+  local uv=uvFor(c.ts,c.mid);if not uv then return true end
+  local function sub(l,t,r,b)
+   local function p(x,y)return {uv[1][1]+(uv[2][1]-uv[1][1])*x/16,uv[1][2]+(uv[3][2]-uv[1][2])*y/16}end
+   return {p(l,t),p(r,t),p(r,b),p(l,b)}
+  end
+  local wx,wz=c.cx*16,c.cy*16
+  local z0,z1,H=wz+1,wz+15,8
+  -- Top flowerbed mapped across the wooden trough depth, with petals raised one pixel.
+  emit({{wx,H,z0},{wx+16,H,z0},{wx+16,H,z1},{wx,H,z1}},sub(0,0,16,9),1)
+  local slot=c.ts.midToSlot[c.mid]
+  if slot and c.ts.imageData then
+   local ox,oy=slot%c.ts.cols*16,math.floor(slot/c.ts.cols)*16
+   for ly=1,7 do
+    local pz0,pz1=z0+ly*14/9,z0+(ly+1)*14/9
+    for lx=1,14 do
+     local r,gg,b,a=c.ts.imageData:getPixel(ox+lx,oy+ly)
+     if a>.5 and ((gg>r*1.1 and gg>b*1.05 and gg>.55) or (r>gg*1.3 and r>.6)) then
+      local t=sub(lx,ly,lx+1,ly+1)
+      local x0,x1=wx+lx,wx+lx+1
+      emit({{x0,H+1,pz0},{x1,H+1,pz0},{x1,H+1,pz1},{x0,H+1,pz1}},t,1)
+      emit({{x0,H+1,pz1},{x1,H+1,pz1},{x1,H,pz1},{x0,H,pz1}},t,.62)
+      emit({{x1,H+1,pz0},{x0,H+1,pz0},{x0,H,pz0},{x1,H,pz0}},t,.55)
+      emit({{x0,H+1,pz0},{x0,H+1,pz1},{x0,H,pz1},{x0,H,pz0}},t,.78)
+      emit({{x1,H+1,pz1},{x1,H+1,pz0},{x1,H,pz0},{x1,H,pz1}},t,.84)
+     end
+    end
+   end
+  end
+  local panel=sub(0,9,16,16)
+  emit({{wx,H,z1},{wx+16,H,z1},{wx+16,0,z1},{wx,0,z1}},panel,.86)
+  emit({{wx+16,H,z0},{wx,H,z0},{wx,0,z0},{wx+16,0,z0}},panel,.62)
+  local side=sub(0,9,6,16)
+  local l=cells[(c.cx-1)..':'..c.cy]
+  if not (l and l.shape and l.shape.woodPlanter) then
+   emit({{wx,H,z0},{wx,H,z1},{wx,0,z1},{wx,0,z0}},side,.74)
+  end
+  local r=cells[(c.cx+1)..':'..c.cy]
+  if not (r and r.shape and r.shape.woodPlanter) then
+   emit({{wx+16,H,z1},{wx+16,H,z0},{wx+16,0,z0},{wx+16,0,z1}},side,.80)
+  end
+  return true
+ end
  local g=group(c,cells)
  local W,H=(g.maxx-g.minx+1)*16,(g.maxy-g.miny+1)*16
  local ox,oz=g.minx*16,g.miny*16
