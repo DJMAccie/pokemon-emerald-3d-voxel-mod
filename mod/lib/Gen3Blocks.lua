@@ -22,9 +22,19 @@ function M.pinned(def)
  return M.enabled and E.BLOCKS_ON and E.PINS_ON and def and def.id and not E.PIN_SKIP[def.id] and PinData and PinData.MAPS[def.id] and true or false
 end
 
+-- The sandy corners around a secret-base ledge belong to its rim, even when pinned as objects.
+local function sandEnd(c,cells)
+ if c.primary~='general' or c.shape.kind~='cliff' then return end
+ if c.mid~=0xA3 and c.mid~=0xAB and c.mid~=0xAC then return end
+ local up,side=cells[key(c.cx,c.cy-1)],cells[key(c.cx+1,c.cy)]
+ return (c.mid==0xA3 and side and side.mid==0x81) or
+        (c.mid==0xAB and ((side and side.mid==0x89) or (up and up.mid==0x89))) or
+        (c.mid==0xAC and up and (up.mid==0x82 or up.mid==0x8A))
+end
 -- A rock tile pinned as a prop ("o<h>") below a ledge and beside its east or west slope is the foot of that ledge, not a loose stone.
 local function ledgeEnd(c,cells)
  local up=cells[key(c.cx,c.cy-1)]
+ if sandEnd(c,cells) then return true end
  if not (c.shape.kind=='cliff' and up and up.shape and up.shape.kind=='cliff' and up.collision==7 and not (up.floor and up.floor.object)) then return end
  for dx=-1,1,2 do
   local n=cells[key(c.cx+dx,c.cy)];local f=n and n.floor
@@ -1019,6 +1029,9 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
   if lid==uvFor(c.ts,0x345) or lid==uvFor(c.ts,0x343) or lid==uvFor(c.ts,0x33C) then lid=uvFor(c.ts,0x34C) or lid end
   if fm==0x345 or fm==0x343 or fm==0x33C then faceUV=uvFor(c.ts,0x347) or faceUV end
   return lid,faceUV
+ end
+ if c.floor and c.floor.object and sandEnd(c,cells) then
+  return uvFor(c.ts,c.base==0 and 0x124 or 0x071) or lid,uvFor(c.ts,0x0A9) or faceUV
  end
  -- A sea-level edge strip beside open water shows the shallows, not the dry cap.
  if c.primary=='general' and c.hmap and not c.arrow and c.base==0 and not c.ramp then
