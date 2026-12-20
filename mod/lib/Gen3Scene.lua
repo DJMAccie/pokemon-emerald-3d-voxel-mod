@@ -1102,7 +1102,8 @@ local function build(req,cache,previous)
    end
   elseif shape.kind=='pier' then
    local H=(shape.h or 16)-(c.base or 0)
-   if shape.land then plane(b.v,b.i,x,z,uv,H-.3)
+   if shape.lowPier then plane(b.wv,b.wi,x,z,uv,.05-(c.base or 0))
+   elseif shape.land then plane(b.v,b.i,x,z,uv,H-.3)
    else plane(b.wv,b.wi,x,z,uvFor(ts,shape.water or 0x170) or uv,.05-(c.base or 0)) end
    local slot=ts.midToSlot[c.mid]
    if slot and ts.imageData and not c.stageHidden then
@@ -1110,7 +1111,10 @@ local function build(req,cache,previous)
     local wood,joint={}, {}
     for py=0,15 do for px=0,15 do
      local r,g,bl=ts.imageData:getPixel(ox+px,oy+py)
-     wood[py*16+px]=not (bl>r+.08 and bl>g)
+     if shape.lowPier then
+      -- Six-pixel boards with two-pixel seams. Leave the beach and painted shadow at sea level.
+      wood[py*16+px]=px%8<6 and ((c.mid<0x230 and py>=2) or (c.mid>=0x230 and py<8))
+     else wood[py*16+px]=not (bl>r+.08 and bl>g) end
     end end
     for py=0,15 do for px=0,15 do
      if not wood[py*16+px] then

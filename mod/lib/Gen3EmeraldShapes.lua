@@ -293,6 +293,9 @@ function M.of(primary,secondary,mid,behavior,collision)
  if type(mid)~='number' then return nil end
  if primary~='general' then return nil end
  if secondary=='inside_ship' then return nil end
+ if secondary=='dewford' and (mid==0x228 or mid==0x229 or mid==0x230 or mid==0x231) then
+  return {kind='pier',lowPier=true,h=2,reviewedSurface=true}
+ end
  if secondary=='pacifidlog' and (mid==0x250 or mid==0x251 or mid==0x258 or mid==0x260) then
   return {kind='pier',logPair=true,h=2,reviewedSurface=true}
  end
