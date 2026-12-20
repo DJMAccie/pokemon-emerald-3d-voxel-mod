@@ -318,6 +318,7 @@ function M.of(primary,secondary,mid,behavior,collision)
  if secondary=='pacifidlog' and (mid==0x250 or mid==0x251 or mid==0x258 or mid==0x260) then
   return {kind='pier',logPair=true,h=2,reviewedSurface=true}
  end
+ if secondary=='slateport' and (mid==0x045 or mid==0x047) then return {kind='fence',ground=0x001,reviewedSurface=true} end
  if mid>=0x005 and mid<=0x007 then return {kind='extrude',ground=0x001,smallPlanter=true,reviewedSurface=true} end
  if (secondary=='battle_frontier_outside_east' or secondary=='battle_frontier_outside_west')
    and mid>=0x37D and mid<=0x37F then return {kind='flat',groundMid=0x001,reviewedSurface=true} end

@@ -28,6 +28,8 @@ M.SPECS={
   across={[0x250]=true,[0x251]=true,[0x252]=true},along={[0x258]=true,[0x25A]=true},alongPanel=0x251},
 }
 M.CURB={
+ general__slateport={
+  [0x045]={dir='ns',t0=0,t1=7,h=5},[0x047]={dir='ns',t0=8,t1=15,h=5}},
  general__mauville={
   [0x04E]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},[0x04D]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},
   [0x03F]={dir='turn',h=3},
@@ -316,6 +318,15 @@ function M.append(c,quad,uvFor,cells)
    local x0,x1=X+s.t0,X+s.t1+1
    quad({{x0,h,Z},{x1,h,Z},{x1,h,Z+16},{x0,h,Z+16}},sub(s.t0,0,s.t1+1,16),1)
    local edge=swatch(s.t0,1)
+   if c.pair=='general__slateport' then
+    for _,dz in ipairs({-1,1})do
+     local n=cells[c.cx..':'..(c.cy+dz)]
+     if not n or n.mid~=c.mid or n.base~=c.base then
+      local z=dz<0 and Z or Z+16
+      quad({{x0,h,z},{x1,h,z},{x1,0,z},{x0,0,z}},edge,dz<0 and .66 or .86)
+     end
+    end
+   end
    quad({{x0,h,Z},{x0,h,Z+16},{x0,0,Z+16},{x0,0,Z}},edge,.74)
    quad({{x1,h,Z+16},{x1,h,Z},{x1,0,Z},{x1,0,Z+16}},edge,.8)
   end
