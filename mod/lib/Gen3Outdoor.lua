@@ -218,15 +218,21 @@ function M.plant(c,emit,uv,uvFor,cells,emitLeaf)
  if c.shape.kind=='grass' and (c.shape.height or 4)>=8 then
   emit({{x,.025,z},{x+16,.025,z},{x+16,.025,z+16},{x,.025,z+16}},uv,1)
   local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
-  for k,zz in ipairs({3,7,11,15})do
+  for k,o in ipairs({2,6,10,14})do
    for px=0,15 do
     local hash=(c.cx*73+c.cy*151+px*37+k*19)%7
-    local h=M.LONG_H-4+hash*.9-(k==1 and 0 or 0)
+    local h=M.LONG_H-4+hash*.9
     local r0=math.max(0,16-h)
     local u0,u1=L+(R-L)*px/16,L+(R-L)*(px+1)/16
     local v0,v1=T+(B-T)*r0/16,B
     local xa=x+px+(k%2)*.5
-    emit({{xa,h,z+zz},{xa+1,h,z+zz},{xa+1,0,z+zz},{xa,0,z+zz}},{{u0,v0},{u1,v0},{u1,v1},{u0,v1}},.78+.06*k)
+    emit({{xa,h,z+o},{xa+1,h,z+o},{xa+1,0,z+o},{xa,0,z+o}},{{u0,v0},{u1,v0},{u1,v1},{u0,v1}},.78+.06*k)
+    local hash2=(c.cx*97+c.cy*131+px*43+k*29+53)%7
+    local h2=M.LONG_H-4+hash2*.9
+    local r2=math.max(0,16-h2)
+    local v2=T+(B-T)*r2/16
+    local za=z+px+(k%2)*.5
+    emit({{x+o,h2,za},{x+o,h2,za+1},{x+o,0,za+1},{x+o,0,za}},{{u0,v2},{u1,v2},{u1,v1},{u0,v1}},.74+.05*k)
    end
   end
   return true
