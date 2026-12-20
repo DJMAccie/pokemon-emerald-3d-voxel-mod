@@ -12,7 +12,7 @@ local broadParts={[0x2FA]=true,[0x2FB]=true,[0x301]=true,[0x305]=true}
 for _,row in ipairs(broad)do for _,mid in ipairs(row)do broadParts[mid]=true end end
 
 M.NARROW={
- dewford={crown=0x243,foot=0x23A,over={0x239,0x219}},
+ dewford={crown=0x243,foot=0x23A,over={0x239,0x219,0x242,0x247,0x287,0x28F}},
 }
 
 M.GENERAL={
@@ -43,9 +43,14 @@ function M.of(secondary,mid,collision,behavior,ground,surf)
   end
  end
  local n=M.NARROW[secondary]
- -- A distant connected tile can lack collision data. Only an explicit zero marks a walkable crown.
- if n and (mid==n.crown or mid==n.foot) and collision~=0 then
-  return {kind='tree',root=true,narrow=true,ground=ground,anchorX=8,anchorZ=12,art={{n.crown},{n.foot}},artTipRows=1}
+ if n then
+  -- A distant connected tile can lack collision data. Only an explicit zero marks a walkable crown.
+  if (mid==n.crown or mid==n.foot) and collision~=0 then
+   return {kind='tree',root=true,narrow=true,ground=ground,anchorX=8,anchorZ=12,art={{n.crown},{n.foot}},artTipRows=1}
+  end
+  for _,o in ipairs(n.over)do
+   if mid==o and not surf then return {kind='flat',reviewedSurface=true} end
+  end
  end
  local g=M.GENERAL[secondary]
  if g and (collision or 0)~=0 and g.base[mid] then
@@ -85,7 +90,7 @@ function M.claim(cells)
    for _,o in ipairs(n.over)do
     if c.mid==o then
      local south=cells[c.cx..':'..(c.cy+1)]
-     if south and south.shape and south.shape.narrow then c.treeOwned=true end
+     if south and south.shape and south.shape.kind=='tree' then c.treeOwned=true end
     end
    end
   end
