@@ -776,6 +776,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   end
   if best then break end
  end
+ if best==0x1A0 and c.pair=='general__fallarbor' then best,ts=lid and 0x071 or 0x0A9,c.ts end
  if best and shoreArt(c,best) then best=lid and 0x071 or 0x0A9;ts=c.ts end
  if not best and c.primary=='general' and c.ts then
   local fb=c.pair=='general__fallarbor' and (lid and 0x241 or 0x264)
