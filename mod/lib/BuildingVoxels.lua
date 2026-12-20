@@ -109,13 +109,15 @@ local function model(name)
    for i,v in ipairs(m.tiles or {})do t[i+d.rows*w]=v end -- the added roof rows take the map's own tiles
    m.tiles=m.tiles and t
   end
-  -- Keep the door fixed and the round hut on its two solid deck rows. Double the narrow finial through the centre.
+  -- Centre the round eaves on the walls and close the underside across each roof strip.
   if loaded[name] and name=='pacifidlog_hut' then
-   local q=m.quads
-   local function depth(z)
+   local q,out=m.quads,{}
+   local function wall(z)
     return z+math.max(-3,math.min(3,z+12))+math.min(0,z+15)*.5-3
    end
+   local function roof(z)return 2*z+9 end
    for i=1,#q,10 do
+    local depth=q[i+3]>=21 and roof or wall
     q[i+5],q[i+6]=depth(q[i+5]),depth(q[i+6])
     -- The rear has continuous siding between its two corner posts, no door.
     if q[i]==2 and q[i+3]<21 then
@@ -123,7 +125,16 @@ local function model(name)
      elseif q[i+3]%2==0 then q[i+7],q[i+8]=0,36
      else q[i+7],q[i+8]=20,12 end
     end
+    if q[i]~=3 or q[i+3]~=21 then
+     for j=i,i+9 do out[#out+1]=q[j] end
+    end
+    if q[i]==1 and q[i+3]==21 then
+     local n,z=#out,q[i+5]
+     out[n+1],out[n+2],out[n+3],out[n+4],out[n+5]=3,q[i+1],q[i+2],21,21
+     out[n+6],out[n+7],out[n+8],out[n+9],out[n+10]=-30-z,z,q[i+7],q[i+8],60
+    end
    end
+   m.quads=out
   end
   -- Three-row lounge exports omit the 37D–37F cap. Keep the entrance, add a tile
   -- of wall behind it, and mirror the peach roof trim to restore the missing pair of studs.
