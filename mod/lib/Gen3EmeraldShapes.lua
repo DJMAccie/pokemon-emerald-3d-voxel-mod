@@ -299,6 +299,10 @@ function M.of(primary,secondary,mid,behavior,collision)
  if secondary=='battle_frontier_outside_east' and (mid==0x26A or mid==0x26B) then
   return {kind='flat',groundMid=0x001,reviewedSurface=true}
  end
+ -- The Palace's three roof peaks project above the model onto the lawn behind it.
+ if secondary=='battle_frontier_outside_east' and ((mid>=0x208 and mid<=0x20F) or (mid>=0x238 and mid<=0x23A)) then
+  return {kind='flat',groundMid=0x001,reviewedSurface=true}
+ end
  -- The Arena's two corner finials project over the moat, not onto the cliff face.
  if secondary=='battle_frontier_outside_east' and (mid==0x277 or mid==0x287) then
   return {kind='water',river=true,groundMid=0x170,reviewedSurface=true}
