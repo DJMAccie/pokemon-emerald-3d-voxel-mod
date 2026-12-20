@@ -79,6 +79,13 @@ local g11=roof(0,16,20,60,28,32)
 local low=C.rise(g11,8,83,8,4,8,48,200)
 assert(low>48 and low<=48+C.ROUND_RISE,'a low awning right in front: the eye rises, at most ROUND_RISE ('..low..')')
 eq(C.rise(roof(0,16,60,70,28,32),8,83,8,4,8,48,200),48,'a low awning near the lens: the head shows over it')
+-- tilt: a wall south of the player makes the fixed camera look down more steeply
+local wall=C.new();C.mark(wall,0,16,32,48,48)
+eq(C.tilt(C.new(),8,8,0,1.3,.4,200),1.3,'nothing in the way')
+eq(C.tilt(wall,8,60,0,1.3,.4,200),1.3,'a wall to the north does not count')
+local tilted=C.tilt(wall,8,8,0,1.3,.1,200)
+assert(math.abs(tilted-math.atan(26/50))<.06,'looks over the wall ('..tilted..')')
+eq(C.tilt(wall,8,8,0,1.3,.8,200),.8,'never steeper than the limit')
 -- lift: up fast, down slowly, a new key resets
 local ls={}
 eq(C.lift(ls,0,.016,240,60,'a'),0,'first value')

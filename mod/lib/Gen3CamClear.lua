@@ -165,6 +165,17 @@ function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
  end
  return math.min(need,cap or need)
 end
+-- The fixed cameras look north from `angle` (from straight down). In a cave the rock south of the player
+-- can hide them: the angle that sees the feet over every top within `reach`, at least `least`.
+function M.tilt(g,x,z,feet,angle,least,reach)
+ if not g or g.n==0 then return angle end
+ local slope=1/math.tan(math.max(.01,angle))
+ for t=M.NEAR_SKIP+M.BACK,reach,M.STEP do
+  local top=M.topAt(g,x,z+t)
+  if top>feet+M.LOW then slope=math.max(slope,(top+M.CLEAR-feet)/t)end
+ end
+ return math.max(math.min(angle,least),math.atan(1/slope))
+end
 -- The rise above the normal eye: goes up fast (`up` per second), comes down slowly (`down`).
 function M.lift(state,want,dt,up,down,key)
  if state.key~=key or not state.y then state.key=key;state.y=want;return want end

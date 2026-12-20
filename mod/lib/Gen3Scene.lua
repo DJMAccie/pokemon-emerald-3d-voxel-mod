@@ -16,6 +16,7 @@ local Elevation=V.require('Gen3Elevation')
 local BattleClear=V.require('Gen3BattleClear')
 local camArm={}
 local camRise={}
+local camTilt={}
 local Distance=V.require('RenderDistance')
 local DebugWalk=V.require('DebugWalk')
 local Boundary=V.require('Gen3Boundary')
@@ -337,7 +338,7 @@ M.RISE_TARGET=4 -- overworld: the camera rises until it sees this point of the p
 M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the ground
 M.RISE_UP,M.RISE_DOWN=240,60 -- overworld: rise speed up / down (units per second)
 -- A test shot shows where the camera ends up: the next frame takes the rise and the arm at once.
-function M.camSettle()camRise.y=nil;camArm.arm=nil end
+function M.camSettle()camRise.y=nil;camTilt.y=nil;camArm.arm=nil end
 M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, so a closer player stays in frame
 M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
 local CROWN={edges=.45,own={[0x026]=true,[0x027]=true}} -- own: the general tileset's secret-base tree (Routes 110-121) stands as its own tree, never a forest crown edge
@@ -2993,6 +2994,12 @@ function M.draw(game,vw,vh,cam)
    R.camera={eye={cx-dx*dist,ground+height,cz-dz*dist},focus={cx+dx*look,ground+lookY,cz+dz*look},fov=math.rad(cam.fov or bc.fov)}
   end
  else
+  if indoor and tonumber(def.mapType)==4 and cache.solid and not flying then
+   local Clear=V.require('Gen3CamClear')
+   local feet=M.groundAt(cx,cz+8-.001,Player.elevation)
+   local want=Clear.tilt(cache.solid,cx,cz,feet,S.angle,math.rad(25),200)
+   S.angle=S.angle-Clear.lift(camTilt,S.angle-want,love.timer.getDelta(),2,.5,cache)
+  end
   R.camera=Interior.camera(Interior.forMap(def,3),S.angle,vw/vh)
   if R.camera then cx,cz=R.camera.focus[1],R.camera.focus[3]end
  end
