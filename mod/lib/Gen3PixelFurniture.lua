@@ -111,6 +111,13 @@ local BACK_NO={'cabinet','counter','desk','pc','tv','shelf','machine','console',
  'roulette','gate','partition','fence','rail','railflag','flag','umbrella','kitchen','stove','laptop','appliance','case','showcase'}
 local WALL_PIECE={'cabinet','counter','shelf','fridge','sink','kitchen','stove','drawer','wardrobe','rack','appliance','showcase','desk'}
 local function prepare(a)
+ -- The glass 2A2 front links two 2A4/2A5 returns. The open space between them is staff floor.
+ if a[2]=='shop' and a[3][1][1]==0x2A4 and a[3][2] and a[3][2][2]==0x2A2 then
+  local w=#a[3][1]*16
+  a[4]={{0,16,21,10,true,0,nil,nil,true},{w-16,w,21,10,true,0,nil,nil,true},
+        {16,w-16,22,9,true,13,nil,nil,true}}
+  a[7]=10;a[9]=a[9] or {};a[9].lift=4
+ end
  -- The badge is one course high. Its stone ball stands on top.
  if a[1]:find('^em_gym_statue_') then
   a[4][2]={2,14,11,12,true,0,nil,'ball',nil,nil,16}
@@ -296,6 +303,41 @@ function M.append(p,x,z,pixel,colours,source,box,sample)
   first=first or front
   local zb,zf=z+first+h,z+front+1+h
   local L=M.lift(h,r);local H=h+L
+  -- Stand the 2A4 monitor on its foot and open the 2A5 keypad terminal towards the clerk.
+  if r.secondary=='shop' and x1-x0==16 then
+   local row=math.floor(front/16)
+   local mid=r.rows[row] and r.rows[row][x0/16+1]
+   if mid==0x2A4 or mid==0x2A5 then
+    local v=(row-1)*16
+    local a,b=x+x0,z+h+v
+    local edge,grey,white=sample(0,v+2),sample(5,v+10),sample(1,v+2)
+    local mint=sample(4,v+2)
+    if mid==0x2A4 then
+     box(a+2,H+.03,b+5,a+16,H+.05,b+21.1,mint)
+     box(a+15,H+.05,b+5,a+16,H+.08,b+21,edge)
+     box(a+4,H+.05,b+12,a+12,H+1,b+18,edge)
+     box(a+6,H+1,b+13,a+10,H+6,b+16,grey)
+     for j=0,5 do
+      local l,d=a+2+j*2,b+9+j
+      box(l,H+4,d,l+2,H+14,d+3,edge)
+      box(l,H+5,d+.3,l+2,H+13,d+3.1,grey)
+      box(l,H+13,d+.4,l+2,H+14.1,d+3.1,white)
+      if j>0 and j<5 then box(l,H+5,d-.1,l+2,H+13,d+.2,mint) end
+     end
+    else
+     box(a+2,H+.03,zb,a+14,H+.05,b+8,mint)
+     b=math.max(b,zb+3)
+     box(a+2,H+.05,b-3,a+12,H+1,b+7,edge)
+     box(a+3,H+1,b-2,a+10,H+1.5,b+6,grey)
+     for i=0,2 do for j=0,2 do
+      box(a+4+i*2,H+1.5,b-1+j*2,a+5+i*2,H+2,b+j*2,edge)
+     end end
+     box(a+10,H+1,b-3,a+12,H+10,b+7,edge)
+     box(a+9.9,H+2,b-2,a+10,H+9,b+6,sample(W-5,v+1))
+     box(a+10,H+10,b-3,a+12,H+10.5,b+7,white)
+    end
+   end
+  end
   -- Replace the painted cup with a hollow rim and the handle shown on the wide mug.
   local cup=r.secondary==house and W==32 and D==32 and r.rows[1][2]
   if cup==0x24F or cup==0x249 then
