@@ -128,9 +128,13 @@ local function plane(v,i,x,z,uv,h)
 end
 local FLIGHT_TREADS={general__mauville={[0x2D4]=8},general__mossdeep={[0xAF]=2,[0xCF]=2},general__lilycove={[0xAF]=2,[0xCF]=2},general__sootopolis={[0x244]=2,[0x245]=2}}
 local FLIGHT_TREADS_DEFAULT=4
+local function stoneStair(c)
+ return c.primary=='general' and (c.mid==0xAF or c.mid==0xCF) and c.floor and c.floor.stairUp
+end
 local function flightAxis(c,cells)
  local f=c.floor
- if not(f and f.step) or c.shape.kind~='flat' or c.base==nil then return nil end
+ if not(f and f.step) or c.base==nil then return nil end
+ if c.shape.kind~='flat' and not (c.shape.kind=='steps' and stoneStair(c)) then return nil end
  local B=c.base
  for _,ax in ipairs({{{0,-1},{0,1}},{{-1,0},{1,0}}})do
   local a=cells[(c.cx+ax[1][1])..':'..(c.cy+ax[1][2])]
@@ -151,6 +155,9 @@ local function flightTreads(c,fl,cells,b,uv)
  local sm=c.floor and c.floor.stepMid
  if sm then uv=uvFor(c.ts,sm) or uv end
  local T=(FLIGHT_TREADS[c.pair] and FLIGHT_TREADS[c.pair][sm or c.mid]) or FLIGHT_TREADS_DEFAULT
+ -- The common stone stair has two painted bands. Match the physical tread count on every drawn flight.
+ local stone=stoneStair(c)
+ if stone then T=c.floor.treads end
  local striped=c.pair=='general__lavaridge' and c.mid==0x2AF
  local B,R=c.base,fl.rise
  if fl.dlo and fl.dhi and fl.dlo.base and fl.dhi.base and fl.dlo.base<B-.5 and not (fl.dlo.floor and fl.dlo.floor.step) and not (fl.dhi.floor and fl.dhi.floor.step) then
@@ -185,12 +192,12 @@ local function flightTreads(c,fl,cells,b,uv)
   local H=B+(k+1)*R/T
   local v0,v1=vt(1-t0/16),vt(1-t1/16)
   -- Repeat one gold plank per tread and its navy outline on every riser.
-  if striped then v0,v1=vt(6/16),vt(2/16) end
+  if striped then v0,v1=vt(6/16),vt(2/16) elseif stone then v0,v1=vt(5/16),vt(1/16) end
   local ax,ay,az=P(t0,0,H);local bx,by,bz=P(t0,16,H);local cx_,cy,cz=P(t1,16,H);local dx,dy,dz=P(t1,0,H)
   Q({{ax,ay,az},{bx,by,bz},{cx_,cy,cz},{dx,dy,dz}},{{ut(0),v0},{ut(1),v0},{ut(1),v1},{ut(0),v1}},1)
   local lo=B+k*R/T
-  local rv=vt(striped and 1.5/16 or 1-(k+.5)/T)
-  local lip=striped and vt(2.3/16) or rv
+  local rv=vt(striped and 1.5/16 or stone and 6.5/16 or 1-(k+.5)/T)
+  local lip=striped and vt(2.3/16) or stone and vt(4.5/16) or rv
   local rx,ry,rz=P(t0,0,lo);local sx,sy,sz=P(t0,16,lo)
   Q({{rx,ry,rz},{sx,sy,sz},{sx,H,sz},{rx,H,rz}},{{ut(0),rv},{ut(1),rv},{ut(1),lip},{ut(0),lip}},.78)
   for _,side in ipairs({{0,ut(.5/16)},{16,ut(15.5/16)}})do
@@ -903,7 +910,7 @@ local function build(req,cache,previous)
    plane(b.wv,b.wi,x,z,uvFor(ts,c.mass.shore),.05)
   elseif shape.kind=='deckFace' or shape.kind=='deckBack' or shape.kind=='deckMixed' or shape.kind=='deckFloor' or shape.kind=='deckEdge' or shape.kind=='deckHead' or shape.kind=='deckRamp' then
    if not c.stageHidden then Decks.append(def,c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,cells) end
-  elseif c.stairs or shape.kind=='steps' or shape.kind=='ladder' then
+  elseif c.stairs or (shape.kind=='steps' and not flight) or shape.kind=='ladder' then
    if shape.kind=='ladder' and not shape.down then
     -- floor under a ladder: the floor tile beside it (a fixed mid is water in some cave tilesets)
     local g
