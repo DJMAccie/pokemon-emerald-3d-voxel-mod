@@ -1238,6 +1238,11 @@ local function build(req,cache,previous)
    if shape.cyclingRoad=='deck' then b.deckV[#b.deckV+1]={c.cx,c.cy,deckFirst,(groundFirst or #b.v+1)-1} end
   elseif c.pair=='general__fortree' and ((c.bldModel and c.bldModel.name=='fortree_treehouse') or (c.base==32 and (c.mid==0x233 or c.mid==0x237))) then
    if c.base==0 then plane(b.v,b.i,x,z,uvFor(ts,0x001)) end
+  elseif c.pair=='general__mossdeep' and c.base==0 and
+    (c.mid==0x29C or (c.mid>=0x2F2 and c.mid<=0x2F4)) and
+    (cells[c.cx..':'..(c.cy-1)] or {}).mid==0x170 then
+   -- Where a roof or canopy projects north of the cliff, continue the open sea below it.
+   plane(b.wv,b.wi,x,z,uvFor(ts,0x170) or uv,.05)
   elseif c.pair=='general__pacifidlog' and c.base==0 and
     ((c.mid>=0x208 and c.mid<=0x20C) or (c.mid>=0x230 and c.mid<=0x233)) then
    -- The roof projects past the raft in the drawing. The water continues behind the raised deck.
