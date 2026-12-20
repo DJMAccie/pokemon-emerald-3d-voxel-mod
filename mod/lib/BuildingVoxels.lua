@@ -97,6 +97,50 @@ end
 
 local loaded={}
 -- Vertex lists are a pool: a build that yields mid-mesh never shares one.
+-- Repeat the upper storeys on blind tower backs. Keep the entrance on the front only.
+local function tower(m)
+ local q,out=m.quads,{}
+ local w,h=(m.x1-m.x0+1)*16,(m.y1-m.y0+1)*16
+ local function put(f,x,r,y,t,z,b,px,py,shade)
+  local n=#out
+  out[n+1],out[n+2],out[n+3],out[n+4],out[n+5]=f,x,r,y,t
+  out[n+6],out[n+7],out[n+8],out[n+9],out[n+10]=z,b,px,py,shade
+ end
+ if m.name=='b044_lilycovecity_departmentstore' then
+  for i=1,#q,10 do
+   local f,x,r,y,t,z,b,u,v=unpack(q,i,i+8)
+   if f==1 or f==3 or y<h-80 then put(unpack(q,i,i+9)) end
+   if f==1 and y>=h-48 then
+    local function windows(a)
+     put(2,x,r,a,a+1,-h,-h,u,v,0)
+     local l,e=math.max(x,16)-16,math.min(r,w-16)-16
+     if l<e then
+      put(4,w,w,a,a+1,-e,-l,u,v,0)
+      put(5,0,0,a,a+1,-e,-l,u,v,0)
+     end
+    end
+    windows(y)
+    if y<h-16 then windows(y-32) end
+   end
+  end
+ else out=q end
+ -- Coping follows the rectangular part of the roof, behind the recessed entrance.
+ local front=0
+ for i=1,#q,10 do if q[i]==1 then front=math.min(front,q[i+5]) end end
+ local function rim(x,r,z,b,side)
+  put(3,x,r,h+3,h+3,z,b,1,0,100)
+  if not side then
+   put(1,x,r,h,h+3,b,b,0,0,90)
+   put(2,x,r,h,h+3,z,z,0,0,68)
+  end
+  put(4,r,r,h,h+3,z,b,0,0,84)
+  put(5,x,x,h,h+3,z,b,0,0,72)
+ end
+ rim(0,w,-h,-h+3);rim(0,w,front-3,front)
+ rim(0,3,-h+3,front-3,true);rim(w-3,w,-h+3,front-3,true)
+ m.quads=out
+end
+
 local pool={}
 local function model(name)
  if loaded[name]==nil then
@@ -157,6 +201,7 @@ local function model(name)
    end
    m.quads=out
   end
+  if loaded[name] and (name=='b044_lilycovecity_departmentstore' or name=='b078_evergrandecity_pokemonleague') then tower(m) end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
  end
  return loaded[name] or nil
