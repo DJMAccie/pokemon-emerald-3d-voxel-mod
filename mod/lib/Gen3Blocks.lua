@@ -1424,4 +1424,23 @@ function M.append(c,cells,emit,uvFor)
  if par then Parapet.append(c,cells,emit,uvFor,T) end
  return true
 end
+-- What shows beside a rounded corner that stands at the water: the sea itself, or the stony bank of a cave pool whose
+-- water tiles carry a painted rim.
+local CAVE_RIM={[0x281]=true,[0x282]=true,[0x280]=true,[0x288]=true,[0x289]=true,[0x28A]=true,[0x290]=true,[0x291]=true,[0x292]=true}
+function M.seaCorners(c,cells,uvFor,quad,b)
+ local x,z=c.cx*16,c.cy*16
+ for k,h in pairs(c.roundSea)do
+  local sx,sz=(k==2 or k==3) and 1 or -1,k>=3 and 1 or -1
+  local n,m=cells[key(c.cx+sx,c.cy)],cells[key(c.cx,c.cy+sz)]
+  local bank=c.secondary=='cave' and (n and CAVE_RIM[n.mid] or m and CAVE_RIM[m.mid])
+  local t=uvFor(c.ts,bank and 0x201 or c.roundShallow and c.roundShallow[k] and 0x19E or 0x170)
+  if t then
+   local dx,dz=sx>0 and 8 or 0,sz>0 and 8 or 0
+   local function at(i,j)return {x+dx+i,h+.05,z+dz+j} end
+   local function tex(i,j)return {t[1][1]+(dx+i)*(t[2][1]-t[1][1])/16,t[1][2]+(dz+j)*(t[3][2]-t[1][2])/16} end
+   local p,q={at(0,0),at(8,0),at(8,8),at(0,8)},{tex(0,0),tex(8,0),tex(8,8),tex(0,8)}
+   if bank then quad(b.v,b.i,p,q) else quad(b.wv,b.wi,p,q) end
+  end
+ end
+end
 return M
