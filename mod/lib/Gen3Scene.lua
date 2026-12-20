@@ -459,6 +459,8 @@ local function build(req,cache,previous)
    if not ts then
     ts=Tiles._pairs[pair] or Tiles.get(pair);groups[pair]=ts
    end
+   -- The half cap painted over the rock belongs to the standing 232 rail below.
+   if pair=='general__ever_grande' and mid==0x244 then mid=0x079 end
    if ts and ts.midToSlot[mid] then
     local spec=Pairs.resolve(pair,Versions.TILESET_PAIRS)
     local collision,regionId,rx,ry
