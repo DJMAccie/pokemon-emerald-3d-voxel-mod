@@ -183,6 +183,8 @@ for name,gen in pairs(auto.outdoor or {})do
   for _,mid in ipairs(gen[k] or {})do if not claimed(t,mid) then t[k][mid]=true end end
  end
 end
+-- A red ledge's right turn is rock even when no neighbouring cliff shares its palette.
+if S.lavaridge then S.lavaridge.cliff[0x2EB]=true end
 G.rock=G.rock or {}
 for _,k in ipairs({'roof','wall','cliff'})do
  for _,mid in ipairs((auto.general or {})[k] or {})do
