@@ -30,6 +30,7 @@ M.SPECS={
 M.CURB={
  general__mauville={
   [0x04E]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},[0x04D]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},
+  [0x03F]={dir='turn',h=3},
   [0x03E]={dir='ew',t0=0,t1=4,f0=5,f1=7,h=3},
   [0x045]={dir='ns',t0=0,t1=7,h=3},[0x047]={dir='ns',t0=0,t1=7,h=3}},
 }
@@ -287,7 +288,14 @@ function M.append(c,quad,uvFor)
    local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
    return {{L+(R-L)*x0/16,T+(B-T)*y0/16},{L+(R-L)*x1/16,T+(B-T)*y0/16},{L+(R-L)*x1/16,T+(B-T)*y1/16},{L+(R-L)*x0/16,T+(B-T)*y1/16}}
   end
-  if s.dir=='ew' then
+  if s.dir=='turn' then
+   -- The horizontal curb turns south over the first eight columns.
+   quad({{X,h,Z},{X+8,h,Z},{X+8,h,Z+16},{X,h,Z+16}},sub(0,0,8,16),1)
+   local edge=swatch(7,1)
+   quad({{X+8,h,Z},{X,h,Z},{X,0,Z},{X+8,0,Z}},edge,.66)
+   quad({{X+8,h,Z+16},{X+8,h,Z},{X+8,0,Z},{X+8,0,Z+16}},edge,.8)
+   quad({{X,h,Z+5},{X,h,Z+16},{X,0,Z+16},{X,0,Z+5}},edge,.74)
+  elseif s.dir=='ew' then
    local z0,z1=Z+s.t0,Z+s.t1+1
    quad({{X,h,z0},{X+16,h,z0},{X+16,h,z1},{X,h,z1}},sub(0,s.t0,16,s.t1+1),1)
    quad({{X,h,z1},{X+16,h,z1},{X+16,0,z1},{X,0,z1}},sub(0,s.f0,16,s.f1+1),.86)
