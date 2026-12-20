@@ -1175,6 +1175,8 @@ local function build(req,cache,previous)
     ground=function(p,t,shade)groundFirst=groundFirst or #b.v+1;quad(b.v,b.i,p,t,shade)end,
     water=function(p,t,shade)quad(b.wv,b.wi,p,t,shade)end},uvFor)
    if shape.cyclingRoad=='deck' then b.deckV[#b.deckV+1]={c.cx,c.cy,deckFirst,(groundFirst or #b.v+1)-1} end
+  elseif c.pair=='general__fortree' and ((c.bldModel and c.bldModel.name=='fortree_treehouse') or (c.base==32 and (c.mid==0x233 or c.mid==0x237))) then
+   if c.base==0 then plane(b.v,b.i,x,z,uvFor(ts,0x001)) end
   elseif c.civic or c.bldModel then
    plane(b.v,b.i,x,z,(c.bldModel and c.bldModel.groundMid and uvFor(ts,c.bldModel.groundMid)) or uvFor(ts,shape.ground) or uvFor(ts,c.civic and c.civic.variant=='saffron' and 0x2E5 or 1) or uv)
   elseif shape.reef then
@@ -1832,7 +1834,7 @@ local function build(req,cache,previous)
       local cs,ns,e=c.slope or NO_SLOPE,n.slope or NO_SLOPE,SLOPE_EDGE[d[1]..':'..d[2]]
       local sloped=not deck and not ftree and c.primary~='secret_base' and low==(n.base or 0) and base==c.base
        and (cs[e[1]]~=0 or cs[e[2]]~=0 or ns[e[3]]~=0 or ns[e[4]]~=0)
-      if deck and (shape.planks or (FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').bridgeDrop(c))) then -- a Fortree rope bridge has no side wall
+      if (deck and shape.planks) or (FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').isDeck(c)) then -- wooden decks have their own slab and posts
       elseif deck then
        local t=math.min(DECK_THICKNESS,base-low)
        band(base-t,base,t)

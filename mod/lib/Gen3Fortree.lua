@@ -28,11 +28,19 @@ local function up(uv,px0,py0,px1,py1)
  return {tex(uv,px0,py0),tex(uv,px1,py0),tex(uv,px1,py1),tex(uv,px0,py1)}
 end
 
-local function isDeck(n)return n and n.base==32 and (n.collision or 0)==0 and M.DECK[n.mid] or false end
+local function hutDeck(c)
+ local b=c.bldModel
+ if b and b.name=='fortree_treehouse' then
+  return c.base==32 or (c.cy>b.cy and math.abs(c.cx-b.cx-2)<=1)
+ end
+ return c.base==32 and (c.mid==0x233 or c.mid==0x237)
+end
+local function isDeck(n)return n and (hutDeck(n) or (n.base==32 and (n.collision or 0)==0 and M.DECK[n.mid])) or false end
+M.isDeck=isDeck
 local function isBridge(n)return n and n.base==32 and (n.collision or 0)==0 and M.BRIDGE[n.mid] or false end
 
 local function slab(c,cells,emit,uvFor)
- local uv=uvFor(c.ts,c.mid);if not uv then return end
+ local uv=uvFor(c.ts,hutDeck(c) and 0x23E or c.mid);if not uv then return end
  local X,Z=c.cx*16,c.cy*16
  local S=M.SLAB
  local edge=up(uv,0,16-S,16,16)
@@ -239,7 +247,13 @@ end
 
 function M.append(c,cells,emit,uvFor)
  if not c.ts then return end
- if (c.base or 0)>0 and (c.collision or 0)~=0 or isDeck(c)then floor(c,emit,uvFor)end
+ if (c.base or 0)>0 and ((c.collision or 0)~=0 or isDeck(c))then floor(c,emit,uvFor)end
+ if hutDeck(c) then
+  local output,dy=emit,32-c.base
+  if dy~=0 then emit=function(p,t,s)for _,v in ipairs(p)do v[2]=v[2]+dy end;output(p,t,s)end end
+  local x,z=c.cx*16,c.cy*16
+  emit({{x,0,z},{x+16,0,z},{x+16,0,z+16},{x,0,z+16}},uvFor(c.ts,0x23E),1)
+ end
  if isDeck(c)then
   if isBridge(c)then bridge(c,cells,emit,uvFor)else slab(c,cells,emit,uvFor)end
   posts(c,cells,emit,uvFor)
