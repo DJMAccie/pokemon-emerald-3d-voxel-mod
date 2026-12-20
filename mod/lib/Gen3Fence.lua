@@ -28,7 +28,7 @@ M.SPECS={
   alongPanel=0x2FC},
  -- Lilycove's blue iron fences in front of the houses and the Center
  general__lilycove={ground=0x001,foot=12,shadow={0x251,1,14},
-  across={[0x250]=true,[0x251]=true,[0x252]=true},along={[0x258]=true,[0x25A]=true},alongPanel=0x251},
+  across={[0x250]=true,[0x251]=true,[0x252]=true,[0x341]=true},along={[0x258]=true,[0x25A]=true},alongPanel=0x251},
 }
 M.CURB={
  general__lilycove={
