@@ -1811,7 +1811,8 @@ local function build(req,cache,previous)
    if shape.kind=='awning' and #b.v>=first then b.canopyV[#b.canopyV+1]={c.cx,c.cy,first,#b.v} end -- a roof on posts, see Gen3CamClear
   elseif c.object or c.objectTop then
    local o=c.object or c.objectTop
-   if o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05) else plane(b.v,b.i,x,z,uvFor(ts,c.objGround or o.ground) or uv) end
+   if c.objectTop and c.base==0 and o.owner.shape.flagGround then plane(b.wv,b.wi,x,z,uvFor(ts,0x170),.05)
+   elseif o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05) else plane(b.v,b.i,x,z,uvFor(ts,shape.flagGround or c.objGround or o.ground) or uv) end
    if c.objectOwner and not c.stageHidden and not (o.merged and c.mass and Mass.usable(c.mass,cells)) then Standing.append(o,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,function(v,t,shade)quad(leaf,li,v,t,shade,{0,0,0})end) end
   else
    if shape.planks and deckLow[c] then c.riverLevel=deckLow[c][1] end
