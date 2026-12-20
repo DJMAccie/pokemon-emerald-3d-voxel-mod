@@ -157,7 +157,18 @@ local function model(name)
   if loaded[name] and name=='x_frontier_factory' then
    local q=m.quads
    for i=1,#q,10 do
-    if q[i+1]>=8 and q[i+2]<=232 and q[i+5]>=-48 then
+    local f,x,z=q[i],q[i+1],q[i+5]
+    -- The export omits both touching faces where wall and rail used to meet.
+    local west=f==5 and x==9
+    if q[i+3]<14 and z==-31 and (west or (f==4 and x==231)) then
+     local n=#q
+     for j=0,9 do q[n+1+j]=q[i+j] end
+     q[n+2],q[n+3]=west and 8 or 232,west and 8 or 232
+     q[n+6],q[n+7]=west and -121 or -120,-111
+    end
+    if (f==4 and x==8) or (f==5 and x==232) then
+     if z==-31 then q[i+5]=x==8 and -41 or -40 end
+    elseif x>=8 and q[i+2]<=232 and z>=-48 then
      for j=i+5,i+6 do if q[j]<=-27 then q[j]=q[j]-80 end end
     end
    end
