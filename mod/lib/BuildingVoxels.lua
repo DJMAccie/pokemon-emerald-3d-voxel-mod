@@ -357,8 +357,14 @@ function M.prepare(cells,def,claim)
      if not (c and c.mid==a[3]) then same=false;break end
     end
    end
-   local bld=claim(cells,{cx=m.x0+dx,cy=m.y0+dy,width=m.x1-m.x0+1,depth=m.y1-m.y0+1,name=name,voxels=m,
-    tiles=same and m.tiles or nil})
+   -- Both square facades share the 20D-20F roof. The door determines the mesh and its swatches.
+   local body=m
+   if name=='sootopolis_box2' then
+    local door=cells[(m.x0+dx+1)..':'..(m.y1+dy)]
+    if door and door.mid==0x21E then body=model('sootopolis_box');same=true end
+   end
+   local bld=claim(cells,{cx=m.x0+dx,cy=m.y0+dy,width=m.x1-m.x0+1,depth=m.y1-m.y0+1,name=body==m and name or 'sootopolis_box',voxels=body,
+    tiles=same and body.tiles or nil})
    if bld then
     local kept={}
     local from=bld.cy+(m.claimFrom or 0)
