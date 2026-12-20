@@ -33,7 +33,7 @@ function M.extract(cells)
     local match=true;local parts={}
     for dy,row in ipairs(r.rows)do for dx,mid in ipairs(row)do
      local n=cells[(c.cx+dx-1)..':'..(c.cy+dy-1)]
-     if not n or n.prop or n.stairs or n.pair~=c.pair or n.mid~=mid then match=false else parts[#parts+1]=n end
+     if not n or n.prop or (n.civic and n.civic.ownGround) or n.stairs or n.pair~=c.pair or n.mid~=mid then match=false else parts[#parts+1]=n end
     end end
     if match then
      local p={recipe=r,cx=c.cx,cy=c.cy,pair=c.pair,ts=c.ts,w=#r.rows[1]*16,d=#r.rows*16,cells=cells}

@@ -7,9 +7,9 @@ local M={}
 M.REPAINT_GROUND=8
 M.REPAINT_SHARE=.05
 
-M.MODELS={'frontier_gate','meteorite_machine','magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_drill','magma_drill_b','magma_robot','magma_console','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
+M.MODELS={'frontier_gate','meteorite_machine','magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_computer_e','magma_drill','magma_drill_b','magma_drill_c','magma_robot','magma_robot_b','magma_robot_c','magma_console','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
 M.FAMILY={pokemon_center=true,poke_mart=true,fortree_treehouse=true,sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true,pacifidlog_hut=true}
-for _,n in ipairs({'magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_drill','magma_drill_b','magma_robot'})do M.FAMILY[n]=true end
+for _,n in ipairs({'magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_computer_e','magma_drill','magma_drill_b','magma_drill_c','magma_robot','magma_robot_b','magma_robot_c'})do M.FAMILY[n]=true end
 -- Door and window variants of a house share its roof row: match that row only, and take the facade art from the map cells.
 M.LOOSE={sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true}
 do
@@ -554,9 +554,10 @@ function M.prepare(cells,def,claim,regions)
      if flat then for _,c in ipairs(kept)do if c.shape and c.shape.kind=='cliff' then c.shape=flat end end end
     end
     local votes,best,bn,tpl={},nil,0,{}
-    for x=bld.cx-1,bld.cx+bld.width do for y=bld.cy,bld.cy+bld.depth do
+    local reach=m.own and 4 or 0 -- a machine behind another one takes the floor in front of both
+    for x=bld.cx-1,bld.cx+bld.width do for y=bld.cy,bld.cy+bld.depth+reach do
      local n=cells[x..':'..y]
-     if n and not n.bldModel and ((n.collision or 0)==0 or m.own and n.collision~=7) and n.shape and n.shape.kind=='flat' then
+     if n and not n.bldModel and not (m.own and n.mid>=0x358 and n.mid<=0x3A1) and ((n.collision or 0)==0 or m.own and n.collision~=7) and n.shape and n.shape.kind=='flat' then
       votes[n.mid]=(votes[n.mid] or 0)+1;tpl[n.mid]=n
       if votes[n.mid]>bn then best,bn=n.mid,votes[n.mid] end
      end
