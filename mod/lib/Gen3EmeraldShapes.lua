@@ -297,6 +297,8 @@ function M.of(primary,secondary,mid,behavior,collision)
   return {kind='pier',logPair=true,h=2,reviewedSurface=true}
  end
  if mid>=0x005 and mid<=0x007 then return {kind='extrude',ground=0x001,smallPlanter=true,reviewedSurface=true} end
+ if (secondary=='battle_frontier_outside_east' or secondary=='battle_frontier_outside_west')
+   and mid>=0x37D and mid<=0x37F then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
  local stoneSet=stones[mid<0x200 and primary or secondary]
  local stone=stoneSet and stoneSet[mid]
  if stone then

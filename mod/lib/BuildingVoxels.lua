@@ -125,6 +125,27 @@ local function model(name)
     end
    end
   end
+  -- Three-row lounge exports omit the 37D–37F cap. Keep the entrance, add a tile
+  -- of wall behind it, and mirror the peach roof trim to restore the missing pair of studs.
+  if loaded[name] and m.tiles and #m.tiles==9 and m.tiles[1][3]==0x385
+     and m.tiles[2][3]==0x386 and m.tiles[3][3]==0x387 then
+   local q,out=m.quads,{}
+   local function add(i,a,b)
+    local n=#out
+    for j=0,9 do out[n+1+j]=q[i+j] end
+    out[n+6],out[n+7]=a,b
+   end
+   local function extend(z)return z<-14 and z-16 or z end
+   for i=1,#q,10 do
+    local a,b=q[i+5],q[i+6]
+    if q[i]~=3 then add(i,extend(a),extend(b))
+    elseif a>=-13 then
+     add(i,a==-13 and -23 or a,b)
+     add(i,-45-b,a==-13 and -23 or -45-a)
+    end
+   end
+   m.quads=out
+  end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
  end
  return loaded[name] or nil
