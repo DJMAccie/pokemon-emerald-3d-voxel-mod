@@ -1481,7 +1481,7 @@ local function build(req,cache,previous)
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
      local nk=n and n.shape and n.shape.kind
      if n and not (n.shape and n.shape.canopy) and (nk=='flat' or nk=='grass' or nk=='flowers' or nk=='sand') and not (n.mass or n.bldModel or n.civic or n.column)
-       and (n.base or 0)>treeY+.01 and not (fv2 and V.require('Gen3Fortree').bridgeDrop(n)) then -- no wall under a rope bridge
+       and (n.base or 0)>treeY+.01 and not n.shape.cyclingRoad and not (fv2 and V.require('Gen3Fortree').bridgeDrop(n)) then -- no wall under a rope bridge
       local x0,z0,x1,z1
       if d[2]==1 then x0,z0,x1,z1=x+16,z+16,x,z+16 elseif d[2]==-1 then x0,z0,x1,z1=x,z,x+16,z
       elseif d[1]==-1 then x0,z0,x1,z1=x,z+16,x,z else x0,z0,x1,z1=x+16,z,x+16,z+16 end

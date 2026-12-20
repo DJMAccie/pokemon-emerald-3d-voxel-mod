@@ -110,6 +110,8 @@ function M.field(def)
    local alt=M.ALT_PINS[def.id];if alt and x>=alt[1] and x<=alt[3] and y>=alt[2] and y<=alt[4] and ((l.overrides or {})[y*1024+x]~=nil)~=alt[5] then k=(alt[1]-1)..':'..math.min(y,drawn.h-1);zi,a,fall=drawn.cells[k],drawn.arrows[k],drawn.waterfalls[k] end
    local h=zi and drawn[zi][3]*M.PIN_PX or a and (a.lo+a.hi)*M.PIN_PX/2 or 0
    local shape=shapes.of(spec.primary,spec.secondary,raw.mid,behaviors[raw.mid],raw.coll)
+   -- Cycling road side art shares the deck pin but stands on the ground below.
+   if shape.roadTree or (shape.cyclingRoad=='land' and not a) then h=0 end
    local cls=a and 'FACE' or shape.kind=='water' and 'WATER' or raw.elev==15 and 'DECK' or shape.kind=='cliff' and 'MASS' or 'PLATEAU'
    if not (zi or a) then cls='OTHER' end
    local c={x=x,y=y,height=h,pin=h,anchor=true,kind=shape.kind,layer=raw.elev,behavior=behaviors[raw.mid],
