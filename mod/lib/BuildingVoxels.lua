@@ -342,6 +342,17 @@ function M.prepare(cells,def,claim)
      end
     end end
     bld.groundMid=best
+    -- Rows of roof above an exported facade belong on the building, not on the path behind it.
+    local caps=({b139_route121_safarizoneentrance=2,b134_route121_safarizoneentrance=3,b117_route109_seashorehouse=1})[name]
+    if caps then
+     for y=bld.cy-caps,bld.cy-1 do for x=bld.cx,bld.cx+bld.width-1 do
+      local c=cells[x..':'..y]
+      if c and not c.bldModel and ((c.mid>=0x2C0 and c.mid<=0x2C2) or (c.mid>=0x328 and c.mid<=0x32A) or (c.mid>=0x330 and c.mid<=0x332)) then
+       local mid=name=='b117_route109_seashorehouse' and 0x124 or 0x001
+       c.mid,c.shape,c.column=mid,{kind='flat',ground=mid},nil
+      end
+     end end
+    end
     for _,r in ipairs(m.groundRows or {})do -- ledge rows below the model: plain ground instead of a flat yellow plate
      for x=bld.cx,bld.cx+bld.width-1 do
       local c,t=cells[x..':'..(bld.cy+r)],tpl[best]
