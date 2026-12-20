@@ -559,7 +559,7 @@ local function build(req,cache,previous)
  -- as its neighbours. Outside the model 2A2 is still a cliff.
  for _,bld in ipairs(bldModels)do
   for _,c in ipairs(bld.claimed or {})do
-   if c.pair=='general__pacifidlog' and c.mid==0x2A2 then
+   if (c.pair=='general__pacifidlog' and c.mid==0x2A2) or (bld.name=='weather_institute' and c.mid>=0x200 and c.shape.kind=='cliff') then
     c.shape={kind='flat',reviewedSurface=true}
    end
   end
@@ -602,6 +602,12 @@ local function build(req,cache,previous)
  M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3TreeStamps').claim(cells);Budget.check()
  Elevation.bind(cells,regions);Budget.check()
+ -- Continue the marked rock band behind the raised roof.
+ for _,bld in ipairs(bldModels)do if bld.name=='weather_institute' then
+  for _,c in ipairs(bld.claimed)do if c.floor and c.floor.dir=='N' then
+   c.civic=nil;c.bldModel=nil;if c.mid>=0x200 then c.mid=0x0A9;c.shape={kind='cliff',height=32,ground=1,cap=0x071,side=0x0A9} end
+  end end
+ end end
  if not replay and not cam.battle and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not OPEN_SKY[def.id] and (walkGate(cam) or not req.budget) then
   V.require('Gen3Horizon').prepare(cache,regions,req.world or Map.world);Budget.check()
  end
