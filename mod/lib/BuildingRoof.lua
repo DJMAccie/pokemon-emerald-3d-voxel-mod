@@ -7,7 +7,49 @@ local profiles={general__petalburg={
  [0x361]={wall=28,rise=16,rows=32,window=48,span=16},
  [0x371]={wall=80,window=8,span=48},
 }}
+-- Restore both pitches from the next two tile columns before replacing the cast-in vent.
+local function vent(q)
+ local out={}
+ local function put(...)
+  for i=1,select('#',...) do out[#out+1]=select(i,...) end
+ end
+ for i=1,#q,10 do
+  local f,a,b,h,t,z,w,u,v,s=unpack(q,i,i+9)
+  if h<29 or b<16 or a>48 then
+   put(f,a,b,h,t,z,w,u,v,s)
+  elseif f<=3 then
+   if a<16 then put(f,a,16,h,t,z,w,u,v,s) end
+   if b>48 then put(f,48,b,h,t,z,w,u,v,s) end
+  end
+  if h>=29 and f<=3 and a<80 and b>48 then
+   put(f,math.max(a,48)-32,math.min(b,80)-32,h,t,z,w,u,v,s)
+  end
+ end
+ -- Concentric voxel disks. Only expose the boundary faces of each course.
+ local function inside(x,z,r)return (x+.5)^2+(z+.5)^2<=r*r end
+ for x=-12,11 do for z=-12,11 do
+  local a,b=x+32,z-25
+  local function ring(r,lo,hi,u,v,inner)
+   if inside(x,z,r)~=inner then
+    if inside(x+1,z,r)==inner then put(4,a+1,a+1,lo,hi,b,b+1,u,v,0) end
+    if inside(x-1,z,r)==inner then put(5,a,a,lo,hi,b,b+1,u,v,0) end
+    if inside(x,z+1,r)==inner then put(1,a,a+1,lo,hi,b+1,b+1,u,v,0) end
+    if inside(x,z-1,r)==inner then put(2,a,a+1,lo,hi,b,b,u,v,0) end
+   end
+  end
+  if inside(x,z,12) then
+   ring(11,34,48,30,7,false)
+   ring(12,48,51,28,4,false)
+   ring(7,42,51,28,12,true)
+   if inside(x,z,7) then put(3,a,a+1,42,42,b,b+1,28,12,42)
+   else put(3,a,a+1,51,51,b,b+1,28,4,0) end
+   if not inside(x,z,11) then put(3,a,a+1,48,48,b,b+1,28,7,0) end
+  end
+ end end
+ return out
+end
 function M.build(m)
+ if m.name=='birch_lab' then return vent(m.quads) end
  local family=profiles[m.pair]
  local p=family and m.tiles and m.tiles[2] and family[m.tiles[2][3]]
  if not p then return m.quads end
