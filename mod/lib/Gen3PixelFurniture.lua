@@ -256,6 +256,29 @@ function M.append(p,x,z,pixel,colours,source,box,sample)
   first=first or front
   local zb,zf=z+first+h,z+front+1+h
   local L=M.lift(h,r);local H=h+L
+  -- Replace the painted cup with a hollow rim and the handle shown on the wide mug.
+  local cup=r.secondary==house and W==32 and D==32 and r.rows[1][2]
+  if cup==0x24F or cup==0x249 then
+   local mug=cup==0x249
+   local cx,cz,R=x+(mug and 21 or 19),z+h+12,mug and 4 or 3
+   local glaze,rim,inside=sample(19,13),sample(19,9),sample(19,10)
+   box(x+16,H,z+h+8,x+(mug and 27 or 22),H+.04,z+h+16,sample(15,9))
+   for i=-R,R-1 do for j=-R,R-1 do
+    local q=(i+.5)^2+(j+.5)^2
+    if q<R*R then
+     local a,b=cx+i,cz+j
+     if q<(R-1)^2 then box(a,H,b,a+1,H+3,b+1,inside)
+     else
+      box(a,H,b,a+1,H+4,b+1,glaze)
+      box(a,H+4,b,a+1,H+5,b+1,rim)
+     end
+    end
+   end end
+   if mug then
+    for _,y in ipairs({1,3})do box(cx+3,H+y,cz-1,cx+6,H+y+1,cz+1,rim) end
+    box(cx+5,H+2,cz-1,cx+6,H+3,cz+1,glaze)
+   end
+  end
   local disc=part[8]=='disc'
   local ecx,erx=(x0+x1)/2,(x1-x0)/2
   local ecz,erz=(first+front+1)/2,(front-first+1)/2
