@@ -26,6 +26,7 @@ add('em_player_bed','brendans_mays_house',{{0x27B,0x27C,0x27D},{0x283,0x284,0x28
 add('em_player_shelf','brendans_mays_house',{{0x252},{0x25A},{0x262}},{{1,15,10,36,true,9,32}},{0x201},nil,36,9)
 
 local house='generic_building'
+add('em_open_book_table',house,{{0x2E8,0x2E9,0x2E9,0x2EA},{0x2F0,0x2F1,0x2D1,0x2F2}},{},{0x223},nil,10,nil,{lift=0})
 add('em_generic_table',house,{{0x248,0x249},{0x250,0x251}},{{2,30,22,9}},{0x23E,0x223},nil,9)
 for _,mid in ipairs({0x2E2,0x22C})do
  add('em_generic_chair_e_'..mid,house,{{mid}},{{10,15,7,8,true},{1,10,10,5}},{0x23E,0x223},nil,5,nil,{floorFrom='neighbour'})
@@ -181,6 +182,23 @@ end
 function M.append(p,x,z,pixel,colours,source,box,sample)
  local r=p.recipe
  local W,D=p.w,p.d
+ -- The corner-trimmed tables share a 24-row top and two five-pixel feet in the drawing.
+ if r.secondary==house and (r.rows[1][1]==0x2E8 or r.rows[1][1]==0x37E) and D==32 then
+  local trim,wood=sample(5,28),sample(6,28)
+  for _,u in ipairs({5,W-10})do for _,v in ipairs({5,22})do
+   box(x+u,0,z+v,x+u+5,7,z+v+5,trim)
+   box(x+u+.8,.8,z+v-.02,x+u+4.2,6.6,z+v+5.02,wood)
+  end end
+  box(x+2,7,z+4,x+W-2,8,z+28,trim)
+  box(x+2,8,z+4,x+W-2,10,z+28,sample(12,24))
+  source(2,0,W-4,24,{x+2,10.02,z+4},{x+W-2,10.02,z+4},{x+W-2,10.02,z+28},{x+2,10.02,z+28})
+  source(2,24,W-4,3,{x+2,10,z+28.02},{x+W-2,10,z+28.02},{x+W-2,7,z+28.02},{x+2,7,z+28.02})
+  if r.rows[2][3]==0x2D1 then
+   box(x+34,10,z+20,x+46,11,z+28,trim)
+   source(34,16,12,8,{x+34,11.02,z+20},{x+46,11.02,z+20},{x+46,11.02,z+28},{x+34,11.02,z+28})
+  end
+  return
+ end
  local floor={}
  local function key(cr,cg,cb)return math.floor(cr*255+.5)*65536+math.floor(cg*255+.5)*256+math.floor(cb*255+.5)end
  for _,mid in ipairs(r.pixelGround or {})do for _,c in ipairs(colours(mid))do floor[key(c[1],c[2],c[3])]=true end end
