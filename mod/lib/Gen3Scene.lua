@@ -772,7 +772,12 @@ local function build(req,cache,previous)
    if c.collision==7 and (k=='caveWall' or k=='cliff' or k=='flat' or k=='rock') and not c.prop then
     for dx=-1,1 do
      local m=cells[(c.cx+dx)..':'..(c.cy-1)]
-     if m and m.collision==114 then c.shape={kind='flat',reviewedSurface=true};c.noFurniture=true;k=nil;break end
+     if m and Elevation.isExit(m) then
+      local door=cells[c.cx..':'..(c.cy-1)]
+      -- Beside the mat stands raised rock: its art holds a sliver of the light mat, which belongs on the mat only.
+      local rock=not (door and Elevation.isExit(door)) and (c.base or 0)>(m.base or 0) and (c.base or 0)-(m.base or 0)<=Elevation.EXIT_NOTCH
+      c.shape={kind='flat',reviewedSurface=true,exitRock=rock or nil};c.noFurniture=true;k=nil;break
+     end
     end
    end
    if c.prop and (k=='cliff' or k=='caveWall') and c.cx>=0 and c.cy>=0 and c.cx<def.midLayout.width and c.cy<def.midLayout.height then
@@ -1934,7 +1939,7 @@ local function build(req,cache,previous)
    elseif not flight then
     local drop=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
     if drop then b.skipOver[#b.skipOver+1]=#b.v end
-    plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uv,drop or nil) end
+    plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or (shape.exitRock and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor,true)) or uv,drop or nil) end
    if c.floorDetail and not c.stageHidden then Reef.appendDetail(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end) end
    if shape.underWater then plane(b.wv,b.wi,x,z,uvFor(ts,shape.underWater) or uv,.05+(c.riverLevel or 0)-(c.base or 0)) end
   end
@@ -1997,7 +2002,7 @@ local function build(req,cache,previous)
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
    local base=c.pinnedStone and c.base or ftree and (c.canopyBottom or base) or base
-   local uv=c.pinnedStone and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
+   local uv=(c.pinnedStone or shape.exitRock) and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
    if not deck and (c.collision or 0)~=0 then
     for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]

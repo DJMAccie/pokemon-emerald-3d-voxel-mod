@@ -20,6 +20,10 @@ M.TREE_SETTLE={EM_ROUTE120={{35,38,85,86,0},{34,34,85,86,1}},EM_ROUTE111={{12,12
 M.BLOCKED_WATER=true
 M.WATER_LEGS={fortree={[0x0F5]=true,[0x0F8]=true,[0x0F9]=true,[0x0FA]=true,[0x0FC]=true}}
 M.WATER_DECKS={fortree={[0x0ED]=true,[0x0F0]=true,[0x0F1]=true,[0x0F2]=true,[0x0FB]=true,[0x0E8]=true,[0x0EC]=true,[0x0F3]=true,[0x0F4]=true,[0x0F7]=true,[0x0FD]=true}}
+-- The tile in front of a cave's light mat: a warp row, or the surfed exit of Scorched Slab (283).
+function M.isExit(c)return c.collision==114 or (c.mid==0x283 and c.pair=='general__cave') end
+-- A mat in a higher wall (Sky Pillar, 64) stays on top: a notch that deep makes the camera look through the slot.
+M.EXIT_NOTCH=32
 M.SOUTH_EXIT={
  general__cave={[0x2E6]=true,[0x259]=true,[0x28C]=true,[0x339]=true},
  general__rusturf_tunnel={[0x251]=true},
@@ -159,7 +163,7 @@ function M.field(def)
     local raw=l:cellAt(x,y)
     if sExit[raw.mid] then
      local c=f.cells[Levels.key(x,y)];local n=f.cells[Levels.key(x,y-1)];local nRaw=l:cellAt(x,y-1)
-     if c and n and nRaw.coll~=7 and (nRaw.coll==0x72 or n.behavior==0x65 or n.behavior==0x6E) and c.height>n.height then
+     if c and n and nRaw.coll~=7 and (nRaw.coll==0x72 or n.behavior==0x65 or n.behavior==0x6E or (nRaw.mid==0x283 and l.pair=='general__cave')) and c.height>n.height and c.height-n.height<=M.EXIT_NOTCH then
       c.height=n.height;c.pin=n.height;c.cls='PLATEAU';c.dir=nil
      end
     end
