@@ -52,6 +52,7 @@ local function crown(ts,mid,hedge)
 end
 
 function M.applies(c)
+ if c.pair=="general__mossdeep" and c.mid==0x0F6 then return false end -- grassy cliff lip, not foliage
  if c.shape and c.shape.hedge and not (c.boundary or c.object or c.objectTop or c.mass or c.civic or c.column or c.prop or c.stairs) then
   return crown(c.ts,c.mid,true)~=nil
  end
