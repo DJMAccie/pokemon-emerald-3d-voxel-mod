@@ -507,6 +507,13 @@ function M.prepare(cells,def,claim,regions)
      end
     end end
     bld.groundMid=best
+    -- A crown with its trunk hidden by a roof belongs at shrub height.
+    if name=='b091_dewfordtown_house2' then
+     for x=bld.cx,bld.cx+bld.width-1 do
+      local c=cells[x..':'..(bld.cy-1)]
+      if c and c.mid==0x239 then c.shape={kind='shrub',height=10,ground=0x124,groundMid=0x124} end
+     end
+    end
     -- The cliff lip carries one scanline of the tower facade in the flat art.
     if name=='x_trainerhill_tower' then
      for x=bld.cx,bld.cx+bld.width-1 do
