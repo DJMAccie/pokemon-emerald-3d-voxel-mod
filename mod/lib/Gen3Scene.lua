@@ -1921,7 +1921,7 @@ local function build(req,cache,previous)
      if c.pair=='general__pacifidlog' and base-low==8 and
         ((c.mid>=0x050 and c.mid<=0x053) or (c.mid>=0x210 and c.mid<=0x214) or (c.mid>=0x218 and c.mid<=0x21C) or c.mid==0x220 or c.mid==0x221 or c.mid==0x224) then uv=uvFor(ts,0x221) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
-     elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (shape.flagGround and n.objectTop and low==0) or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
+     elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (shape.flagGround and n.objectTop and low==0) or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
      if low<base or (low==base and n.jumpSlope and not c.jumpSlope) then
