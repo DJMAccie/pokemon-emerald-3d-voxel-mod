@@ -114,6 +114,7 @@ function M.posts(c,quad,uvFor)
  return #ends
 end
 function M.kind(c)
+ if c and c.primary=='general' and c.mid==0x132 then return 'corner',M.STAKES end
  local cb=c and M.CURB[c.pair or ''];if cb and cb[c.mid] then return 'curb',cb[c.mid] end
  local s=c and M.SPECS[c.pair or '']
  if c and not (s and (s.across[c.mid] or s.along[c.mid])) and (M.STAKES.across[c.mid] or M.STAKES.along[c.mid]) then s=M.STAKES end
@@ -282,6 +283,17 @@ function M.append(c,quad,uvFor)
   quad({{x1,y1,z1},{x1,y1,z0},{x1,y0,z0},{x1,y0,z1}},t,.8)
  end
  local X,Z=c.cx*16,c.cy*16
+ if kind=='corner' then
+  -- The north rails meet the west run at the white-capped stake.
+  local rail=swatch(2,8)
+  box(X+2,0,Z+10,X+6,M.RAIL_H+2,Z+13,rail)
+  box(X+2,M.RAIL_H+2,Z+10,X+6,M.RAIL_H+3,Z+13,swatch(3,1))
+  for h=M.RAIL_H-6,M.RAIL_H-2,4 do
+   box(X+4-M.RAIL/2,h,Z,X+4+M.RAIL/2,h+2,Z+10,rail)
+   box(X,h,Z+13-M.RAIL,X+2,h+2,Z+13,rail)
+  end
+  return
+ end
  if kind=='curb' then
   local h=s.h
   local function sub(x0,y0,x1,y1)
