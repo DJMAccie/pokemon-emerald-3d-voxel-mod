@@ -825,6 +825,14 @@ local function build(req,cache,previous)
    end
   end
  end
+ -- Draw the marked jump face on the same incline the player follows.
+ for _,c in pairs(cells)do
+  local f=c.floor
+  if c.shape.kind=='ledge' and f and f.dir=='N' and f.ledgeLow and c.base and f.ledgeLow<c.base then
+   local foot=f.ledgeLow-c.base
+   c.jumpSlope=true;c.slope={0,0,foot,foot};f.slope=c.slope
+  end
+ end
  mark('mass')
  V.require('Gen3Blocks').restoreHeights(cells);Budget.check()
  Reef.settle(cells);Budget.check()
@@ -1785,6 +1793,7 @@ local function build(req,cache,previous)
     end
    end
    end
+  elseif c.jumpSlope then plane(b.v,b.i,x,z,uv)
   elseif shape.kind=='sign' or shape.kind=='fence' or shape.kind=='ledge' or shape.kind=='flowers' or shape.kind=='shrub' or shape.kind=='grass' or shape.kind=='awning' then
    local gu=uvFor(ts,shape.ground) or uv
    if not (shape.kind=='ledge' and Outdoor.ledgeFloor(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,gu)) then plane(b.v,b.i,x,z,gu) end
@@ -1861,7 +1870,7 @@ local function build(req,cache,previous)
     end
    end
   end
-  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and (shape.kind~='cliff' or c.pinnedStone) and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and Outdoor.ownsFaces(c)) then
+  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and (shape.kind~='cliff' or c.pinnedStone) and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and not c.jumpSlope and Outdoor.ownsFaces(c)) then
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
    local base=c.pinnedStone and c.base or ftree and (c.canopyBottom or base) or base
@@ -1895,7 +1904,7 @@ local function build(req,cache,previous)
      elseif low<=base-8 and not deck and not ftree and not c.boundary and (shape.kind=='tree' or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
-     if low<base then
+     if low<base or (low==base and n.jumpSlope and not c.jumpSlope) then
       if not lowest or low<lowest then lowest,lowN=low,n end
       local ax,az=x+(d[1]>0 and 16 or 0),z+(d[2]>0 and 16 or 0)
       local bx,bz=ax+(d[1]==0 and 16 or 0),az+(d[2]==0 and 16 or 0)
