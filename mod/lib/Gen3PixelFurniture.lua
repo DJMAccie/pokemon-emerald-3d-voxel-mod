@@ -261,6 +261,9 @@ function M.append(p,x,z,pixel,colours,source,box,sample)
  end
  for _,part in ipairs(r.parts)do
   local x0,x1,front,h,solid=part[1],part[2],part[3],part[4],part[5]
+  -- Keep the front trim of the long shop counters inside the room's clipping plane.
+  local arm=r.secondary=='shop' and r.rows[1][x0/16+1]==0x2DD and front+h+1==D
+  local z=arm and z-1 or z
   keepMode=part[9] and true or false
   local B=part[11] or 0
   local source,box=source,box
