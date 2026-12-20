@@ -341,7 +341,10 @@ function M.prepare(cells,def,claim)
        if best.shape.kind=='water' then c.roofSea=bld end
       end
      end
-     if (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
+     -- The arena eave projects over the moat at the end of the roof row.
+     if name=='x_frontier_arena' and c.mid==0x2A6 then
+      c.civic=nil;c.bldModel=nil;c.mid=0x170;c.shape={kind='water',river=true,reviewedSurface=true}
+     elseif (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
     end
     bld.claimed=kept
     if m.flatten then -- tiles of the model's own walls that read as rock bands stay flat floor under it

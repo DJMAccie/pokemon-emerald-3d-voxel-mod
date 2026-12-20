@@ -293,6 +293,10 @@ function M.of(primary,secondary,mid,behavior,collision)
  if type(mid)~='number' then return nil end
  if primary~='general' then return nil end
  if secondary=='inside_ship' then return nil end
+ -- The Arena's two corner finials project over the moat, not onto the cliff face.
+ if secondary=='battle_frontier_outside_east' and (mid==0x277 or mid==0x287) then
+  return {kind='water',river=true,groundMid=0x170,reviewedSurface=true}
+ end
  -- The dome's crown projects above the model onto the path and lawn.
  if secondary=='battle_frontier_outside_west' and mid>=0x279 and mid<=0x27E then
   return {kind='flat',groundMid=mid==0x279 and 0x273 or 0x001,reviewedSurface=true}
