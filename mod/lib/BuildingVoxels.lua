@@ -334,6 +334,29 @@ local function model(name)
  return loaded[name] or nil
 end
 
+-- Replace the exported door or diamond with the window from the two actual facade tiles.
+local function windowBody(m)
+ if m.window then return m.window end
+ local q,out=m.quads,{}
+ local h=m.name=='soot_cone' and 22 or 30
+ for i=1,#q,10 do
+  local f,x,r,y,z=q[i],q[i+1],q[i+2],q[i+3],q[i+6]
+  local function keep(a,b)
+   for j=i,i+9 do out[#out+1]=q[j] end
+   out[#out-8],out[#out-7]=a,b
+  end
+  if y<h and f==1 and z>=0 and x<32 and r>16 then
+   if x<16 then keep(x,16) end
+   if r>32 then keep(32,r) end
+  elseif not (y<h and z>0 and x>=16 and r<=32) then keep(x,r) end
+ end
+ for y=0,h-1 do for x=16,31 do
+  for _,v in ipairs({1,x,x+1,y,y+1,0,0,x,77-y,0})do out[#out+1]=v end
+ end end
+ m.window=setmetatable({quads=out},{__index=m})
+ return m.window
+end
+
 function M.prepare(cells,def,claim)
  local out={}
  local mapId=def and def.id
@@ -378,13 +401,20 @@ function M.prepare(cells,def,claim)
     end
    end
    -- Both square facades share the 20D-20F roof. The door determines the mesh and its swatches.
-   local body=m
-   if name=='sootopolis_box2' then
-    local door=cells[(m.x0+dx+1)..':'..(m.y1+dy)]
-    if door and door.mid==0x21E then body=model('sootopolis_box');same=true end
+   local body,kind,tiles=m,name,same and m.tiles or nil
+   if name=='sootopolis_box2' or name=='sootopolis_cone' then
+    local mid=cells[(m.x0+dx+1)..':'..(m.y1+dy)]
+    local foot=mid and mid.mid
+    if name=='sootopolis_box2' and foot==0x21E then
+     kind='sootopolis_box';body=model(kind);tiles=body.tiles
+    elseif foot==0x23F or foot==0x21A or foot==0x20C then
+     body=windowBody(m)
+     tiles={unpack(m.tiles)}
+     tiles[11],tiles[14]=nil,nil
+    end
    end
-   local bld=claim(cells,{cx=m.x0+dx,cy=m.y0+dy,width=m.x1-m.x0+1,depth=m.y1-m.y0+1,name=body==m and name or 'sootopolis_box',voxels=body,
-    tiles=same and body.tiles or nil})
+   local bld=claim(cells,{cx=m.x0+dx,cy=m.y0+dy,width=m.x1-m.x0+1,depth=m.y1-m.y0+1,name=kind,voxels=body,
+    tiles=tiles})
    if bld then
     local kept={}
     local from=bld.cy+(m.claimFrom or 0)
