@@ -153,6 +153,15 @@ local function model(name)
    for i,v in ipairs(m.tiles or {})do t[i+d.rows*w]=v end -- the added roof rows take the map's own tiles
    m.tiles=m.tiles and t
   end
+  -- Continue the factory's three roof spans and striped walls to the rear terrace, leaving the low rails alone.
+  if loaded[name] and name=='x_frontier_factory' then
+   local q=m.quads
+   for i=1,#q,10 do
+    if q[i+1]>=8 and q[i+2]<=232 and q[i+5]>=-48 then
+     for j=i+5,i+6 do if q[j]<=-27 then q[j]=q[j]-80 end end
+    end
+   end
+  end
   -- Centre the round eaves on the walls and close the underside across each roof strip.
   if loaded[name] and name=='pacifidlog_hut' then
    local q,out=m.quads,{}
