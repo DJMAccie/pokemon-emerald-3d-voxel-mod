@@ -20,6 +20,19 @@ M.TREE_SETTLE={EM_ROUTE120={{35,38,85,86,0},{34,34,85,86,1}},EM_ROUTE111={{12,12
 M.BLOCKED_WATER=true
 M.WATER_LEGS={fortree={[0x0F5]=true,[0x0F8]=true,[0x0F9]=true,[0x0FA]=true,[0x0FC]=true}}
 M.WATER_DECKS={fortree={[0x0ED]=true,[0x0F0]=true,[0x0F1]=true,[0x0F2]=true,[0x0FB]=true,[0x0E8]=true,[0x0EC]=true,[0x0F3]=true,[0x0F4]=true,[0x0F7]=true,[0x0FD]=true}}
+M.SOUTH_EXIT={
+ general__cave={[0x2E6]=true,[0x259]=true,[0x28C]=true,[0x339]=true},
+ general__rusturf_tunnel={[0x251]=true},
+ general__pacifidlog={[0x299]=true},
+ general__meteor_falls={[0x249]=true,[0x251]=true,[0x27E]=true},
+ general__lavaridge={[0x20E]=true},
+ secret_base__secret_base_blue_cave={[0x20C]=true},
+ secret_base__secret_base_brown_cave={[0x20C]=true},
+ secret_base__secret_base_red_cave={[0x20C]=true},
+ secret_base__secret_base_shrub={[0x20C]=true},
+ secret_base__secret_base_tree={[0x20C]=true},
+ secret_base__secret_base_yellow_cave={[0x20C]=true},
+}
 M.PIN_PX=16
 M.PIN_SKIP={}
 M.BLOCKS_ON=true
@@ -130,6 +143,19 @@ function M.field(def)
    if shape.raftStep then c.step,c.low,c.high,c.treads,c.stairUp=true,h+2,h+8,3,dirs.N end
    f.cells[Levels.key(x,y)]=c;f.classes[cls]=(f.classes[cls] or 0)+1
   end end
+  -- Cave south-exit light mats sit at the floor height of the warp tile just north of them, not on the border wall top.
+  local sExit=M.SOUTH_EXIT[l.pair]
+  if sExit then
+   for y=1,l.height-1 do for x=0,l.width-1 do
+    local raw=l:cellAt(x,y)
+    if sExit[raw.mid] then
+     local c=f.cells[Levels.key(x,y)];local n=f.cells[Levels.key(x,y-1)];local nRaw=l:cellAt(x,y-1)
+     if c and n and nRaw.coll~=7 and (nRaw.coll==0x72 or n.behavior==0x65 or n.behavior==0x6E) and c.height>n.height then
+      c.height=n.height;c.pin=n.height;c.cls='PLATEAU';c.dir=nil
+     end
+    end
+   end end
+  end
   -- A closed four-tile peak has one foot, even where it touches a cliff.
   local peak=spec.secondary=='fallarbor' and 0x253 or spec.secondary=='lavaridge' and 0x26B
   if peak then
