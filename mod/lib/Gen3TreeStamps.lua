@@ -15,6 +15,13 @@ M.NARROW={
  dewford={crown=0x243,foot=0x23A,over={0x239,0x219,0x242,0x247,0x287,0x28F}},
 }
 
+-- Ground tiles carrying a general narrow-tree crown overhang; a tile id substitutes clean ground.
+M.CROWN_OVER={
+ rustboro={[0x2C0]=true},
+ battle_frontier_outside_west={[0x3F8]=true},
+ ever_grande={[0x262]=0x001},
+}
+
 M.GENERAL={
  lavaridge={top=0x210,base={[0x210]=true,[0x211]=true,[0x218]=true,[0x21A]=true,[0x203]=true,[0x3B8]=true},over={0x210,0x211}},
 }
@@ -24,6 +31,10 @@ M.PINE={
 }
 
 function M.of(secondary,mid,collision,behavior,ground,surf)
+ local over=M.CROWN_OVER[secondary]
+ if over and over[mid] and not surf then
+  return {kind='flat',groundMid=type(over[mid])=='number' and over[mid] or nil,reviewedSurface=true}
+ end
  if not M.FAMILIES[secondary] then return nil end
  local cluster=M.CLUSTERS[secondary]
  if secondary=='mossdeep' and broadParts[mid] then
@@ -84,6 +95,11 @@ function M.claim(cells)
    if east and east.pair==c.pair and east.mid==0x309 then
     c.shape=M.of(c.secondary,0x308,nil,nil,c.shape.ground)
    end
+  end
+  local over=M.CROWN_OVER[c.secondary]
+  if over and over[c.mid] then
+   local south=cells[c.cx..':'..(c.cy+1)]
+   if south and south.shape and south.shape.kind=='tree' then c.treeOwned=true end
   end
   local n=M.FAMILIES[c.secondary] and M.NARROW[c.secondary]
   if n then
