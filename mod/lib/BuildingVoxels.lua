@@ -274,7 +274,10 @@ function M.prepare(cells,def,claim)
        local d=dx*dx+dy*dy
        if n and n.mid<0x200 and n.base==c.base and (k=='water' or k=='flat') and (not dist or d<dist) then best,dist=n,d end
       end end
-      if best then c.mid,c.shape=best.mid,best.shape end
+      if best then
+       c.mid,c.shape=best.mid,best.shape
+       if best.shape.kind=='water' then c.roofSea=bld end
+      end
      end
      if (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
     end

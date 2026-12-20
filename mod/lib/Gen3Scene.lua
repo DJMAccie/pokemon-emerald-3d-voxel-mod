@@ -604,6 +604,12 @@ local function build(req,cache,previous)
  M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3TreeStamps').claim(cells);Budget.check()
  Elevation.bind(cells,regions);Budget.check()
+ -- Roof filler is chosen before elevation binding. Sea cannot cover a raised yard.
+ for _,c in pairs(cells)do
+  if c.roofSea and c.floor and c.floor.height>0 then
+   c.mid=c.roofSea.groundMid or 1;c.shape={kind='flat',reviewedSurface=true}
+  end
+ end
  -- Continue the marked rock band behind the raised roof.
  for _,bld in ipairs(bldModels)do if bld.name=='weather_institute' then
   for _,c in ipairs(bld.claimed)do if c.floor and c.floor.dir=='N' then
