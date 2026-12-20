@@ -7,6 +7,10 @@ M.CLUSTERS={mossdeep={art={{0x31A,0x31B},{0x322,0x323}},
  roots={[0x308]=true,[0x31A]=true,[0x31C]=true,[0x31E]=true,[0x324]=true,[0x355]=true},
  parts={[0x309]=true,[0x310]=true,[0x311]=true,[0x31B]=true,[0x31D]=true,[0x31F]=true,[0x322]=true,[0x323]=true,[0x325]=true,[0x326]=true,[0x327]=true,[0x356]=true}}}
 
+local broad={{0x302,0x303,0x304},{0x30A,0x30B,0x30C},{0x312,0x313,0x314}}
+local broadParts={[0x2FA]=true,[0x2FB]=true,[0x301]=true,[0x305]=true}
+for _,row in ipairs(broad)do for _,mid in ipairs(row)do broadParts[mid]=true end end
+
 M.NARROW={
  dewford={crown=0x243,foot=0x23A,over={0x239,0x219}},
 }
@@ -22,6 +26,9 @@ M.PINE={
 function M.of(secondary,mid,collision,behavior,ground,surf)
  if not M.FAMILIES[secondary] then return nil end
  local cluster=M.CLUSTERS[secondary]
+ if secondary=='mossdeep' and broadParts[mid] then
+  return {kind='tree',root=mid==0x313,ground=ground,anchorX=8,anchorZ=10,art=broad}
+ end
  if secondary=='mossdeep' and (mid==0x2F0 or mid==0x2F1 or mid==0x2F8 or mid==0x2F9) then
   return {kind='tree',root=mid==0x2F0,ground=ground,groundMid=0x19E,anchorX=16,anchorZ=31,art=cluster.art}
  end
