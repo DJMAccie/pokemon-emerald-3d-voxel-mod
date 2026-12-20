@@ -1029,6 +1029,7 @@ local function cliffArt(c)
   return 0x2B1,0x349
  end
  if c.shape.kind~='cliff' then return end
+ if c.pair=='general__fallarbor' and (m==0x2C2 or m==0x2C3) then return 0x269,0x269 end
  if c.pair=='general__fallarbor' and
    (m==0x22A or m>=0x238 and m<=0x24D or m>=0x253 and m<=0x255 or m>=0x25B and m<=0x25C
     or m>=0x263 and m<=0x265 or m==0x233 or m==0x234) then
