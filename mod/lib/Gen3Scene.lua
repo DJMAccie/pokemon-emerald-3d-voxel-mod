@@ -549,6 +549,15 @@ local function build(req,cache,previous)
   end
  end
  local bldModels=BuildingModels.prepare(cells,def,regions);M.buildingCount=#bldModels
+ -- A tower panel in a building footprint needs the same solid ground
+ -- as its neighbours. Outside the model 2A2 is still a cliff.
+ for _,bld in ipairs(bldModels)do
+  for _,c in ipairs(bld.claimed or {})do
+   if c.pair=='general__pacifidlog' and c.mid==0x2A2 then
+    c.shape={kind='flat',reviewedSurface=true}
+   end
+  end
+ end
  mark('buildings')
  M.forestTrees=Forest.prepare(cells);Budget.check()
  Elevation.daisPrepare(cells,def)
