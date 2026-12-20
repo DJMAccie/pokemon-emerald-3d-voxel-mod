@@ -162,6 +162,24 @@ local function model(name)
     end
    end
   end
+  -- Repeat the brick houses' roof and side courses, stopping short of the south gate's shoreline.
+  if loaded[name] and (name=='x_cyclingroad_north' or name=='x_cyclingroad_south' or name=='x_route111_winstrate') then
+   local q=m.quads
+   local extra=32
+   for i=1,#q,10 do
+    local a,b=q[i+5],q[i+6]
+    local function copy(z0,z1)
+     local n=#q
+     for j=0,9 do q[n+1+j]=q[i+j] end
+     q[n+6],q[n+7]=z0,z1
+    end
+    if b<=-22 then q[i+5],q[i+6]=a-extra,b-extra
+    elseif a< -14 then
+     if a< -22 then copy(a-extra,-22-extra);q[i+5]=-22 end
+     for z=8,extra,8 do copy(math.max(a,-22)-z,math.min(b,-14)-z) end
+    end
+   end
+  end
   -- Centre the round eaves on the walls and close the underside across each roof strip.
   if loaded[name] and name=='pacifidlog_hut' then
    local q,out=m.quads,{}
