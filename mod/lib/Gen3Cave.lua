@@ -330,7 +330,7 @@ function M.settle(def,cells)
   for _,c in pairs(cells)do
    local k=c.shape and c.shape.kind
    if k=='caveWall' and M.UNDERWATER_FILL[c.mid] and not (c.prop or c.stairs or c.object or c.objectTop) then
-    c.shape={kind='flat',ground=c.shape.ground,reviewedSurface=true};c.noFurniture=true
+    c.shape={kind='flat',ground=c.shape.ground,reviewedSurface=true};c.noFurniture=true;c.blocks=nil
    end
   end
  end
