@@ -33,7 +33,8 @@ function M.of(secondary,mid,collision,behavior,ground,surf)
   end
  end
  local n=M.NARROW[secondary]
- if n and (mid==n.crown or mid==n.foot) and (collision or 0)~=0 then
+ -- A distant connected tile can lack collision data. Only an explicit zero marks a walkable crown.
+ if n and (mid==n.crown or mid==n.foot) and collision~=0 then
   return {kind='tree',root=true,narrow=true,ground=ground,anchorX=8,anchorZ=12,art={{n.crown},{n.foot}},artTipRows=1}
  end
  local g=M.GENERAL[secondary]
