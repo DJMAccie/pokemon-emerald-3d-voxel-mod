@@ -462,6 +462,17 @@ function M.prepare(cells,def,claim,regions)
    return true
   end
   local function place(dx,dy)
+   local m,name=m,name
+   -- The short facade omits the 344-346 roof. Keep the pitched model across seams.
+   if name=='b128_route114_fossilmaniacshouse' then
+    local roof=cells[(m.x0+dx)..':'..(m.y0+dy-1)]
+    if roof and roof.mid==0x344 then
+     name='b101_fallarbortown_cozmoshouse'
+     local full=model(name)
+     dx,dy=dx+m.x0-full.x0,dy+m.y1-full.y1
+     m=full
+    end
+   end
    local same=true
    if M.LOOSE[name] then
     for _,a in ipairs(m.anchor)do
