@@ -1292,6 +1292,14 @@ local function build(req,cache,previous)
     ((c.mid>=0x208 and c.mid<=0x20C) or (c.mid>=0x230 and c.mid<=0x233)) then
    -- The roof projects past the raft in the drawing. The water continues behind the raised deck.
    plane(b.wv,b.wi,x,z,uvFor(ts,0x170) or uv,.05)
+  elseif c.primary=='general' and (c.mid==0x1E8 or c.mid==0x1E9) and shape.kind=='flat' then
+   -- Keep the bank and replace the painted crown below it with grass.
+   local grass=uvFor(ts,0x001) or uv
+   local function half(t)return (t[1][2]+t[3][2])*.5 end
+   quad(b.v,b.i,{{x,0,z},{x+16,0,z},{x+16,0,z+8},{x,0,z+8}},
+    {uv[1],uv[2],{uv[2][1],half(uv)},{uv[1][1],half(uv)}})
+   quad(b.v,b.i,{{x,0,z+8},{x+16,0,z+8},{x+16,0,z+16},{x,0,z+16}},
+    {{grass[1][1],half(grass)},{grass[2][1],half(grass)},grass[3],grass[4]})
   elseif c.civic or c.bldModel then
    plane(b.v,b.i,x,z,(c.bldModel and c.bldModel.groundMid and uvFor(ts,c.bldModel.groundMid)) or uvFor(ts,shape.ground) or uvFor(ts,c.civic and c.civic.variant=='saffron' and 0x2E5 or 1) or uv)
   elseif shape.gateWing then
