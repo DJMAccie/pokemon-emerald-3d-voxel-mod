@@ -59,15 +59,32 @@ local function frontier(c,solid,over,uvFor,roof)
    end
   end
  end
+ local function block(l,r,y,h,d,t)
+  local function face(z)return {point(l,y,z),point(r,y,z),point(r,h,z),point(l,h,z)}end
+  local a,b=face(d),face(-d)
+  solid(a,t,1);solid(b,t,.82)
+  for i=1,4 do local j=i%4+1
+   solid({a[i],b[i],b[j],a[j]},t,({.6,.88,1,.75})[i])
+  end
+ end
  for _,x in ipairs({-32,32})do
-  for _,s in ipairs({{0,1,8,1,ink},{1,7,8,1,blue},{8,1,8,1,ink},{9,2,7,1,white},
-   {11,3,6,2,blue},{14,1,6,2,ink},{15,27,5,3,light},{42,2,6,3,ink},{44,3,7,2,light},
-   {47,1,8,1,ink},{48,7,8,1,blue},{55,1,8,1,white}})do tier(x,unpack(s)) end
+  for _,s in ipairs({{0,1,8,1,ink},{1,6,8,1,blue},{7,1,8,1,ink},{8,2,7,1,light},
+   {10,4,6,1,blue},{14,1,6,1,ink},{15,1,6,1,white},{25,1,6,2,ink},
+   {26,2,7,2,light},{28,1,8,1,ink},{29,6,8,1,blue},{35,1,8,1,ink}})do tier(x,unpack(s)) end
+  for i=0,23 do
+   local a,b=i*math.pi/12,(i+1)*math.pi/12
+   local function flute(t,y)return point(x+4.25*math.cos(t),y,4.25*math.sin(t))end
+   for _,y in ipairs({16,25})do
+    local m=point(x,y,0)
+    solid({m,flute(a,y),flute(b,y),m},ink,.8)
+   end
+   solid({flute(a,16),flute(b,16),flute(b,25),flute(a,25)},i%2==0 and stone(7,0) or ink,.9)
+  end
+  block(x-8,x+8,36,49,8,blue)
  end
  roof()
- -- Elliptical stone courses with a recessed blue fascia and projecting cap.
  local function band(a,b,r,s,h,k,d,t)
-  local function at(angle,R,H,z)return point(R*math.cos(angle),56+H*math.sin(angle),z)end
+  local function at(angle,R,H,z)return point(R*math.cos(angle),49+H*math.sin(angle),z)end
   local function face(z)return {at(a,r,h,z),at(b,r,h,z),at(b,s,k,z),at(a,s,k,z)}end
   local f,g=face(d),face(-d)
   solid(f,t,1);solid(g,t,.8)
@@ -77,11 +94,17 @@ local function frontier(c,solid,over,uvFor,roof)
  end
  for i=0,15 do
   local a,b=i*math.pi/16,(i+1)*math.pi/16
-  band(a,b,24,25,11,12,8,ink)
-  band(a,b,25,33,12,20,7.8,blue)
-  band(a,b,33,34,20,21,8,ink)
-  band(a,b,34,40,21,27,9,light)
-  band(a+.016,b-.016,34.4,39.6,21.4,26.6,9.3,i%2==0 and white or light)
+  band(a,b,24,25,7,8,8,ink)
+  band(a,b,25,40,8,16,8,blue)
+ end
+ -- Stepped ashlar with projecting pale faces and dark mortar.
+ for _,side in ipairs({-1,1})do
+  for i,s in ipairs({{63,70},{61,69},{58,66},{52,63},{42,55}})do
+   local x=(i*8-4)*side
+   block(x-4,x+4,s[1],s[2],9,ink)
+   block(x-3.55,x+3.55,s[1]+.65,s[2]-.65,9.5,white)
+   block(x-3.6,x+3.6,s[2]-.7,s[2]+.12,9.6,light)
+  end
  end
  -- Follow the outline of the original crest on both faces.
  local widths={2,4,5,6,7,7,7,8,8,9,9,10,11,11,12,12,12,11,11,10,9,8}
@@ -92,7 +115,7 @@ local function frontier(c,solid,over,uvFor,roof)
     local l,r=math.max(-w,tx*16-8),math.min(w,tx*16+8)
     if l<r then
      local function uv(x,v)return tex((row<16 and 0x23D or 0x20C)+tx,x-tx*16+8,row%16+v)end
-     over({point(l,87-y,z),point(r,87-y,z),point(r,86-y,z),point(l,86-y,z)},
+     over({point(l,74-y,z),point(r,74-y,z),point(r,73-y,z),point(l,73-y,z)},
       {uv(l,0),uv(r,0),uv(r,1),uv(l,1)},1)
     end
    end
@@ -100,7 +123,7 @@ local function frontier(c,solid,over,uvFor,roof)
   for _,step in ipairs({-1,1})do
    local n=widths[y+step] or 0
    if w>n then
-    local h=(step<0 and 87 or 86)-y
+    local h=(step<0 and 74 or 73)-y
     for _,side in ipairs({-1,1})do
      local a,b=side*n,side*w
      solid({point(a,h,-10),point(b,h,-10),point(b,h,10),point(a,h,10)},ink,.86)
@@ -108,7 +131,7 @@ local function frontier(c,solid,over,uvFor,roof)
    end
   end
   for _,x in ipairs({-w,w})do
-   solid({point(x,87-y,-10),point(x,87-y,10),point(x,86-y,10),point(x,86-y,-10)},ink,.86)
+   solid({point(x,74-y,-10),point(x,74-y,10),point(x,73-y,10),point(x,73-y,-10)},ink,.86)
   end
  end
 end
