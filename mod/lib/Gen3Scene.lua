@@ -1164,8 +1164,15 @@ local function build(req,cache,previous)
     end
    end
   elseif shape.kind=='pier' then
-   local H=(shape.h or 16)-(c.base or 0)
-   if shape.lowPier then plane(b.wv,b.wi,x,z,uv,.05-(c.base or 0))
+   local H=shape.rustBridge and 0 or (shape.h or 16)-(c.base or 0)
+   if shape.rustBridge then
+    local wuv=uvFor(ts,shape.water or 0x170) or uv
+    for _,d in ipairs({{0,1},{0,-1},{1,0},{-1,0}})do
+     local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
+     if n and n.shape and n.shape.kind=='water' and n.mid>=0x208 and n.mid<=0x20F then wuv=uvFor(n.ts,n.mid) or wuv;break end
+    end
+    plane(b.wv,b.wi,x,z,wuv,.05-(shape.h or 3))
+   elseif shape.lowPier then plane(b.wv,b.wi,x,z,uv,.05-(c.base or 0))
    elseif shape.land then plane(b.v,b.i,x,z,uv,H-.3)
    else plane(b.wv,b.wi,x,z,uvFor(ts,shape.water or 0x170) or uv,.05-(c.base or 0)) end
    local slot=ts.midToSlot[c.mid]
@@ -1174,17 +1181,27 @@ local function build(req,cache,previous)
     local wood,joint={}, {}
     for py=0,15 do for px=0,15 do
      local r,g,bl=ts.imageData:getPixel(ox+px,oy+py)
-     if shape.lowPier then
+     if shape.rustBridge then
+      if c.mid==0x344 then wood[py*16+px]=px%8<6 and py>=1
+      elseif c.mid==0x34C then wood[py*16+px]=px%8<6 and py<=14
+      else wood[py*16+px]=py%8<6 end
+     elseif shape.lowPier then
       -- Six-pixel boards with two-pixel seams. Leave the beach and painted shadow at sea level.
       wood[py*16+px]=px%8<6 and ((c.mid<0x230 and py>=2) or (c.mid>=0x230 and py<8))
      else wood[py*16+px]=not (bl>r+.08 and bl>g) end
     end end
     for py=0,15 do for px=0,15 do
      if not wood[py*16+px] then
-      local l,rr
-      for k=1,2 do if px-k>=0 and wood[py*16+px-k] then l=px-k;break end end
-      for k=1,2 do if px+k<=15 and wood[py*16+px+k] then rr=px+k;break end end
-      if l and rr and rr-l<=3 then joint[py*16+px]=l end
+      if shape.rustBridge then
+       if c.mid==0x344 and py>=5 and py<=11 then joint[py*16+px]=px-(px%8)+2
+       elseif c.mid==0x34C and py>=9 and py<=12 then joint[py*16+px]=px-(px%8)+2
+       elseif (c.mid==0x34E or c.mid==0x346 or c.mid==0x34F or c.mid==0x347) and py%8>=6 and px>=2 and px<=13 then joint[py*16+px]=px end
+      else
+       local l,rr
+       for k=1,2 do if px-k>=0 and wood[py*16+px-k] then l=px-k;break end end
+       for k=1,2 do if px+k<=15 and wood[py*16+px+k] then rr=px+k;break end end
+       if l and rr and rr-l<=3 then joint[py*16+px]=l end
+      end
      end
     end end
     local function deckCell(dx,dz)
@@ -1192,10 +1209,10 @@ local function build(req,cache,previous)
      return n and n.shape and (n.shape.kind=='pier' or (n.shape.land==true)) or (n and (n.collision or 0)==0 and n.shape and n.shape.kind=='flat' and math.abs((n.base or 0)-(c.base or 0)-H)<2)
     end
     local function on(px,py)
-     if px<0 then return deckCell(-1,0) and wood[py*16+15] end
-     if px>15 then return deckCell(1,0) and wood[py*16] end
-     if py<0 then return deckCell(0,-1) end
-     if py>15 then return deckCell(0,1) end
+     if px<0 then return deckCell(-1,0) and (not shape.rustBridge or wood[py*16] or (c.mid==0x344 or c.mid==0x34C)) end
+     if px>15 then return deckCell(1,0) and (not shape.rustBridge or wood[py*16+15] or (c.mid==0x344 or c.mid==0x34C)) end
+     if py<0 then return deckCell(0,-1) and (not shape.rustBridge or wood[px]) end
+     if py>15 then return deckCell(0,1) and (not shape.rustBridge or wood[15*16+px]) end
      return wood[py*16+px] or joint[py*16+px]~=nil
     end
     local L,T,R,B=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
@@ -1205,8 +1222,9 @@ local function build(req,cache,previous)
     for py=0,15 do for px=0,15 do
      local l=joint[py*16+px]
      if l then
-      quad(b.v,b.i,{{x+px,y1-1,z+py},{x+px+1,y1-1,z+py},{x+px+1,y1-1,z+py+1},{x+px,y1-1,z+py+1}},tex(l,py),.42)
-      quad(b.v,b.i,{{x+px,y0,z+py+1},{x+px+1,y0,z+py+1},{x+px+1,y0,z+py},{x+px,y0,z+py}},tex(l,py),.5)
+      local sy=shape.rustBridge and (c.mid==0x34E or c.mid==0x34F or c.mid==0x346 or c.mid==0x347) and (py-(py%8)+2) or py
+      quad(b.v,b.i,{{x+px,y1-1,z+py},{x+px+1,y1-1,z+py},{x+px+1,y1-1,z+py+1},{x+px,y1-1,z+py+1}},tex(l,sy),.42)
+      quad(b.v,b.i,{{x+px,y0,z+py+1},{x+px+1,y0,z+py+1},{x+px+1,y0,z+py},{x+px,y0,z+py}},tex(l,sy),.5)
      end
     end end
     for py=0,15 do

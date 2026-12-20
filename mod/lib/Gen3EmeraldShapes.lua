@@ -318,6 +318,9 @@ function M.of(primary,secondary,mid,behavior,collision)
  if secondary=='dewford' and (mid==0x228 or mid==0x229 or mid==0x230 or mid==0x231) then
   return {kind='pier',lowPier=true,h=2,reviewedSurface=true}
  end
+ if secondary=='rustboro' and (mid==0x344 or mid==0x346 or mid==0x347 or mid==0x34C or mid==0x34E or mid==0x34F) then
+  return {kind='pier',lowPier=true,rustBridge=true,h=3,water=0x20A,reviewedSurface=true}
+ end
  if secondary=='pacifidlog' and mid==0x22A then return {kind='pier',raftStep=true,reviewedSurface=true} end
  if secondary=='pacifidlog' and (mid==0x250 or mid==0x251 or mid==0x258 or mid==0x260) then
   return {kind='pier',logPair=true,h=2,reviewedSurface=true}
