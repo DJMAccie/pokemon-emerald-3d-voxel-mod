@@ -55,6 +55,7 @@ function M.install()
  local uninstallRecap=V.require('Gen3Recap').install(M)
  local Fly=V.require('Gen3FlyOver')
  local uninstallFly=Fly.install(M)
+ local uninstallSurf=V.require('Gen3SurfMount').install()
  FieldView.draw=function(game,w,h,opts)
   M.active=false
   pcall(V.require('LandmarkModels').syncCollision,M.level~=0 and field(game))
@@ -213,7 +214,7 @@ function M.install()
   releaseClicks();captured=false
   if love and love.mouse and love.mouse.setRelativeMode then pcall(love.mouse.setRelativeMode,false) end
   for name,inner in pairs(wrapped)do love[name]=inner or nil end
-  uninstallFly();uninstallLight();uninstallBattle();uninstallRecap();Scene.release();return next(...)
+  uninstallFly();uninstallSurf();uninstallLight();uninstallBattle();uninstallRecap();Scene.release();return next(...)
  end)
  mod.exports.version=mod.version;mod.exports.lib=V
  mod.exports.gen3Camera=M

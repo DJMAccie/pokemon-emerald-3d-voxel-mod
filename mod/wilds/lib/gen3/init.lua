@@ -446,6 +446,7 @@ return function(mod)
   table.sort(lines);love.graphics.print(table.concat(lines,'\n'),(viewport.gameX or 0)+4,(viewport.gameY or 0)+4);love.graphics.pop()
  end)
  mod.exports.wilds=S;mod.exports.sheets=Sheets;mod.exports.resolveGen3Sprite=sprite;mod.exports.gen3SpriteReady=Presentation.ready;mod.exports.gen3Actors=Actors
+ mod.exports.surfMount=Presentation.mount
  mod.exports.gen3Catching=Catching;mod.exports.gen3Followers=Followers;mod.exports.gen3Flyers=Flyers;mod.exports.optionSchema=schema
  mod.exports.getActiveFollowerMon=function(g)return Followers.leader(g or game())end
  mod.exports.supportsFeature=function(feature)return feature=='encounters'or feature=='followers'or feature=='catching'or feature=='townPokemon'end

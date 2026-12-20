@@ -2463,6 +2463,7 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
   elseif spr.hd then mesh,texture,grow=cardMesh(spr.hd,frame,mirror),spr.hd.image,spr.hd.unit -- world units per pixel (wilds/lib/gen3/presentation.lua)
    if not mesh then return end
   else mesh=cardMesh(spr,frame,mirror);if not mesh then return end end
+  if opts.scale and opts.scale~=1 then grow=(grow or 1)*opts.scale end
  end
  local yaw=solid and 0 or (cam.level>=6 and -cam.yaw or 0)
  local floor=M.groundAt(x+8,z+16-.001,opts.elevation)
@@ -2580,9 +2581,16 @@ local function actors(game,cam,draw)
   end
  end
  if cam.level~=6 and Player.isVisible() and not (flying and Fly.hidesPlayer()) then
+  -- the player's own Pokemon carries them over the water (Gen3SurfMount)
+  local Surf=V.require('Gen3SurfMount')
+  local mount,mx,mz,bob,scale,seat,pull=Surf.pose(V.require('Gen3Integration').worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
+  if mount then
+   actor(mount,mx,mz,Player.facing,Player.walkPhase(),Player.drawFlip(),
+    {mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull},cam,draw)
+  end
   actor(Sprites.playerGraphicsId(game),(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0,
    Player.facing,Player.walkPhase(),Player.drawFlip(),
-   {fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,lift=-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
+   {fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,lift=(mount and seat or 0)-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
  end
 end
 -- Drawing these never advances their timers or script state.

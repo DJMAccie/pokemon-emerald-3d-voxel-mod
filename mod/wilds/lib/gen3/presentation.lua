@@ -119,6 +119,52 @@ return function(mod,Actors,Sheets)
   if not gid then return Actors.front(species)end
   return water and overWater(nat,gid,lift)or gid
  end
+ -- Where the player sits on a Pokemon in the water, measured in its sprite. `back`: the height of the middle of the body
+ -- above the surface in the side view, without a fin or a spike that stands up from it. `deep`: how much higher that
+ -- same place is in the view from the front or the back, where the sheet shows the length of the body as height
+ -- (sheets.lua draws the model from 22 degrees above). `neck`: how far the head rises above the back.
+ local seats={}
+ local function seat(gid)
+  if seats[gid]~=nil then return seats[gid]or nil end
+  seats[gid]=false
+  local spr=Actors.sprites[gid];local w,h=spr.width,spr.height
+  local function tops(row)
+   local ok,data=pcall(function()return spr.image:newImageData(1,1,0,row*h,w,h)end);if not ok or not data then return end
+   local top,l,r={},w,0
+   for x=0,w-1 do for y=0,h-1 do
+    local _,_,_,a=data:getPixel(x,y)
+    if a>.5 then top[x]=h-y;l,r=math.min(l,x),math.max(r,x+1);break end
+   end end
+   data:release();if r>l then return top,l,r end
+  end
+  local side,l,r=tops(2);if not side then return end
+  local third=(r-l)/3
+  local mid,head={},0
+  for x=math.floor(l+third),math.ceil(r-third)-1 do mid[#mid+1]=side[x]or 0 end
+  for x=l,math.ceil(l+third)-1 do head=math.max(head,side[x]or 0)end -- the side view looks to the left
+  table.sort(mid);local back=mid[math.max(1,math.ceil(#mid*.35))]or 0
+  local _,fl,fr=tops(0)
+  local wide=fl and fr-fl or r-l
+  seats[gid]={back=back,deep=math.max(0,math.min(14,(r-l-wide)/2*math.sin(math.rad(22)))),neck=math.max(0,head-back)}
+  return seats[gid]
+ end
+ -- The Pokemon that carries the player over the water (lib/Gen3SurfMount): its sprite in the water whatever the option
+ -- `water_spawns` says, where the player sits on it (see `seat`), and its longest side. nil,true while it is on its way.
+ function P.mount(species,shiny)
+  species=tonumber(species);if not species then return end
+  local nat=Pokemon.national and Pokemon.national(species)or species
+  local lift=OVER_WATER[nat]
+  local gid,busy=fromModel(nat,shiny,lift)
+  if not gid then
+   if busy then return nil,true end
+   gid=fromIcon(species,nat)
+  end
+  if not gid then return end
+  local high=Actors.sprites[gid].high or 16
+  local sink=lift and-lift or math.max(2,math.floor(high*(SUNK[nat]or .3)+.5))
+  local wet=overWater(nat,gid,lift)
+  return wet,seat(wet)or{back=math.max(0,high-sink)*.6,deep=0,neck=0},Sheets.span(nat)
+ end
  local shader
  function P.apply(row,game)
   local gid=P.sprite(row.species,row.terrain,row.shiny);if not gid then return end
