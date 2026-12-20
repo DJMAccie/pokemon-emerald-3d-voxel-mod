@@ -22,6 +22,9 @@ M.PINE={
 function M.of(secondary,mid,collision,behavior,ground,surf)
  if not M.FAMILIES[secondary] then return nil end
  local cluster=M.CLUSTERS[secondary]
+ if secondary=='mossdeep' and (mid==0x2F0 or mid==0x2F1 or mid==0x2F8 or mid==0x2F9) then
+  return {kind='tree',root=mid==0x2F0,ground=ground,groundMid=0x19E,anchorX=16,anchorZ=31,art=cluster.art}
+ end
  if cluster and (cluster.roots[mid] or cluster.parts[mid]) then
   return {kind='tree',root=cluster.roots[mid] or false,ground=ground,groundMid=cluster.sand[mid] and 0x124 or nil,anchorX=16,anchorZ=31,art=cluster.art}
  end
@@ -50,6 +53,18 @@ function M.claim(cells)
    local foot=cells[c.cx..':'..(c.cy+1)]
    c.shape={kind='tree',ground=0x001,root=c.mid==0x1FC and foot and foot.mid==0x1F3,
     anchorX=16,anchorZ=28,art=V.require('Gen3EmeraldShapes').treeArt,artTipRows=1}
+  end
+  -- Staggered trees in shallows share diagonal quarters. The southern
+  -- quarter distinguishes these from the same corners on grass.
+  if c.secondary=='mossdeep' and (c.mid==0x324 or c.mid==0x325) then
+   local south=cells[c.cx..':'..(c.cy+1)]
+   if south and south.pair==c.pair then
+    if c.mid==0x325 and (south.mid==0x324 or south.mid==0x2F8) then
+     c.shape=M.of(c.secondary,0x2F0,nil,nil,c.shape.ground)
+    elseif c.mid==0x324 and (south.mid==0x325 or south.mid==0x2F9) then
+     c.shape=M.of(c.secondary,0x2F1,nil,nil,c.shape.ground)
+    end
+   end
   end
   -- The shared corner starts a second sand tree only beside its sand crown.
   if c.secondary=='mossdeep' and c.mid==0x356 and c.shape.kind=='tree' then
