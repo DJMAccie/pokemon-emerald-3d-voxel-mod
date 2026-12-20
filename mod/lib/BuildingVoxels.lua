@@ -180,6 +180,33 @@ local function model(name)
     end
    end
   end
+  -- Carry the hall under both launch towers. Keep the rounded rear corners and the original skyline.
+  if loaded[name] and name=='b064_mossdeepcity_spacecenter' then
+   local q=m.quads
+   for i=1,#q,10 do
+    if q[i+3]<80 then
+     for j=i+5,i+6 do if q[j]<=-41 then q[j]=q[j]-48 end end
+     -- Repeat five bays from the facade on each long side.
+     if q[i+3]>=46 and q[i]>=4 and q[i+5]==-89 then q[i+6]=-81 end
+     if q[i+3]>=46 and q[i]==1 and q[i+1]<24 and q[i+2]>8 then
+      local a,b=math.max(8,q[i+1]),math.min(24,q[i+2])
+      for z=-89,-25,16 do for f=4,5 do
+       local x=f==4 and 144 or 0
+       for _,v in ipairs({f,x,x,q[i+3],q[i+4],z+a,z+b,q[i+7],q[i+8],0})do q[#q+1]=v end
+      end end
+     end
+    elseif q[i]==3 and q[i+3]==80 and q[i+5]<-41 then
+     q[i+5],q[i+6]=q[i+5]-48,q[i+6]-48
+    end
+   end
+   local function lid(a,b,z0,z1,u,v)
+    for _,x in ipairs({3,a,b,80,80,z0,z1,u,v,0})do q[#q+1]=x end
+   end
+   lid(0,1,-89,-41,16,1);lid(1,3,-89,-41,63,12)
+   lid(3,141,-89,-41,8,98)
+   lid(141,143,-89,-41,63,12);lid(143,144,-89,-41,16,1)
+   lid(16,56,-95,-89,8,98);lid(86,122,-95,-89,8,98)
+  end
   -- Centre the round eaves on the walls and close the underside across each roof strip.
   if loaded[name] and name=='pacifidlog_hut' then
    local q,out=m.quads,{}
