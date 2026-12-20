@@ -43,6 +43,13 @@ local function stairBeside(c,cells)
  end
 end
 local function groundOf(c,cells)
+ -- A grass-backed cap spans a four-tile deck and a two-tile fascia.
+ -- In the middle there is no exposed ground to sample on either side.
+ for dz=1,6 do
+  local n=cells[c.cx..':'..(c.cy-dz)]
+  if not road(n) then break end
+  if n.mid==0x34C or (n.mid>=0x350 and n.mid<=0x353) then return 'grass' end
+ end
  -- Keep the landing dry through the two rows occupied by the deck fascia.
  for dz=0,2 do for dx=-5,5 do
   local n=cells[(c.cx+dx)..':'..(c.cy+dz)]
