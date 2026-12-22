@@ -926,6 +926,9 @@ local function build(req,cache,previous)
   if not c.blocks and not (c.column and c.column.indoor) and V.require('Gen3Blocks').DOOR_BEHAVIOR[c.behavior or -1] and uv then local u=uv;local function at(a,b)local function m(j)return u[1][j]*(1-a)*(1-b)+u[2][j]*a*(1-b)+u[3][j]*a*b+u[4][j]*(1-a)*b end;return {m(1),m(2)} end;uv={at(.3,.3),at(.7,.3),at(.7,.7),at(.3,.7)} end -- a cave threshold: the dark middle of its tile, not the grey step and pale foot row
   local ledgeUV=c.floor and (c.floor.ledge or c.floor.bareDrop) and not c.boundary and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or nil
   if ledgeUV and c.floor.ledge then uv=ledgeUV end
+  -- A rock cell under a building keeps the building's picture on its over layer. The model
+  -- already shows that picture, so the rock is drawn with its bottom layer only.
+  local underRoof=c.bldModel and (c.mass or shape.kind=='cliff' or shape.kind=='rock') and #b.v
   local column=c.column
   if c.mass and not c.blocks and not c.blocksSkip and not c.stageHidden and Mass.usable(c.mass,cells) then
    local first=#b.v+1
@@ -1978,6 +1981,7 @@ local function build(req,cache,previous)
   if shape.level then base=shape.level end
   -- Over-player art is in the 3D model: do not also paint it flat on the ground.
   local Cable=V.require('Gen3CableCar')
+  if underRoof then for q=underRoof,#b.v-4,4 do b.skipOver[#b.skipOver+1]=q end end
   if Cable.skipsOver(c) then for q=starts[1],#b.v-4,4 do b.skipOver[#b.skipOver+1]=q end end
   if shape.ashTop then b.skipOver[#b.skipOver+1]=starts[1] end
   if shape.lampTop and V.require('Gen3Lamp').isTop(c,cells) then b.skipOver[#b.skipOver+1]=starts[1] end
