@@ -2337,7 +2337,7 @@ local function build(req,cache,previous)
    local mesh=assert(R.newMesh(g.v,g.i));part.waters[#part.waters+1]={mesh=mesh,height=h};Budget.check()
   end
  end
- if not replay and not cam.battle and not req.budget and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and not M.OPEN_SKY[def.id] then
+ if not replay and not cam.battle and not req.budget and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and not openSky(def) then
   local far=V.require('Gen3FarSea').build(cells,req.game.data.maps,def.id,x0,z0,x1,z1,function(pair,mid)return groups[pair] and uvFor(groups[pair],mid)end)
   if far then far.mesh=R.newMesh(far.v,far.i);far.v,far.i=nil,nil;end
   cache.farSea=far
