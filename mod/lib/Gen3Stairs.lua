@@ -90,7 +90,12 @@ function M.pit(c,tex,solid,box,face,ox,oz)
    end
   end
  end
- local rim,dark=solid(mid,.6,.6),solid(mid,1.5,8.5)
+ local bx,by,bl=1.5,8.5,9 -- the dark of the pit is the darkest pixel of its own drawing
+ if c.ts and c.ts.imageData and c.ts.midToSlot[mid] then
+  local slot=c.ts.midToSlot[mid];local gx,gy=slot%c.ts.cols*16,math.floor(slot/c.ts.cols)*16
+  for y=3,12 do for x=2,13 do local r,g,b=c.ts.imageData:getPixel(gx+x,gy+y);if r+g+b<bl then bx,by,bl=x+.5,y+.5,r+g+b end end end
+ end
+ local rim,dark=solid(mid,.6,.6),solid(mid,bx,by)
  local bands={{0,-3,rim,.72},{-3,-7,rim,.5},{-7,-11,rim,.3},{-11,-24,dark,.9}}
  local function wall(x0,z0,x1,z1,k)
   for _,b in ipairs(bands)do face({{ox+x0,b[1],oz+z0},{ox+x1,b[1],oz+z1},{ox+x1,b[2],oz+z1},{ox+x0,b[2],oz+z0}},b[3],b[4]*k)end
@@ -103,8 +108,9 @@ function M.pit(c,tex,solid,box,face,ox,oz)
  end end end
  face({{ox,-24,oz},{ox+16,-24,oz},{ox+16,-24,oz+16},{ox,-24,oz+16}},dark,.8)
  local p=M.PIT[mid];local wood=solid(mid,p[1],p[2])
- box(4,-24,2.6,5.4,3,4,wood);box(10.6,-24,2.6,12,3,4,wood)
- for y=-22,1,4 do box(5.4,y,2.9,10.6,y+1.2,3.8,wood)end
+ -- its head stands two rungs out of the pit, so it reads as a ladder from every side
+ box(4,-24,2.6,5.4,9,4,wood);box(10.6,-24,2.6,12,9,4,wood)
+ for y=-22,6,4 do box(5.4,y,2.9,10.6,y+1.2,3.8,wood)end
 end
 function M.append(c,emit,uvFor)
  local tex,solid,box,face,ox,oz=builder(c,emit,uvFor)
