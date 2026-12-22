@@ -828,6 +828,7 @@ local function build(req,cache,previous)
   end
   V.require('Gen3Cave').settle(def,cells)
  end
+ V.require('Gen3Masonry').settle(cells)
  mark('settle')
  local masses=Mass.prepare(cells,Pairs.outdoor(def));Budget.check()
  M.massCount=#masses
@@ -961,6 +962,8 @@ local function build(req,cache,previous)
    plane(b.wv,b.wi,x,z,uvFor(ts,c.mass.shore),.05)
   elseif shape.kind=='deckFace' or shape.kind=='deckBack' or shape.kind=='deckMixed' or shape.kind=='deckFloor' or shape.kind=='deckEdge' or shape.kind=='deckHead' or shape.kind=='deckRamp' then
    if not c.stageHidden then Decks.append(def,c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,cells) end
+  elseif shape.kind=='masonry' then
+   if not c.stageHidden then V.require('Gen3Masonry').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
   elseif c.stairs or (shape.kind=='steps' and not flight) or shape.kind=='ladder' then
    if shape.kind=='ladder' and not shape.down then
     -- floor under a ladder: the floor tile beside it (a fixed mid is water in some cave tilesets)
@@ -2009,7 +2012,7 @@ local function build(req,cache,previous)
   if setBack and shape.kind~='deckFace' and shape.kind~='deckBack' and shape.kind~='deckEdge' and shape.kind~='deckHead' and shape.kind~='deckRamp' and not c.stageHidden then Decks.skirt(def,c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
   if c.pair=='general__fortree' and not c.stageHidden then V.require('Gen3Fortree').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,def and def.id=='EM_FORTREE_CITY') end
   local sl=c.slope
-  if sl and base==c.base then
+  if sl and base==c.base and shape.kind~='masonry' then
    local function off(px,pz)
     local u,w=math.max(0,math.min(1,(px-x)/16)),math.max(0,math.min(1,(pz-z)/16))
     return (sl[1]*(1-u)+sl[2]*u)*(1-w)+(sl[4]*(1-u)+sl[3]*u)*w
@@ -2042,7 +2045,8 @@ local function build(req,cache,previous)
     end
    end
   end
-  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and (shape.kind~='cliff' or c.pinnedStone) and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and not c.jumpSlope and Outdoor.ownsFaces(c)) then
+  if c.towerEdge then V.require('Gen3Masonry').outer(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
+  if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and shape.kind~='masonry' and (shape.kind~='cliff' or c.pinnedStone) and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and not c.jumpSlope and Outdoor.ownsFaces(c)) then
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
    local base=c.pinnedStone and c.base or ftree and (c.canopyBottom or base) or base
