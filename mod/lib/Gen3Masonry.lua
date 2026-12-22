@@ -44,15 +44,15 @@ local function tower(cells)
   c.towerEdge=e
  end end
 end
--- The outer wall below a floor cell on the edge; y is relative to the cell.
-function M.outer(c,quad,uvFor)
+-- The outer wall below a floor cell on the edge; T = height of its top.
+function M.outer(c,quad,uvFor,T)
  local uv=uvFor(c.ts,OUTER)
  if not uv then return end
  local x,z=c.cx*16,c.cy*16
  local d=c.mid==EDGE and 8 or 16
- if c.towerEdge[1] then quad({{x,0,z},{x,0,z+d},{x,-DROP,z+d},{x,-DROP,z}},uv,.8) end
- if c.towerEdge[2] then quad({{x+16,0,z+d},{x+16,0,z},{x+16,-DROP,z},{x+16,-DROP,z+d}},uv,.8) end
- if c.towerEdge[3] then quad({{x+16,0,z},{x,0,z},{x,-DROP,z},{x+16,-DROP,z}},uv,.7) end
+ if c.towerEdge[1] then quad({{x,T,z},{x,T,z+d},{x,-DROP,z+d},{x,-DROP,z}},uv,.8) end
+ if c.towerEdge[2] then quad({{x+16,T,z+d},{x+16,T,z},{x+16,-DROP,z},{x+16,-DROP,z+d}},uv,.8) end
+ if c.towerEdge[3] then quad({{x+16,T,z},{x,T,z},{x,-DROP,z},{x+16,-DROP,z}},uv,.7) end
 end
 function M.settle(cells)
  tower(cells);M.mouths(cells)
@@ -153,6 +153,7 @@ function M.append(c,cells,quad,uvFor)
  local b=c.base or 0
  local x,z,T,L=c.cx*16,c.cy*16,m.high-b,m.low-b
  local function uv(mid)return uvFor(c.ts,mid) end
+ if c.towerEdge then M.outer(c,quad,uvFor,p=='rim' and 0 or L) end
  if p=='rim' then
   local t,o=uv(c.mid),uv(OUTER)
   if not (t and o) then return end
@@ -220,8 +221,8 @@ function M.append(c,cells,quad,uvFor)
  -- outer sides and back
  for _,dx in ipairs({-1,1})do
   local q=at(cells,c.cx+dx,c.cy)
-  if not (q and q.masonry) and p~='door' then
-   local h=q and q.base and q.base-b or L
+  if not (q and q.masonry and q.masonry.p~='flight') and p~='door' then
+   local h=q and not q.masonry and q.base and q.base-b or L
    if h<T-.5 then side(dx,T,T-16,brick);if h<T-16.5 then side(dx,T-16,L,low) end end
   end
  end

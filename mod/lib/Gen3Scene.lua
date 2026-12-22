@@ -2102,7 +2102,7 @@ local function build(req,cache,previous)
     end
    end
   end
-  if c.towerEdge then V.require('Gen3Masonry').outer(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
+  if c.towerEdge then V.require('Gen3Masonry').outer(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,base) end
   if not setBack and shape.kind~='rail' and shape.kind~='octaHall' and shape.kind~='masonry' and (shape.kind~='cliff' or c.pinnedStone) and shape.kind~='caveWall' and shape.kind~='water' and shape.kind~='pier' and not c.stairs and shape.kind~='steps' and not shape.cyclingRoad and not flight and not (shape.kind=='ledge' and not c.jumpSlope and Outdoor.ownsFaces(c)) then
    local deck=isDeck(c)
    local ftree=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and shape.kind=='tree' and shape.canopy and not deck
