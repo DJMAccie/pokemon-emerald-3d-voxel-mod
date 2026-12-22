@@ -2115,7 +2115,8 @@ local function build(req,cache,previous)
    local base=c.pinnedStone and c.base or ftree and (c.canopyBottom or base) or base
    local dropMid=V.require('Gen3Cave').dropFloor(c)
    local uv=(c.pinnedStone or shape.exitRock or (dropMid and V.require('Gen3Blocks').grassTop(ts,dropMid))) and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or (dropMid and uvFor(ts,dropMid)) or uv
-   if not deck and (c.collision or 0)~=0 then
+   local inCave=V.require('Gen3Blocks').CAVE_TOP[c.pair] -- the last planks of a cave bridge lie on the rock
+   if not deck and (c.collision or 0)~=0 and not inCave then
     for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
      if n and (n.base or 0)==base and (isDeck(n) or (n.shape and n.shape.cyclingRoad=='deck')) then deck=true;break end
@@ -2125,11 +2126,12 @@ local function build(req,cache,previous)
    for _,d in ipairs({{-1,0},{1,0},{0,-1},{0,1}})do
     local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
     local inBand=n and n.civic and n.shape.kind=='cliff'
-    if n and (n.shape.kind~='cliff' or not n.blocks or n.pinnedStone or inBand) and n.shape.kind~='caveWall' and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
-     local low=n.flagSea and 0 or n.base or 0
+    local lowWall=n and n.shape.kind=='caveWall' and shape.kind=='flat' and (n.base or 0)<base-.25 -- a wall that ends below this floor leaves its side open
+    if n and (n.shape.kind~='cliff' or not n.blocks or n.pinnedStone or inBand) and (n.shape.kind~='caveWall' or lowWall) and n.shape.kind~='steps' and not n.stairs and not (ftree and n.shape.kind=='tree') then
+     local low=n.flagSea and 0 or lowWall and n.base-16 or n.base or 0
      if FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and n.shape.kind=='tree' and shape.kind~='tree' and n.cx>=0 and n.cy>=0
       and n.cx<def.midLayout.width and n.cy<def.midLayout.height then low=n.canopyBottom or 0 end
-     local uv=uv
+     local uv=(lowWall or inCave and not deck and (c.collision or 0)>7) and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      if n.civic then
       for k=1,8 do for _,sx in ipairs({-k,k})do
        local q=cells[(n.cx+sx)..':'..n.cy]
