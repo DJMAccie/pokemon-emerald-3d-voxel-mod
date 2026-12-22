@@ -60,6 +60,15 @@ function M.objectRocks(masses)
   end
  end
 end
+-- Straight cliff edges that the tile tables call floor, and the north rim 0x06C that can be walked on. Where the height
+-- drawing has a cliff arrow they are rock: as floor they lie half a course too low (a square pit in the edge).
+local EDGE={general__facility={[0x33B]=7,[0x33D]=7},general__fallarbor={[0x23A]=7,[0x242]=7}}
+function M.drawnEdge(c,def,x,y)
+ local e=EDGE[c.pair];local rim=c.primary=='general' and c.mid==0x06C and c.collision==0
+ if not (rim or e and e[c.mid]==c.collision) then return end
+ local p=PinData and PinData.of(def);local a=p and p.arrows and p.arrows[x..':'..y]
+ return a and not a.stairs and #a.dir==1 and {kind='cliff',height=32,ground=1,cap=c.mid,side=c.mid,rim=rim} or nil
+end
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)
@@ -88,7 +97,7 @@ function M.prepare(cells,regions,def)
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
   end
-  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (coast or c.collision==nil or c.collision==7) and not s.stones and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
+  if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (coast or s.rim or c.collision==nil or c.collision==7) and not s.stones and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
    local mine=c.boundary and true or false
    if not mine then
     for _,r in ipairs(regions)do

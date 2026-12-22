@@ -540,6 +540,7 @@ local function build(req,cache,previous)
      if p and p.cells and (p.arrows[k] or (p.cells[k] and (quarter or not p.objects[k]) and p[p.cells[k]][3]>0)) then
       c.shape={kind='cliff',coastalRidge=true,terrace=mid==0x170 and p.cells[k] and p[p.cells[k]][3]>=2}
      end
+    elseif not c.boundary and regionId and c.shape.kind=='flat' then c.shape=V.require('Gen3Blocks').drawnEdge(c,regionDef,rx,ry) or c.shape
     end
     if c.shape and (c.shape.kind=='obwall' or c.shape.kind=='partition' or c.shape.noFurniture) then c.noFurniture=true end
     cells[cx..':'..cy]=c
