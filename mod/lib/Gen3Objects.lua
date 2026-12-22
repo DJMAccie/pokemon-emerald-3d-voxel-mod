@@ -163,6 +163,7 @@ cutRaw=function(ts,mid,grounds,noPeel,byColour)
  local n=0;for _ in pairs(mask)do n=n+1 end
  return mask,n
 end
+local MOUND={[0x230]=true,[0x232]=true,[0x240]=true,[0x242]=true}
 local function overInk(ts,mid)
  if not (ts and ts.overImageData) then return 0 end
  local ox,oy=origin(ts,mid);if not ox then return 0 end
@@ -387,6 +388,8 @@ function M.prepare(cells,outdoor)
   for mid in pairs(votes)do order[#order+1]=mid end
   table.sort(order,function(a,b)if votes[a]~=votes[b] then return votes[a]>votes[b] end return a<b end)
   while #order>6 do order[#order]=nil end
+  -- The olive mound of Route 120 is drawn on plain grass. A path edge beside it is no ground of its picture: that cut notches in it.
+  if start.pair=='general__fortree' and MOUND[start.mid] and votes[0x001] then ground,order=0x001,{0x001} end
   local ts=start.ts
   local gc;for _,c in ipairs(list)do for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do local n=cells[key(c.cx+d[1],c.cy+d[2])];if n and n.mid==ground then gc=n end end end
   local isWater=(gc and gc.shape and gc.shape.kind=='water') or (start.shape.seaRock and true) or false
