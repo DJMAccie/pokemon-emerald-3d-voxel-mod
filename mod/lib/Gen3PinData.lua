@@ -186,6 +186,45 @@ local function ridgeNoses(p,l)
  end
  return noses
 end
+-- The 2x2 boulder drawings: tiles NW NE SW SE, the ground tile under the stone, the tileset pair they belong to.
+M.BOULDERS={
+ {0x083,0x084,0x08B,0x08C,ground=0x001},
+ {0x093,0x094,0x09B,0x09C,ground=0x071},
+ {0x06B,0x06D,0x07B,0x07D,ground=0x071},
+ {0x0A3,0x0A4,0x0AB,0x0AC,ground=0x121},
+ {0x0A3,0x082,0x0AB,0x0AC,ground=0x121},
+ {0x253,0x254,0x25B,0x25C,ground=0x241,pair='general__fallarbor'},
+ {0x26B,0x26D,0x273,0x275,ground=0x001,pair='general__lavaridge'},
+}
+-- The four together are always a loose boulder. Where the height drawing makes a ledge or a step of them they get object
+-- pins on the floor that most of the cells beside them have, and a slope beside them ends at that floor.
+local AWAY={{0,-1,'N','S'},{1,-1,'N','S'},{-1,0,'W','E'},{-1,1,'W','E'},{2,0,'E','W'},{2,1,'E','W'},{0,2,'S','N'},{1,2,'S','N'}}
+local function boulders(p,l)
+ local function mid(x,y)local c=l:cellAt(x,y);return c and c.mid end
+ for y=0,p.h-2 do for x=0,p.w-2 do for _,b in ipairs(M.BOULDERS)do
+  if mid(x,y)==b[1] and (not b.pair or b.pair==l.pair) and mid(x+1,y)==b[2] and mid(x,y+1)==b[3] and mid(x+1,y+1)==b[4]
+   and not (p.objects[x..':'..y] and p.objects[(x+1)..':'..(y+1)]) then
+   local count,floor,most,old={},nil,0,-9
+   for i=0,3 do local a=p.arrows[(x+i%2)..':'..(y+math.floor(i/2))];old=a and math.max(old,a.hi) or old end
+   for _,s in ipairs(AWAY)do
+    local k=(x+s[1])..':'..(y+s[2]);local a,z=p.arrows[k],p.cells[k]
+    local h=z and p[z][3] or a and (a.dir:find(s[3],1,true) and a.lo or a.dir==s[4] and a.hi<old and a.hi)
+    if h and h%1==0 then
+     count[h]=(count[h] or 0)+1
+     if count[h]>most then floor,most=h,count[h] end
+    end
+   end
+   if floor then
+    p[#p+1]={x,y,floor}
+    for i=0,3 do local k=(x+i%2)..':'..(y+math.floor(i/2));p.arrows[k]=nil;p.cells[k]=#p;p.objects[k]=true end
+    for _,s in ipairs(AWAY)do
+     local a=p.arrows[(x+s[1])..':'..(y+s[2])]
+     if a and a.dir:find(s[4],1,true) and a.lo<floor then a.hi=floor end
+    end
+   end
+  end
+ end end end
+end
 function M.of(def,fallback)
  local id,l=def.id or fallback,def.midLayout
  local t=swaps[id]
@@ -195,7 +234,7 @@ function M.of(def,fallback)
  local p=M.MAPS[id]
  if p and not p.cornersDone and l and l.cellAt then
   p.cornersDone=true
-  if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l);ridgeNoses(p,l) end
+  if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l);ridgeNoses(p,l);boulders(p,l) end
  end
  return p
 end

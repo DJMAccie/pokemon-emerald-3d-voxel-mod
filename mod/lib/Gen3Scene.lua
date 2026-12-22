@@ -546,9 +546,7 @@ local function build(req,cache,previous)
      local q,row=quarter,regionDef.midLayout:midAt(rx,ry+quarter[3])
      quarter=regionDef.midLayout:midAt(rx+q[1],ry)~=q[2] or (row~=q[4] and row~=q[5])
     end
-    if Reef.maps[regionId] and c.primary=='general' and Reef.tiles[mid] then
-     c.shape={kind='water',reef=true,level=0}
-    elseif not c.boundary and regionId and (pale or quarter or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
+    if not c.boundary and regionId and (pale or quarter or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
      or (pair=='general__rustboro' and (mid==0x175 or mid==0x17A))
      or (c.primary=='general' and mid==0x177)
      or (c.primary=='general' and (mid==0x172 or mid==0x174))
@@ -1507,9 +1505,7 @@ local function build(req,cache,previous)
    if not c.stageHidden then V.require('Gen3Cave').rock(c,function(v,t,shade,anchor)quad(anchor and b.pv or b.v,anchor and b.pi or b.i,v,t,shade,anchor)end,uvFor)end
   elseif c.pinnedStone then
    local owner=c.pinnedStone
-   local om=owner.stoneOrigin and owner.stoneOrigin[3] or owner.mid
-   local ground=(om==0x26B or om==0x083) and 0x001 or om==0x253 and 0x241 or om==0x0A3 and 0x121 or 0x071
-   plane(b.v,b.i,x,z,uvFor(ts,ground) or uv,c.base)
+   plane(b.v,b.i,x,z,uvFor(ts,owner.boulder[3].ground) or uv,c.base)
    if c==owner and not c.stageHidden then
     V.require('Gen3Blocks').stone(c,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)
    end

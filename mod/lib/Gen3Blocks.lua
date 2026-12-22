@@ -227,17 +227,28 @@ function M.looseStones(cells)
  -- A 2x2 boulder on four object pins owns its footprint even beside a higher
  -- terrace or straddling a load boundary (missing cells outside loaded bounds).
  local seen,checked={},{}
- local function stoneOrigin(c)
+ local function boulder(c)
   if not (c.floor and c.floor.object and c.primary=='general' and c.shape and c.shape.kind=='cliff' and c.collision==7 and not c.boundary) then return end
-  local m=c.mid
-  local bases=c.pair=='general__fallarbor' and {0x083,0x093,0x0A3,0x253} or c.pair=='general__lavaridge' and {0x083,0x093,0x0A3,0x26B} or {0x083,0x093,0x0A3}
-  for _,b in ipairs(bases)do
-   local d=m-b;if b==0x26B and (d==2 or d==10) then d=d-1 end
-   if d==0 then return b,c.cx,c.cy
-   elseif d==1 then return b,c.cx-1,c.cy
-   elseif d==8 then return b,c.cx,c.cy-1
-   elseif d==9 then return b,c.cx-1,c.cy-1 end
-  end
+  for _,b in ipairs(PinData and PinData.BOULDERS or {})do for i=1,4 do
+   if b[i]==c.mid and (not b.pair or b.pair==c.pair) then
+    local ox,oy=c.cx-(i-1)%2,c.cy-(i>2 and 1 or 0)
+    local id=key(ox,oy)..':'..b[1]..':'..b[2]
+    if not checked[id] then
+     checked[id]=true
+     local loaded,ok={},true
+     for j=1,4 do
+      local q=cells[key(ox+(j-1)%2,oy+(j>2 and 1 or 0))]
+      if not (c.ts and c.ts.midToSlot[b[j]]) then ok=false
+      elseif q then
+       ok=ok and q.ts==c.ts and q.mid==b[j] and q.floor and q.floor.object and q.base==c.base and not q.boundary
+        and not (q.prop or q.object or q.objectTop) and q.shape and q.shape.kind=='cliff' and q.collision==7
+       loaded[#loaded+1]=q
+      end
+     end
+     if ok then return b,ox,oy,loaded end
+    end
+   end
+  end end
  end
  -- Four pinned brown rock tiles are a boulder of their own, also right beside or below a ledge.
  for _,c in pairs(cells)do
@@ -273,32 +284,14 @@ function M.looseStones(cells)
      local f={};for k,v in pairs(q.floor or {})do f[k]=v end;f.height=f.height and f.height+lo-q.base
      seen[q]=true;q.floor=f;q.base=lo;q.looseStone=true;q.pinnedStone=c;q.floorHigh=nil
     end
-    if lo then c.stoneOrigin={x,y,0x083} end
+    if lo then c.boulder={x,y,PinData.BOULDERS[1]} end
    end
   end
   if not seen[c] then
-   local baseMid,ox,oy=stoneOrigin(c)
-   if baseMid then
-    local okey=key(ox,oy)
-    if not checked[okey] then
-     checked[okey]=true
-     local loaded,ok={},true
-     for i=1,4 do
-      local em=baseMid+(i>2 and 8 or 0)+(i-1)%2*(baseMid==0x26B and 2 or 1)
-      if not (c.ts and c.ts.midToSlot[em]) then ok=false;break end
-      local q=cells[key(ox+(i-1)%2,oy+(i>2 and 1 or 0))]
-      if not q then
-      elseif q.ts==c.ts and q.mid==em and q.floor and q.floor.object and q.base==c.base and not q.boundary
-       and not (q.prop or q.object or q.objectTop) and q.shape and q.shape.kind=='cliff' and q.collision==7 then
-       loaded[#loaded+1]=q
-      else ok=false;break end
-     end
-     if ok and #loaded>0 then
-      local owner=loaded[1]
-      if owner.cx~=ox or owner.cy~=oy then owner.stoneOrigin={ox,oy,baseMid} end
-      for _,q in ipairs(loaded)do seen[q]=true;q.looseStone=true;q.pinnedStone=owner;q.floorHigh=nil end
-     end
-    end
+   local b,ox,oy,loaded=boulder(c)
+   if b then
+    for _,q in ipairs(loaded)do seen[q]=true;q.looseStone=true;q.pinnedStone=loaded[1];q.floorHigh=nil end
+    loaded[1].boulder={ox,oy,b}
    end
   end
  end
@@ -344,8 +337,7 @@ end
 -- back. The back is short because the floor behind the peak is in the upper tiles.
 local REACH_X,REACH_FRONT,REACH_BACK=12,12,8
 function M.stone(c,emit,uvFor)
- local o=c.stoneOrigin
- local cx,cy,mid=o and o[1] or c.cx,o and o[2] or c.cy,o and o[3] or c.mid
+ local cx,cy,art=unpack(c.boulder)
  local x,z=cx*16+16,cy*16+16
  local phase=(cx*7+cy*11)%13
  local rise=.98+.04*math.cos(phase)
@@ -359,7 +351,7 @@ function M.stone(c,emit,uvFor)
   local quarter=math.floor(i/4) -- 0 south-east, 1 south-west, 2 north-west, 3 north-east
   local east,south=quarter==0 or quarter==3,quarter<2
   local function tex(j,t,south)
-   local tile=uvFor(c.ts,mid+(east and (mid==0x26B and 2 or 1) or 0)+(south and 8 or 0))
+   local tile=uvFor(c.ts,art[(south and 3 or 1)+(east and 1 or 0)])
    local a=j*math.pi/8
    local u=math.cos(a)*t[3]*REACH_X+(east and 0 or 16)
    local v=south and math.abs(math.sin(a))*t[3]*REACH_FRONT or 16+math.sin(a)*t[3]*REACH_BACK

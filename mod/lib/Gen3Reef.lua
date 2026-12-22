@@ -1,9 +1,7 @@
--- Brown coastal ridges in the General tileset. Work in map pixels so a ridge
+-- Loose boulders and low reefs in the sea. Work in map pixels so a stone
 -- crossing a metatile edge has the same height on both sides of the seam.
 local V=...
-local M={maps={EM_ROUTE104=true,EM_ROUTE105=true,EM_ROUTE106=true},tiles={}}
-for _,id in ipairs({0x172,0x173,0x174,0x175,0x176,0x179,0x17A,0x17B,0x17C,0x17D,0x17E,
- 0x180,0x181,0x182,0x184,0x188,0x189,0x18A,0x190,0x191,0x192,0x198,0x199,0x19A})do M.tiles[id]=true end
+local M={}
 -- The same grey boulder quadrants are drawn against sea, sand and cliff.
 -- Keep each tile's native background at the waterline.
 local grey={}
