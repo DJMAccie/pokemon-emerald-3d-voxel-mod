@@ -74,7 +74,7 @@ send_cmd(){
 }
 
 cmd_start(){
-  local out files pid start_ts
+  local out files pid start_ts first_ts
   out=$(abs_dir "${1:?missing outdir}")
   files=${2:-}
   if is_running "$out"; then
@@ -106,7 +106,7 @@ cmd_start(){
   pid=$!
   echo "$pid" > "$out/live.pid"
 
-  start_ts=$(date +%s)
+  start_ts=$(date +%s); first_ts=$start_ts
   while [ ! -f "$out/ready" ]; do
     if ! alive "$pid"; then
       echo "error live game failed to start:" >&2
@@ -115,6 +115,8 @@ cmd_start(){
       rm -f "$out/live.pid"
       return 1
     fi
+    # the wait for a free game copy (no run.log yet) does not count as boot time
+    [ "$out/run.log" -nt "$out/live.files" ] || [ $(( $(date +%s) - first_ts )) -ge 1800 ] || start_ts=$(date +%s)
     if [ $(( $(date +%s) - start_ts )) -ge 180 ]; then
       echo "error timed out waiting for live game boot (180s)" >&2
       kill "$pid" 2>/dev/null || true
