@@ -454,7 +454,7 @@ function M.forMap(map)
   for x=0,w-1 do passage(1,x,0,x);passage(3,x,h-1,x)end
   for y=0,h-1 do passage(4,0,y,y);passage(2,w-1,y,y)end
  end
- if p.cave and tonumber(def.mapType)==4 then
+ if p.cave then -- secret bases (map type 9) too: the art has rock there, no checkered wall
   local c=surroundColour(def) or {themes.cave[3][1]*.25,themes.cave[3][2]*.25,themes.cave[3][3]*.25}
   p.surround=surroundTexture(c)
  end
