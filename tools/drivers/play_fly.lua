@@ -9,6 +9,7 @@ return function(game,env)
  local Pk,Party=require('src.core.game3.pokemon'),require('src.core.game3.party')
  Day.hours=function()return tonumber(a.hour)or 13 end
  require('src.core.game3.scripting.space').runOnFrame=function()end
+ if a.clean then require('src.ui.game3.map_name_popup').draw=function()end;env.lib('TourMode').overlay=function()end end -- for the site; until the worker restarts
  local from,to=assert(Field.flyDestination(a.from)),assert(Field.flyDestination(a.to))
  for nat in a.mons:gmatch('%d+')do
   nat=tonumber(nat)

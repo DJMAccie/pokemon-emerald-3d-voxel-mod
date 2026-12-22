@@ -28,7 +28,7 @@ return function(game)
   or identity:match('^pokemon%-love2d%-rseqa%-p%d+$')),
   'refusing a non-QA identity: ' .. tostring(identity))
 
- local SHOT_W, SHOT_H = 1280, 720
+ local SHOT_W, SHOT_H = tonumber(os.getenv('EM_SHOT_W')) or 1280, tonumber(os.getenv('EM_SHOT_H')) or 720 -- 1920x1080 for the site
  local captureMode = os.getenv('EM_POWER_CAPTURE') or 'canvas'
  local hideMode = os.getenv('EM_POWER_HIDE') or 'hide' -- 'hide' | 'offscreen' | 'none'
 
