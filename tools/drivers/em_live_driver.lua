@@ -287,6 +287,11 @@ return function(game)
    if mapChanged then
     local settle = cmd.wait and tonumber(cmd.wait) or 80
     waitForScene(wantMap, 900, settle)
+    -- several of these games run next to each other: give the memory of the previous map back at once
+    local kb, tex = collectgarbage('count'), love.graphics.getStats().texturememory
+    collectgarbage(); collectgarbage()
+    print(string.format('[EM LIVE] gc lua %.0f -> %.0f MB, textures %.0f -> %.0f MB', kb / 1024, collectgarbage('count') / 1024,
+     tex / 1048576, love.graphics.getStats().texturememory / 1048576))
    elseif posChanged or levelChanged or yawChanged or hourChanged then
     local settle = cmd.wait and tonumber(cmd.wait) or 4
     waitForScene(state.map, 120, settle)
