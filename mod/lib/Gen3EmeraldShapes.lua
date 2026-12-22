@@ -460,13 +460,14 @@ function M.of(primary,secondary,mid,behavior,collision)
   if mid==0x130 then return {kind='flat',reviewedSurface=true,groundMid=0x001} end
   if G.roof[mid] then return {kind='roof',ground=ground,roofType='front'} end
   if G.wall[mid] then return {kind='wall',ground=ground} end
-  local t=tree(G,mid,ground);if t then return t end
+  -- The trees of the general tileset are drawn on grass, whatever floor the town has.
+  local t=tree(G,mid,G.grass);if t then return t end
   if G.canopyTree[mid] then
-   if collision==BLOCKED then return {kind='tree',root=true,canopy=true,ground=ground,anchorX=8,anchorZ=8,art={{mid}}} end
+   if collision==BLOCKED then return {kind='tree',root=true,canopy=true,ground=G.grass,anchorX=8,anchorZ=8,art={{mid}}} end
    return {kind='flat',reviewedSurface=true}
   end
-  if G.narrowTreeRoot[mid] then return {kind='tree',root=true,ground=ground,anchorX=8,anchorZ=12,art={{G.narrowTreeRoot[mid]},{mid}}} end
-  if G.narrowTreeTop[mid] then return {kind='tree',root=false,ground=ground} end
+  if G.narrowTreeRoot[mid] then return {kind='tree',root=true,ground=G.grass,anchorX=8,anchorZ=12,art={{G.narrowTreeRoot[mid]},{mid}}} end
+  if G.narrowTreeTop[mid] then return {kind='tree',root=false,ground=G.grass} end
   if G.treeOverhang[mid] then return {kind='flat',reviewedSurface=true,groundMid=G.grass} end
   if G.treeOverhangGrass[mid] then return {kind='grass',ground=ground,groundMid=G.grass,height=4} end
   if G.flowers[mid] then return {kind='flowers',ground=G.grass,height=6} end
