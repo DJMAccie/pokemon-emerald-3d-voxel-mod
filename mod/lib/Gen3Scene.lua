@@ -543,6 +543,9 @@ local function build(req,cache,previous)
      local k=rx..':'..ry
      if p and p.cells and (p.arrows[k] or (p.cells[k] and (quarter or not p.objects[k]) and p[p.cells[k]][3]>0)) then
       c.shape={kind='cliff',coastalRidge=true,terrace=mid==0x170 and p.cells[k] and p[p.cells[k]][3]>=2}
+     elseif quarter and p and (mid==0x17D or mid==0x17E) and regionDef.midLayout:midAt(rx+QUARTER[mid][1],ry) then
+      -- Without height it is only the painted foot of the cliff corner beside it: open sea, no lump.
+      c.mid=0x170;c.shape=Shapes.of(spec.primary,spec.secondary,0x170,(require('src.core.game3.scripting.interaction_scripts').behaviors[pair] or {})[0x170],0)
      end
     elseif not c.boundary and regionId and c.shape.kind=='flat' then c.shape=V.require('Gen3Blocks').drawnEdge(c,regionDef,rx,ry) or c.shape
     end
