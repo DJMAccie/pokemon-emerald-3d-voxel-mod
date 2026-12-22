@@ -542,6 +542,8 @@ local function build(req,cache,previous)
      end
     elseif not c.boundary and regionId and c.shape.kind=='flat' then c.shape=V.require('Gen3Blocks').drawnEdge(c,regionDef,rx,ry) or c.shape
     end
+    -- The walkable inner corner of the white crater shows its shaded side: the terrace top itself is plain white.
+    if pair=='general__mossdeep' and mid==0x2A5 and c.shape.kind=='flat' then c.shape={kind='flat',reviewedSurface=true,groundMid=0x2B1} end
     if c.shape and (c.shape.kind=='obwall' or c.shape.kind=='partition' or c.shape.noFurniture) then c.noFurniture=true end
     cells[cx..':'..cy]=c
     signature[#signature+1]=pair..'/'..mid..'/'..tostring(collision)..(biome or '')

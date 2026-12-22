@@ -1179,8 +1179,10 @@ local function cliffArt(c)
  if c.pair=='general__sootopolis' and (c.shape.kind=='cliff' or c.shape.kind=='rock') and m>=0x2CD and m<=0x2FD then
   return 0x2D9,0x2E1
  end
+ -- The pit in the white crater has dark green walls.
+ if c.pair=='general__mossdeep' and (m==0x344 or m==0x34B or (m>=0x34D and m<=0x351)) then return 0x2B1,0x344 end
  if c.pair=='general__mossdeep' and (c.shape.kind=='cliff' or c.shape.kind=='rock')
-   and ((m>=0x2A8 and m<=0x2BA) or (m>=0x338 and m<=0x33A) or (m>=0x340 and m<=0x34F)) then
+   and (m==0x2A4 or m==0x352 or (m>=0x2A8 and m<=0x2BA) or (m>=0x338 and m<=0x33A) or (m>=0x340 and m<=0x34F)) then
   return 0x2B1,0x349
  end
  if c.pair=='general__lavaridge' and RED_CLIFF[m] then return 0x271,0x27A,0x30F end
@@ -1240,7 +1242,8 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
  local cap,wall,alt=cliffArt(c)
  -- The general cliff's west slope and the shaded sides of a sea rock are drawn over a dark backing, never a cave opening.
  local west=c.primary=='general' and c.shape.kind=='cliff' and (c.mid==0x0EE or c.mid==0x0EF or c.mid==0x166 or c.mid==0x167 or c.mid==0x16E or c.mid==0x16F)
- local special=c.doorArch or lightSpot(c) or (not west and c.ts and darkHole(c.ts,c.mid))
+ local rim=c.pair=='general__mossdeep' and c.mid==0x352 -- the white rim of the crater pit, drawn over the dark of the pit
+ local special=c.doorArch or lightSpot(c) or (not west and not rim and c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
   -- Alternate clean centre motifs and mirror horizontally across columns to break wide-terrace repetition.
   if alt and (c.cx*7+c.cy*13)%11<4 then wall=alt end
