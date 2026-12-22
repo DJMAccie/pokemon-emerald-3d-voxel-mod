@@ -32,6 +32,7 @@ local TreeStyle=V.require('TreePresentation')
 local Standing=V.require('Gen3Objects')
 local Landmarks=V.require('LandmarkModels')
 local Legends=V.require('Gen3Legends')
+local Bodies=V.require('Gen3FieldModels')
 local RockSprites=V.require('Gen3RockSprites')
 local Canopy=V.require('Gen3Canopy')
 local Decks=V.require('Gen3Decks')
@@ -2701,8 +2702,22 @@ local function cardMesh(spr,frame,mirror)
  return mesh
 end
 M.cardMesh=cardMesh
+-- The floor under an actor (`deep`: how far down its tile it stands) and how far a deck map moves it back.
+local function standing(x,z,deep,elevation)
+ local floor=M.groundAt(x+8,z+deep-.001,elevation)
+ local setBack=(M.sceneDef and Decks.MAPS[M.sceneDef.id or '']) and floor or 0
+ local contact=cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]
+ if contact and contact.prop then floor=contact.prop.groundHeight or floor end
+ return floor+Furniture.flightHeight(cache.cells,x+8,z+8),setBack
+end
 local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  if not (cache.cells and cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]) then return end
+ local body=Bodies.has(gid,opts.who,draw)
+ if draw==Bodies.collect and body then
+  local floor,setBack=standing(x,z,8,opts.elevation)
+  Bodies.add(body,gid,opts.who,x+8,floor,z+8+setBack+(opts.depthOffset or 0),opts.lift or 0,facing)
+ end
+ if body or draw==Bodies.collect then return end
  local spr=Sprites.getDraw(gid);if not spr then return end
  if M.FLAT_GFX[tonumber(gid) or -1] then
   if draw==Shadow.draw or reflectPlane then return end
@@ -2740,11 +2755,7 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
   if opts.scale and opts.scale~=1 then grow=(grow or 1)*opts.scale end
  end
  local yaw=solid and 0 or (cam.level>=6 and -cam.yaw or 0)
- local floor=M.groundAt(x+8,z+16-.001,opts.elevation)
- local setBack=(M.sceneDef and Decks.MAPS[M.sceneDef.id or '']) and floor or 0
- local contact=cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]
- if contact and contact.prop then floor=contact.prop.groundHeight or floor end
- floor=floor+Furniture.flightHeight(cache.cells,x+8,z+8)
+ local floor,setBack=standing(x,z,16,opts.elevation)
  local height=floor+(opts.lift or 0)
  if draw~=Shadow.draw and not reflectPlane and not opts.again and (opts.depthOffset or 0)==0 then
   V.require("ActorContact").draw(x+8,z+16+setBack-(solid and Landmarks.SCALE[tonumber(gid) or 0] and 8 or 0),floor,height-floor,spr.width*(solid and Landmarks.SCALE[tonumber(gid) or 0] or 1))
@@ -2870,7 +2881,7 @@ local function actors(game,cam,draw)
   local support,depthOffset=Furniture.support(cache.cells,gid,eo.px or eo.cellX*16,eo.py or eo.cellY*16,not eo.moving)
   actor(gid,(eo.px or eo.cellX*16)+(eo.raiseX or 0),eo.py or eo.cellY*16,
    eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,
-   {mon=eo.mon and true or nil,bow=(eo.bowFrames or 0)>0 or eo.raiseHand,elevation=eo.elevation,frame=eo.customFrame,upright=tonumber(gid)==92 or tonumber(gid)==94,depthOffset=depthOffset or 0,lift=support-(eo.raiseY or 0)},cam,draw)
+   {who=eo,mon=eo.mon and true or nil,bow=(eo.bowFrames or 0)>0 or eo.raiseHand,elevation=eo.elevation,frame=eo.customFrame,upright=tonumber(gid)==92 or tonumber(gid)==94,depthOffset=depthOffset or 0,lift=support-(eo.raiseY or 0)},cam,draw)
  end end
  -- Connected maps use the engine's ghost snapshots; never advance those actors here.
  local Ghosts=require('src.core.game3.ghosts')
@@ -3120,6 +3131,8 @@ function M.draw(game,vw,vh,cam)
  if atmosphere.kind(atmosphereMap)=="forest" then V.require("DayNight").applyRig(false) end
  R.orbitGround=M.groundAt(cx,cz-camBack+8-.001,Player.elevation)
  R.viewProjection(cx,cz,vw,vh)
+ Bodies.begin(background.outdoors)
+ if built and not (plate or cam.battle or cam.replay)then actors(game,cam,Bodies.collect)end
  savedCanvas=love.graphics.getCanvas();love.graphics.push('all');saved=true
  if not plate and built and Shadow.begin(cx,cz,vw,vh) then
   local room=not cam.battle and Interior.forMap(def,3) or nil
@@ -3127,7 +3140,7 @@ function M.draw(game,vw,vh,cam)
   terrain(Shadow.draw)
   for _,d in ipairs(waterMeshes())do Shadow.draw(d[1],d[2])end
   if not cam.battle then
-   Legends.drawShadows()
+   Legends.drawShadows();Bodies.drawShadows()
    Shadow.sprites(true);actors(game,cam,Shadow.draw);Shadow.sprites(false)
   end
   Shadow.finish('firered')
@@ -3185,6 +3198,7 @@ function M.draw(game,vw,vh,cam)
     reflectPlane=h
     local ok,err=pcall(actors,game,cam,R.draw)
     reflectPlane=nil
+    Bodies.reflect(h)
     if not ok then error(err,0)end
    end)
   end

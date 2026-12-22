@@ -37,10 +37,22 @@ return function(mod,Actors,Sheets)
   love.graphics.pop()
   return ok and c or nil
  end
+ -- What the 3D world shows instead of a sprite (lib/Gen3FieldModels), by graphics id: see Sheets.model, and
+ -- `sunk` = the part under the water, `raise` = units above it, `cut` = units that the grass hides, `hovers` = the
+ -- wings stay above the ground.
+ local bodies,blanks={},{}
+ local function body(gid,from,more)
+  if bodies[gid]or not from then return end
+  local b={};for k,v in pairs(from)do b[k]=v end;for k,v in pairs(more or{})do b[k]=v end
+  b.hovers=OVER_WATER[b.nat]~=nil
+  bodies[gid]=b
+ end
+ function P.model(gid)return bodies[gid]end
  -- The sprite of the mod made from the 3D model (sheets.lua); nil,true while it is on its way.
  local function fromModel(nat,shiny,flying)
   local sheet,busy=Sheets.get(nat,shiny,nil,flying);if not sheet then return nil,busy end
   cache[sheet]=cache[sheet]or pair(sheet.image,sheet.hd,Sheets.PAD,sheet.high)
+  body(cache[sheet],Sheets.model(nat,shiny,flying))
   return cache[sheet]
  end
  -- No 3D model (no Stadium 2 or Colosseum): the icon of the Pokemon menu, as large as the Pokemon is.
@@ -71,6 +83,7 @@ return function(mod,Actors,Sheets)
  end
  -- The same Pokemon in the water (the body sinks, with a light line where it meets the surface) or above it.
  local foam
+ local function wet(nat,lift)return lift and{raise=lift}or{sunk=SUNK[nat]or .3}end
  local function overWater(nat,gid,lift)
   local key='water:'..gid;if cache[key]then return cache[key]end
   local land=Actors.sprites[gid];local pad=land.groundPadding
@@ -91,16 +104,17 @@ return function(mod,Actors,Sheets)
   end
   local image,hd=bake(land,1),bake(land.hd,n)
   if not (image and hd)then return gid end
-  cache[key]=pair(image,hd,0,nil,n);return cache[key]
+  cache[key]=pair(image,hd,0,nil,n);body(cache[key],bodies[gid],wet(nat,lift));return cache[key]
  end
- -- Nothing to see yet: the sheet is on its way.
- local function blank()
-  if not cache.blank then
-   nextId=nextId+1;cache.blank=nextId;Actors.sprite(nextId,love.graphics.newCanvas(16,16*9),16,16,9,0)
+ -- Nothing to see yet: the sheet is on its way. One id for every look, because the model can be ready before it.
+ local function blank(key)
+  key='blank:'..(key or'')
+  if not cache[key]then
+   nextId=nextId+1;cache[key]=nextId;blanks[nextId]=true;Actors.sprite(nextId,love.graphics.newCanvas(16,16*9),16,16,9,0)
   end
-  return cache.blank
+  return cache[key]
  end
- function P.ready(gid)return gid~=nil and gid~=cache.blank end
+ function P.ready(gid)return gid~=nil and not blanks[gid]end
  -- Does this Pokemon show the sheet with its wings out when it is over water?
  function P.flies(nat)return OVER_WATER[nat]~=nil end
  -- `flying`: the sprite for a bird in the sky (wings out, sheets.lua)
@@ -113,7 +127,10 @@ return function(mod,Actors,Sheets)
   local lift=water and OVER_WATER[nat]
   local gid,busy=fromModel(nat,shiny,flying or lift)
   if not gid then
-   if busy then return blank()end
+   if busy then
+    local from=Sheets.model(nat,shiny,flying or lift);if not from then return blank()end
+    gid=blank(from.name..(water and lift or water and'wet'or''));body(gid,from,water and wet(nat,lift));return gid
+   end
    gid=fromIcon(species,nat)
   end
   if not gid then return Actors.front(species)end
@@ -181,8 +198,9 @@ return function(mod,Actors,Sheets)
    local nat=Pokemon.national and Pokemon.national(row.species)
    if nat and unique[nat] then row.legendDex=nat end
   end
+  if blanks[gid]and(hidden or silhouette or alpha~=1)then gid=blank()end
   local key=gid..':'..tostring(hidden)..':'..tostring(silhouette)..':'..alpha..':'..cut
-  if gid==cache.blank or not (hidden or silhouette)and alpha==1 and cut==0 and Actors.sprites[gid].frameCount==9 then cache[key]=gid end
+  if blanks[gid]or not (hidden or silhouette)and alpha==1 and cut==0 and Actors.sprites[gid].frameCount==9 then cache[key]=gid end
   if not cache[key]then
    local source=Actors.sprites[gid]
    -- `unit` = pixels per unit of the world
@@ -220,6 +238,7 @@ return function(mod,Actors,Sheets)
     if made.hd then made.hd.unit=source.hd.unit end
    end
    cache[key]=id or gid
+   if cut>0 and not (hidden or silhouette)and alpha==1 then body(cache[key],bodies[gid],{cut=cut})end
   end
   row.graphicsId=cache[key]
  end

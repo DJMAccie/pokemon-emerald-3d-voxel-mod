@@ -2,6 +2,7 @@
 local V=...
 local R,Shadow,Mat=V.require('Voxel3D'),V.require('ShadowMap'),V.require('Mat4')
 local Pixels=V.require('Gen3LegendPixels')
+local Field=V.require('Gen3FieldModels')
 local M={}
 -- Emerald's resolved object graphics IDs include the still, sleeping and side-view story poses.
 local events={
@@ -25,7 +26,7 @@ local function release(a)
 end
 function M.release()
  for row,a in pairs(actors)do release(a);actors[row]=nil end
- Pixels.release()
+ Pixels.release();Field.release()
 end
 function M.update(dt)
  clock=clock+math.max(0,dt or 0)
@@ -160,7 +161,10 @@ function M.veil(ex,ey,ez,x,y,z)
  dx,dz=dx/len,dz/len
  local best=0
  local function unit(v)return math.max(0,math.min(1,v))end
- for _,a in pairs(actors)do if a.drawn then
+ local bodies={}
+ for _,a in pairs(actors)do if a.drawn then bodies[#bodies+1]=a end end
+ for _,a in ipairs(Field.list)do if a.drawn and a.large then bodies[#bodies+1]=a end end
+ for _,a in ipairs(bodies)do
   local ax,az=a.x-x,a.z-z
   local along,side=ax*dx+az*dz,math.abs(ax*dz-az*dx)
   local radius=math.max(10,a.width*.4)
@@ -171,7 +175,7 @@ function M.veil(ex,ey,ez,x,y,z)
     best=math.max(best,unit(along/8)*unit((radius-side)/8)*unit((base+a.height-ray)/8)*unit((ray-base+8)/8))
    end
   end
- end end
+ end
  return best*M.VEIL
 end
 function M.replaced(row,shadow)
@@ -204,20 +208,25 @@ local function draw(a)
  return true
 end
 local function render()
+ local all=false
  for _,a in pairs(actors)do if a.instance then
+  all=true
   local ok,drawn=pcall(draw,a)
   a.drawn=ok and drawn
   if not a.drawn then failed(a)end
  end end
+ local areas=Field.render()
+ return not all and areas or nil
 end
 function M.draw()
- local ready=false
+ local ready=#Field.list>0
  for _,a in pairs(actors)do if a.instance then ready=true;break end end
- if not ready then Pixels.release();return end
+ if not ready then if not Field.on then Pixels.release()end;return end
  if not Pixels.draw(render)then render()end
  for _,a in pairs(actors)do if a.drawn then
   V.require('ActorContact').draw(a.x,a.z,a.ground,a.lift,a.width)
  end end
+ Field.contacts()
 end
 -- Extend the player's sharp band to the head and feet of visible models. A tall
 -- bird can reach well into the part of the frame normally treated as scenery.

@@ -66,8 +66,10 @@ return function(mod)
  -- The sheet of one Pokemon; or nil,true while it is being made; or nil when there is no model (yet): it asks again
  -- after 5 to 40 seconds, because the models can still be on their way.
  -- `flying`: the sheet for the air.
+ M.soon={} -- whose models lib/Gen3FieldModels makes when it has nothing else to do
  function M.get(nat,shiny,later,flying)
   if not (Sizes[nat]and able())then return end
+  if later then M.soon[#M.soon+1]={nat,shiny,flying}end
   local name=('%03d-%s%s'):format(nat,shiny and hasShiny(nat)and'shiny'or'normal',flying and FLIGHTS[nat]and'-fly'or'')
   local sheet=sheets[name]
   if type(sheet)=='table'then return sheet end
@@ -80,8 +82,22 @@ return function(mod)
   sheets[name]='busy';table.insert(queue,missing[name]and #queue+1 or 1,name)
   return nil,not missing[name]
  end
+ -- The same Pokemon as a moving model in the world (lib/Gen3FieldModels): its pack, size, clip and how far it leans forward.
+ local models={}
+ function M.model(nat,shiny,flying)
+  if not Sizes[nat]then return end
+  local flight,stand=flying and FLIGHTS[nat],STANDS[nat]
+  local variant=shiny and hasShiny(nat)and'shiny'or'normal'
+  local name=('%03d-%s%s'):format(nat,variant,flight and'-fly'or'')
+  if not models[name]then
+   local clip=flight and flight[1]and{anim=flight[1],beat={flight[3],flight[4]}}or not flight and stand and{anim=stand[1],beat={stand[2],stand[4]},least=2}or nil
+   models[name]={name=name,nat=nat,variant=variant,scale=Sizes[nat][1],clip=clip,dive=flight and flight[5]}
+  end
+  return models[name]
+ end
  -- The player is somewhere else now: what was asked for `later` is not needed any more.
  function M.forget()
+  M.soon={}
   for i=#queue,1,-1 do if sheets[queue[i]]=='later'then sheets[queue[i]]=nil;table.remove(queue,i)end end
  end
  local told={}

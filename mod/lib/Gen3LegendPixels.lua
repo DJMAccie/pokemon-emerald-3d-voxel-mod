@@ -53,7 +53,7 @@ local function paint(render,w,h,step)
  g.origin()
  g.setScissor()
  g.setColor(1,1,1,1)
- render()
+ local areas=render() -- nil = the whole picture
  -- Restore the world's colour and depth targets before compositing.
  g.pop()
  g.push('all')
@@ -63,7 +63,7 @@ local function paint(render,w,h,step)
  g.setDepthMode('lequal',true)
  g.setBlendMode('replace','premultiplied')
  g.setColor(1,1,1,1)
- g.draw(colour,0,0,0,w/cw,h/ch)
+ for _,a in ipairs(areas or{{0,0,w,h}})do g.setScissor(unpack(a));g.draw(colour,0,0,0,w/cw,h/ch)end
 end
 function M.draw(render)
  if disabled or not (R.depthReadable and R.depthReadable())then return false end
