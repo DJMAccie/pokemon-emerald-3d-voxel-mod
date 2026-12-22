@@ -22,7 +22,18 @@ local floorDetails={
  general__meteor_falls={[0x23C]=0x201,[0x23D]=0x201,[0x23E]=0x201,[0x23F]=0x201},
  general__pacifidlog={[0x271]=0x279,[0x28B]=0x279},
  general__underwater={[0x250]=0x216,[0x256]=0x216,[0x289]=0x2A9,[0x282]=0x2A9},
+ general__lavaridge={[0x2FE]='upper',[0x303]='upper',[0x300]='both',[0x301]='both',[0x302]='both',[0x2FF]='lower'},
 }
+-- The round steps of Jagged Pass lie over two tiles: from row 8 to row 2 of the tile below, {first,last pixel}.
+local ROUND_STEP={upper={[8]={5,10},[9]={4,11},[10]={3,12},[11]={2,13},[12]={2,13},[13]={2,13},[14]={2,13},[15]={2,13}},
+ lower={[0]={2,13},[1]={3,12},[2]={4,10}}}
+local function roundStep(part)
+ local mask={}
+ for name,rows in pairs(ROUND_STEP)do if part==name or part=='both' then
+  for y,r in pairs(rows)do for x=r[1],r[2] do mask[y*16+x]=true end end
+ end end
+ return mask
+end
 function M.join(cells)
  -- The edge of the world cuts through the middle of a boulder: its upper half stands in the border water.
  for _,c in pairs(cells)do
@@ -161,7 +172,7 @@ function M.appendDetail(c,cells,uv,emit)
  local mask=ts.detailMask[mk]
  if mask==nil then
   local Cave=V and V.require and V.require('Gen3Cave')
-  mask=Cave and Cave.positionMask(ts,c.mid,c.floorDetail) or false
+  mask=type(c.floorDetail)=='string' and roundStep(c.floorDetail) or Cave and Cave.positionMask(ts,c.mid,c.floorDetail) or false
   ts.detailMask[mk]=mask
  end
  if not mask then return end
