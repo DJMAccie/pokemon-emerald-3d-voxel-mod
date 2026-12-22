@@ -450,7 +450,7 @@ function M.of(primary,secondary,mid,behavior,collision)
  end
  if LEDGE_CORNER[secondary] and LEDGE_CORNER[secondary][mid] and collision==BLOCKED then return {kind='ledge',ground=ground} end
  if primary=='general' then
-  if G.cliff[mid] then
+  if G.cliff[mid] or (secondary=='mauville' and mid==0x263) then -- 263: the rock corner 06D over grass
    if collision==BLOCKED then
     if G.seaRock[mid] then return {kind='flat',seaRock=true,ground=ground} end
     return {kind='cliff',height=32,ground=ground,cap=G.cliffCap,side=G.cliffSide}
