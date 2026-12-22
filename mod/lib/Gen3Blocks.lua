@@ -35,6 +35,7 @@ end
 local function ledgeEnd(c,cells)
  local up=cells[key(c.cx,c.cy-1)]
  if sandEnd(c,cells) or c.shape.coastalRidge then return true end
+ if c.ownRock then return end
  if not (c.shape.kind=='cliff' and up and up.shape and up.shape.kind=='cliff' and up.collision==7 and not (up.floor and up.floor.object)) then return end
  for dx=-1,1,2 do
   local n=cells[key(c.cx+dx,c.cy)];local f=n and n.floor
@@ -172,6 +173,16 @@ function M.looseStones(cells)
    elseif d==1 then return b,c.cx-1,c.cy
    elseif d==8 then return b,c.cx,c.cy-1
    elseif d==9 then return b,c.cx-1,c.cy-1 end
+  end
+ end
+ -- Four pinned brown rock tiles are a boulder of their own, also right beside or below a ledge.
+ for _,c in pairs(cells)do
+  local quad=c.mid==0x083 and c.primary=='general' and {0x084,0x08B,0x08C} or c.mid==0x21B and c.pair=='general__mauville' and {0x21D,0x22B,0x22D}
+  if quad then
+   local g={c,cells[key(c.cx+1,c.cy)],cells[key(c.cx,c.cy+1)],cells[key(c.cx+1,c.cy+1)]}
+   local own=true
+   for i=1,4 do local q=g[i];own=own and q and (i==1 or q.mid==quad[i-1]) and q.floor and q.floor.object end
+   if own then for i=1,4 do g[i].ownRock=true end end
   end
  end
  for _,c in pairs(cells)do

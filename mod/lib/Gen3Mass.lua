@@ -143,7 +143,7 @@ local function flood(cells,c,seen,merge)
     local split=M.SPLIT_GENERAL[V.require('Gen3Rock').mapId or ''] and ((p.mid>=0x068 and p.mid<=0x0BF)~=(n.mid>=0x068 and n.mid<=0x0BF))
     local B=M.SPLIT_BOX[V.require('Gen3Rock').mapId or '']
     if B and inBox(p,B)~=inBox(n,B) then split=true end
-    if split or (p.looseStone or false)~=(n.looseStone or false) or twoRocks(p,n) then
+    if split or (p.looseStone or false)~=(n.looseStone or false) or p.ownRock~=n.ownRock or twoRocks(p,n) then
     elseif mine(n) then
      if merge then take=(not mine(p)) or sameMass(p,n)
       if take and M.LONE_SEA_ROCK[n.mid] and not M.LONE_SEA_ROCK[c.mid] and not (c.shape.sea or c.shape.bank) then take=false end
