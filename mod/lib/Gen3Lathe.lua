@@ -74,6 +74,16 @@ function M.append(c,cells,spec,quad,uvFor)
   local t=(px+.5-cx)/rx
   return rx*M.DEPTH*math.sqrt(math.max(.05,1-t*t))
  end
+ -- From the side the tower shows the same drawing: depth is read as a column of the
+ -- front, two pixels inside its outline; the panel beside the doorway stands in for it.
+ local function plain(p,py)
+  if py>=72 and p>=16 and p<32 then return p<24 and 31-p or 63-p end
+  return p
+ end
+ local function around(s,py,z)
+  local r=math.max(1,(s[2]-s[1]+1)/2-3)
+  return plain(math.floor((s[1]+s[2]+1)/2+r*math.max(-1,math.min(.99,z/(dzOf(py,math.floor((s[1]+s[2])/2)) or r)))),py)
+ end
  for py=0,foot do local s=span[py]
   if s then
    local h0=foot-py;local h1=h0+1
@@ -83,7 +93,7 @@ function M.append(c,cells,spec,quad,uvFor)
      local d=dzOf(py,px);local a,b=X0+px,X0+px+1
      quad({{a,h1,zc+d},{b,h1,zc+d},{b,h0,zc+d},{a,h0,zc+d}},t,.9)
      local back=t
-     if gold and px>=16 and px<32 and py>=72 then back=uvpx(14,py) or t end
+     if gold then back=uvpx(plain(px,py),py) or t end
      quad({{b,h1,zc-d},{a,h1,zc-d},{a,h0,zc-d},{b,h0,zc-d}},back,.62)
      local du=dzOf(py-1,px) or 0
      if du<d then
@@ -94,18 +104,19 @@ function M.append(c,cells,spec,quad,uvFor)
       if px==s[1] then t=uvpx(px+2,py) or t
       elseif px==s[2] then t=uvpx(px-2,py) or t end
      end
-     local dn=dzOf(py,px+1)
-     if px==s[2] then dn=0 end
-     if dn<d then
-      quad({{b,h1,zc+d},{b,h1,zc+dn},{b,h0,zc+dn},{b,h0,zc+d}},t,.78)
-      quad({{b,h1,zc-dn},{b,h1,zc-d},{b,h0,zc-d},{b,h0,zc-dn}},t,.7)
+     local function flank(x,z0,z1,sh,east)
+      local n=gold and math.max(1,math.floor(z1-z0+.5)) or 1
+      for k=1,n do
+       local p,q,tt=z0+(z1-z0)*(k-1)/n,z0+(z1-z0)*k/n,t
+       if gold then tt=uvpx(around(s,py,(p+q)/2),py) or t end
+       if east then quad({{x,h1,zc+q},{x,h1,zc+p},{x,h0,zc+p},{x,h0,zc+q}},tt,sh)
+       else quad({{x,h1,zc+p},{x,h1,zc+q},{x,h0,zc+q},{x,h0,zc+p}},tt,sh) end
+      end
      end
-     local dp=dzOf(py,px-1)
-     if px==s[1] then dp=0 end
-     if dp<d then
-      quad({{a,h1,zc+dp},{a,h1,zc+d},{a,h0,zc+d},{a,h0,zc+dp}},t,.74)
-      quad({{a,h1,zc-d},{a,h1,zc-dp},{a,h0,zc-dp},{a,h0,zc-d}},t,.68)
-     end
+     local dn=px==s[2] and 0 or dzOf(py,px+1)
+     if dn<d then flank(b,dn,d,.78,true);flank(b,-d,-dn,.7,true) end
+     local dp=px==s[1] and 0 or dzOf(py,px-1)
+     if dp<d then flank(a,dp,d,.74);flank(a,-d,-dp,.68) end
     end
    end
   end
