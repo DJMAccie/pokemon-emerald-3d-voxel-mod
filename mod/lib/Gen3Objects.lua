@@ -195,9 +195,23 @@ local function share(ts,mid,sets)
  end end
  return n>0 and hit/n or 0
 end
+-- Olive rim tiles share their square with grass, so their colours do not join them. They are rock, except four
+-- corners together: a loose mound.
+local OLIVE={[0x238]={1,1},[0x23A]={-1,1},[0x248]={1,-1},[0x24A]={-1,-1},[0x240]=true,[0x242]=true}
+local function oliveRim(c,cells)
+ local o=c.pair=='general__fallarbor' and OLIVE[c.mid]
+ if type(o)~='table' then return o end
+ local a,b=cells[key(c.cx+o[1],c.cy)],cells[key(c.cx,c.cy+o[2])]
+ return not (a and b and type(OLIVE[a.mid])=='table' and type(OLIVE[b.mid])=='table')
+end
 function M.joinRock(cells,outdoor)
  if not outdoor then return 0 end
  local joined=0
+ for _,c in pairs(cells)do
+  if blocked(c) and unknown(c) and oliveRim(c,cells) then
+   c.shape={kind='cliff',height=32,ground=c.shape.ground,cap=c.mid,side=c.mid,joined=true};joined=joined+1
+  end
+ end
  for _=1,8 do
   local add={}
   for _,c in pairs(cells)do
