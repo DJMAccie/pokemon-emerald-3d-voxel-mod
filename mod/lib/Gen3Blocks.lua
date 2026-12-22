@@ -1084,7 +1084,9 @@ local function wet(ts,mid) -- share of a tile's pixels that are water-blue or la
  ts.blocksWet[mid]=v
  return v
 end
-M.NO_LID={general__meteor_falls={[0x255]=true,[0x256]=true,[0x257]=true}} -- the purple slides: never the top of the rock beside them
+M.NO_LID={general__meteor_falls={},general__cave={}} -- the purple slides and the bridge planks: never the top of the rock beside them
+for _,m in ipairs({0x255,0x256,0x257,0x260,0x261,0x262,0x268,0x269,0x26A})do M.NO_LID.general__meteor_falls[m]=true end
+for _,m in ipairs({0x2BB,0x2C3,0x393,0x39B})do for i=0,2 do M.NO_LID.general__cave[m+i]=true end end
 local lidUV0
 local function lidUV(c,cells,uvFor,st)
  local u=lidUV0(c,cells,uvFor,st,false)
