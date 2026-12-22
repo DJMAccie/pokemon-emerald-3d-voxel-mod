@@ -26,6 +26,14 @@ local function rim(cells,x0,z0,x1,z1)
  for z=z0+1,z1-1 do look(x0,z);look(x1,z)end
  return best
 end
+-- An island that no road joins (Battle Frontier) with open sea on its four sides: from the sea routes the game shows no land there
+local function lone(F,G,id,x,z,w,h)
+ if not (F.place and F.place[id]) then return false end
+ for _,p in ipairs({{x-1,z+floor(h/2)},{x+w,z+floor(h/2)},{x+floor(w/2),z-1},{x+floor(w/2),z+h}})do
+  local _,mid=G.fillAt(F,p[1],p[2]);if mid~=nil and mid~=G.SEA_MID then return false end
+ end
+ return true
+end
 -- quads {x0,z0,x1,z1,kind} in scene cells of all that lies outside x0..x1,z0..z1 (cells, last one included)
 function M.rects(maps,id,x0,z0,x1,z1)
  local G=V.require('Gen3FlyGround');local F=G.fill();if not F then return end
@@ -33,10 +41,12 @@ function M.rects(maps,id,x0,z0,x1,z1)
  x1,z1=x1+1,z1+1
  local X0,Z0,X1,Z1=x0-M.REACH,z0-M.REACH,x1+M.REACH,z1+M.REACH
  local lands={}
- for _,e in pairs(origins)do
+ for mapId,e in pairs(origins)do
   if not e.overlay then
    local w,h=sizeOf(e);local x,z=e.ox-o.ox,e.oy-o.oy
-   if x<X1 and z<Z1 and x+w>X0 and z+h>Z0 then lands[#lands+1]={x,z,x+w,z+h,sea=e.def and tonumber(e.def.mapType)==M.OCEAN}end
+   if x<X1 and z<Z1 and x+w>X0 and z+h>Z0 then
+    lands[#lands+1]={x,z,x+w,z+h,sea=e.def and tonumber(e.def.mapType)==M.OCEAN or lone(F,G,mapId,e.ox,e.oy,w,h)}
+   end
   end
  end
  local function kind(x,z)

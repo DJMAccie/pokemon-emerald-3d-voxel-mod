@@ -204,6 +204,16 @@ function M.field(def)
    local n=j and f.cells[Levels.key(c.x+j[1],c.y+j[2])]
    if n and n.height<c.height then c.ledgeLow,c.dir=n.height,j[3] end
   end
+  local bend={}
+  for _,c in pairs(f.cells)do
+   if c.kind=='ledge' and not c.dir and not c.ledgeLow and not M.JUMP[c.behavior] then
+    local s=f.cells[Levels.key(c.x,c.y+1)]
+    for _,d in ipairs({1,-1})do local e=f.cells[Levels.key(c.x+d,c.y)]
+     if s and s.height<c.height and e and e.kind=='ledge' and e.dir=='N' and e.ledgeLow and e.height==c.height then bend[c]=e.ledgeLow end
+    end
+   end
+  end
+  for c,low in pairs(bend)do c.ledgeLow,c.dir=low,'N' end
   -- A shared stair foot meets the highest lip of the jump ledge. Keep the ledge toes at their drawn heights.
   if spec.primary=='general' and spec.secondary=='lavaridge' then
    for _,c in pairs(f.cells)do

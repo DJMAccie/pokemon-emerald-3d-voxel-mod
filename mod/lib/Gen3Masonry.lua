@@ -132,12 +132,12 @@ local function mouth(c,quad,uvFor)
  quad({{x+L,.05,zb},{x+Rt,.05,zb},{x+Rt,.05,F},{x+L,.05,F}},dark,.65)
  -- top, sides and back in plain rock
  for j=0,1 do for i=0,2 do
-  local a,b=i==0 and R or i*16,i==2 and 48-R or i*16+16
-  local t,u=j==0 and R or 16,j==0 and 16 or 32-R
+  local a,b=i*16,i*16+16
+  local t,u=j*16,j==0 and 16 or 32-R
   quad({{x+a,HIGH,z+t},{x+b,HIGH,z+t},{x+b,HIGH,z+u},{x+a,HIGH,z+u}},sub(lid,a-i*16,t-j*16,b-i*16,u-j*16),1)
  end end
  local function wall(ax,az,bx,bz,nx,nz,sh) -- from a to b, seen from outside; n points in
-  local function p(X,Z,y)return {X+nx*lean(y),y,Z+nz*lean(y)} end
+  local function p(X,Z,y)return {X,y,Z} end
   for _,r in ipairs({{HIGH,HIGH-R,0,R},{HIGH-R,16,R,8},{16,0,0,16}})do
    quad({p(ax,az,r[1]),p(bx,bz,r[1]),p(bx,bz,r[2]),p(ax,az,r[2])},sub(rock,0,r[3],16,r[4]),sh)
   end
