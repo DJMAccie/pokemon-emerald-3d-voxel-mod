@@ -1211,6 +1211,8 @@ local function rampWall(emit,uv,shade,ax,az,bx,bz,pA,pB,qA,qB,onlyOut)
   local mh=pA+(pB-pA)*s
   piece(ax,az,mx,mz,pA,mh,qA,mh,dA>0);piece(mx,mz,bx,bz,mh,pB,mh,qB,dB>0)
  end
+ -- Rock wall with an end of the bike rail over it: the bar is a model (Gen3Scene), the rock is plain.
+ if c.pair=='general__lilycove' and (m==0x312 or m==0x314 or m==0x320 or m==0x322) then return 0x071,0x0A9,0x07C end
 end
 local RV={{2,3},{4,1},{3,4},{1,2}}
 local OPP={2,1,4,3}

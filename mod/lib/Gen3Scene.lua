@@ -1486,6 +1486,22 @@ local function build(req,cache,previous)
    M.cliffCount=M.cliffCount+1
    V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)
    if c.roundSea and not c.stageHidden then V.require('Gen3Blocks').seaCorners(c,cells,uvFor,quad,b) end
+   if RAIL_ROCK[c.mid] and c.pair=='general__lilycove' and not c.stageHidden then -- the end of the bike rail lies on the rock wall
+    local under=cells[c.cx..':'..(c.cy+1)]
+    local bu=under and RAIL_EDGE[under.mid] and uvFor(under.ts,under.mid) or uv
+    local function part(t,tp,bt)
+     local h=(t[3][2]-t[1][2])/16
+     return {{t[1][1],t[1][2]+h*tp},{t[2][1],t[1][2]+h*tp},{t[2][1],t[1][2]+h*bt},{t[1][1],t[1][2]+h*bt}}
+    end
+    local T=(c.base or 0)+.6;local L=T-3.6
+    local side=bu~=uv and part(bu,0,3) or part(uv,11,12)
+    quad(b.v,b.i,{{x,T,z+11},{x+16,T,z+11},{x+16,T,z+16},{x,T,z+16}},part(uv,11,16),1)
+    quad(b.v,b.i,{{x,T,z+16},{x+16,T,z+16},{x+16,L,z+16},{x,L,z+16}},side,.92)
+    quad(b.v,b.i,{{x+16,T,z+11},{x,T,z+11},{x,L,z+11},{x+16,L,z+11}},side,.7)
+    quad(b.v,b.i,{{x,T,z+11},{x,T,z+16},{x,L,z+16},{x,L,z+11}},side,.76)
+    quad(b.v,b.i,{{x+16,T,z+16},{x+16,T,z+11},{x+16,L,z+11},{x+16,L,z+16}},side,.82)
+    quad(b.v,b.i,{{x,L,z+16},{x+16,L,z+16},{x+16,L,z+11},{x,L,z+11}},side,.55)
+   end
   elseif shape.kind=='cliff' then
    M.cliffCount=M.cliffCount+1
    if c.mass and Mass.usable(c.mass,cells) then
