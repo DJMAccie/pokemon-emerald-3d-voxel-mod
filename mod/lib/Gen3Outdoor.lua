@@ -278,6 +278,21 @@ local function groupAwnings(cells)
 end
 M.SIGN_POST_REPEAT=3
 M.RISE=.2 -- height gained per unit of run toward the ridge
+-- A ground tile with a line of another colour along one side (shore, path edge) is no floor under a sign.
+local edged=setmetatable({},{__mode='k'})
+local function hasEdge(ts,mid)
+ local t=edged[ts];if not t then t={};edged[ts]=t end
+ if t[mid]==nil then
+  local slot=ts.midToSlot[mid]
+  local ox,oy=slot%ts.cols*16,math.floor(slot/ts.cols)*16
+  local function key(x,y)local r,g,b=pixel(ts,ox+x,oy+y);return r..','..g..','..b end
+  local inside,n={},{0,0,0,0}
+  for y=3,12 do for x=3,12 do inside[key(x,y)]=true end end
+  for i=0,15 do for k,p in ipairs({{i,0},{i,15},{0,i},{15,i}})do if not inside[key(p[1],p[2])] then n[k]=n[k]+1 end end end
+  t[mid]=math.max(n[1],n[2],n[3],n[4])>8
+ end
+ return t[mid]
+end
 function M.groundProps(cells)
  groupAwnings(cells)
  local function vote(c,pass)
@@ -290,7 +305,7 @@ function M.groundProps(cells)
      if n.shape.kind=='flat' and n.collision==0 and not n.boundary then mid=n.mid end
     elseif n.shape.grounded then mid=n.shape.ground end
     if mid and c.ts.midToSlot[mid] then
-     local v=(votes[mid] or 0)+((dx==0 or dy==0) and 2 or 1)
+     local v=(votes[mid] or 0)+((dx==0 or dy==0) and 2 or 1)*(hasEdge(c.ts,mid) and .01 or 1)
      votes[mid]=v
      if v>top then top,best=v,mid end
     end
