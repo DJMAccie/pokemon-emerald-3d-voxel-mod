@@ -781,6 +781,7 @@ local function build(req,cache,previous)
    end
   end
  end
+ V.require('Gen3Fortree').prepare(cells)
  if def.id=='EM_ROUTE110' then
   local SEA={[0x150]=true,[0x151]=true,[0x158]=true,[0x159]=true,[0x173]=true}
   for _,c in pairs(cells)do if c.pair=='general__mauville' and (SEA[c.mid] or (c.shape and c.shape.kind=='water' and not c.shape.cyclingRoad and c.cx<7)) then c.base=0;c.floorHigh=nil end end

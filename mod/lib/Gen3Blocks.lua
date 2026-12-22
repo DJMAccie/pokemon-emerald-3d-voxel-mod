@@ -1215,8 +1215,6 @@ local function rampWall(emit,uv,shade,ax,az,bx,bz,pA,pB,qA,qB,onlyOut)
   local mh=pA+(pB-pA)*s
   piece(ax,az,mx,mz,pA,mh,qA,mh,dA>0);piece(mx,mz,bx,bz,mh,pB,mh,qB,dB>0)
  end
- -- Rock wall with an end of the bike rail over it: the bar is a model (Gen3Scene), the rock is plain.
- if c.pair=='general__lilycove' and (m==0x312 or m==0x314 or m==0x320 or m==0x322) then return 0x071,0x0A9,0x07C end
 end
 local RV={{2,3},{4,1},{3,4},{1,2}}
 local OPP={2,1,4,3}
@@ -1303,6 +1301,8 @@ local function cliffArt(c)
    or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or m==0x0BF or m==0x0A0 or m==0x0A2 or m==0x0A3 or MIXED[m] or c.shape.coastalRidge then
   return 0x071,0x0A9,0x07C
  end
+ -- Rock wall with an end of the bike rail over it: the bar is a model (Gen3Scene), the rock is plain.
+ if c.pair=='general__lilycove' and (m==0x312 or m==0x314 or m==0x320 or m==0x322) then return 0x071,0x0A9,0x07C end
 end
 local SEABED={[0x220]=true,[0x221]=true,[0x222]=true,[0x223]=true,[0x229]=true,[0x230]=true,[0x231]=true,[0x238]=true,[0x239]=true,
  [0x260]=true,[0x261]=true,[0x27C]=true,[0x27D]=true,[0x27E]=true,[0x284]=true,[0x285]=true,[0x286]=true,[0x28D]=true,[0x28E]=true}

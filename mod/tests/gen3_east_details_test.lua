@@ -4,7 +4,9 @@ local function uv()return {{0,0},{1,0},{1,1},{0,1}}end
 local function vertex(p)return table.concat(p,',')end
 local function check(x,y)
  local foot={mid=fortree.RAIL_FOOT,cx=x,cy=y,base=0,ts={}}
- local cells={[x..':'..(y-1)]={mid=fortree.RUNG},[x..':'..(y-2)]={mid=fortree.RAIL_TOP}}
+ foot.pair='general__fortree';foot.shape={}
+ local cells={[x..':'..y]=foot,[x..':'..(y-1)]={cx=x,cy=y-1,mid=fortree.RUNG},[x..':'..(y-2)]={cx=x,cy=y-2,mid=fortree.RAIL_TOP}}
+ fortree.prepare(cells)
  local edges,faces={},0
  local function emit(p)
   faces=faces+1
@@ -17,7 +19,8 @@ local function check(x,y)
  fortree.append(foot,cells,emit,uv)
  assert(faces>0,'ladder not drawn')
  for edge,count in pairs(edges)do assert(count==2,'open or duplicated ladder edge '..edge)end
- cells[x..':'..(y-2)]=nil
+ foot.treeLadder=nil;cells[x..':'..(y-1)]={cx=x,cy=y-1,mid=fortree.RUNG};cells[x..':'..(y-2)]=nil
+ fortree.prepare(cells)
  fortree.append(foot,cells,function()error('ordinary path mistaken for ladder')end,uv)
 end
 check(10,7)
