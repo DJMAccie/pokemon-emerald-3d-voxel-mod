@@ -794,7 +794,7 @@ local function build(req,cache,previous)
    if o and low[o] and c.shape and c.shape.seaRock then c.base=low[o];c.floorHigh=nil end end
   -- An object that stands in the sea has the sea as its floor; a drawn height under it made a box in the water.
   for _,c in pairs(cells)do local o=c.object
-   if o and o.seaLevel then c.base=o.seaLevel;c.floorHigh=nil
+   if o and o.seaLevel and not c.shape.whiteRail then c.base=o.seaLevel;c.floorHigh=nil
     if c.hmap then c.heightmapBase=o.seaLevel;c.heightmapHigh=nil end end end
  end
  V.require('Gen3CyclingRoad').settle(cells);Budget.check()
@@ -1340,7 +1340,9 @@ local function build(req,cache,previous)
    if shape.waterGround then plane(b.wv,b.wi,x,z,uvFor(ts,shape.ground) or uv,.05)
    else plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv) end
    if not c.stageHidden then
-    local Fence=V.require('Gen3Fence');local over=Fence.overInk(c)
+    local Fence=V.require('Gen3Fence')
+    -- These draw with whole pictures of which only a part is in the over layer: both layers, as the ground does.
+    local over=not (shape.whiteRail or shape.stoneRail or shape.deckRail or shape.bollard) and Fence.overInk(c)
     Fence.append(c,function(p,t,sh)local k=#b.v;quad(b.v,b.i,p,t,sh);if over then b.underSkip[#b.underSkip+1]=k end end,uvFor,cells)
    end
   elseif shape.kind=='hang' then
@@ -2016,7 +2018,11 @@ local function build(req,cache,previous)
   elseif c.object or c.objectTop then
    local o=c.object or c.objectTop
    if c.flagSea then plane(b.wv,b.wi,x,z,uvFor(ts,0x170),.05)
-   elseif o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05) else plane(b.v,b.i,x,z,uvFor(ts,shape.flagGround or c.objGround or o.ground) or uv) end
+   elseif shape.whiteRail then
+    plane(b.v,b.i,x,z,uv)
+    if not c.stageHidden then V.require('Gen3Fence').white(c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,cells) end
+   elseif o.water then plane(b.wv,b.wi,x,z,uvFor(ts,o.ground) or uv,.05)
+   else plane(b.v,b.i,x,z,uvFor(ts,c.objGround or o.ground) or uv) end
    if c.objectOwner and not c.stageHidden and not (o.merged and c.mass and Mass.usable(c.mass,cells)) then Standing.append(o,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,function(v,t,shade)quad(leaf,li,v,t,shade,{0,0,0})end) end
   else
    if shape.planks and deckLow[c] then c.riverLevel=deckLow[c][1] end
@@ -2126,7 +2132,7 @@ local function build(req,cache,previous)
      elseif c.primary=='general' and shape.kind=='flat' and (c.mid==0x06C or c.mid==0x071 or c.mid==0x0BE) and low<base then
       uv=uvFor(ts,0x0A9) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
-     elseif low<=base-8 and not deck and not ftree and not c.boundary and (c.prop or shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (c.hmap and c.pair=='general__lavaridge') or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').plantTop(ts,c.mid))) then
+     elseif low<=base-8 and not deck and not ftree and not c.boundary and (c.prop or shape.whiteRail or shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (c.hmap and c.pair=='general__lavaridge') or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').plantTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
      if low<base or (low==base and n.jumpSlope and (not c.jumpSlope or (d[1]~=0 and c.slope[3]>n.slope[3]))) then

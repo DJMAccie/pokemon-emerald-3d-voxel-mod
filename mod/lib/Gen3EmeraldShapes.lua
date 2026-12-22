@@ -214,7 +214,7 @@ end
 
 local ROCKY={dewford=true,ever_grande=true,fallarbor=true,fortree=true,lavaridge=true,lilycove=true,pacifidlog=true,sootopolis=true}
 local PINS={slateport={}}
-local STAKE_FENCE={[0x132]=true,[0x149]=true,[0x148]=true,[0x13A]=true,[0x138]=true,[0x14A]=true,[0x142]=true,[0x140]=true,[0x139]=true}
+local STAKE_FENCE={[0x132]=true,[0x149]=true,[0x148]=true,[0x13A]=true,[0x138]=true,[0x14A]=true,[0x142]=true,[0x140]=true,[0x139]=true,[0x133]=true,[0x141]=true,[0x134]=true}
 -- Wide and narrow canvas, including both half-tile ends. The posts are part of the frame.
 for _,mid in ipairs({0x205,0x20D,0x20E,0x20F,0x227,0x235,0x22F,0x2F8,0x2F9,0x2FA,0x225,0x207,0x22D,0x237})do PINS.slateport[mid]='awning' end
 for _,mid in ipairs({0x23D,0x26C,0x26B,0x23F})do PINS.slateport[mid]='awningFoot' end
@@ -222,9 +222,8 @@ PINS.slateport[0x243]='shrub'
 PINS.sootopolis={[0x244]='steps',[0x245]='steps'}
 PINS.lilycove={}
 PINS.lilycove[0x2A2]='flatart'
-for _,mid in ipairs({0x250,0x251,0x252,0x258,0x25A,0x341,0x03E,0x045,0x047})do PINS.lilycove[mid]='fence' end
+for _,mid in ipairs({0x250,0x251,0x252,0x258,0x25A,0x341})do PINS.lilycove[mid]='fence' end
 PINS.mauville=PINS.mauville or {}
-for _,mid in ipairs({0x04E,0x04D,0x04F,0x03D,0x03E,0x03F,0x045,0x047})do PINS.mauville[mid]='fence' end
 for _,mid in ipairs({0x149,0x148,0x13A,0x138,0x14A,0x142,0x140,0x139})do PINS.mauville[mid]='fence' end
 for _,mid in ipairs({0x291,0x292,0x288,0x28A,0x273,0x282,0x2B2,0x290,0x2B1,0x2B9,0x280,0x2BA})do PINS.mauville[mid]='stakes' end
 PINS.fortree={[0x233]='flat'}
@@ -333,7 +332,6 @@ function M.of(primary,secondary,mid,behavior,collision)
  if secondary=='pacifidlog' and (mid==0x250 or mid==0x251 or mid==0x258 or mid==0x260) then
   return {kind='pier',logPair=true,h=2,reviewedSurface=true}
  end
- if secondary=='slateport' and (mid==0x045 or mid==0x047) then return {kind='fence',ground=0x001,reviewedSurface=true} end
  if mid>=0x005 and mid<=0x007 then return {kind='extrude',ground=0x001,smallPlanter=true,reviewedSurface=true} end
  if secondary=='mauville' and (mid==0x2B3 or mid==0x2B4 or mid==0x2BC) then return {kind='extrude',ground=0x204,smallPlanter=true,woodPlanter=true,reviewedSurface=true} end
  if (secondary=='battle_frontier_outside_east' or secondary=='battle_frontier_outside_west')
@@ -359,7 +357,21 @@ function M.of(primary,secondary,mid,behavior,collision)
  if mid==woodSign[secondary] then
   return {kind='sign',woodSign=true,height=12,ground=secondary=='fallarbor' and 0x218 or 0x124}
  end
+ local bollard=collision==BLOCKED and V and V.require and V.require('Gen3Fence').bollard((primary or '')..'__'..(secondary or ''),mid)
+ if bollard then return {kind='fence',bollard=true,ground=bollard.ground,reviewedSurface=true} end
+ local deckRail=V and V.require and V.require('Gen3Fence').deckPiece((primary or '')..'__'..(secondary or ''),mid)
+ if deckRail then
+  if not (deckRail.row or deckRail.side) then return {kind='flat',groundMid=deckRail.ground,reviewedSurface=true} end
+  return {kind='fence',deckRail=true,ground=deckRail.ground,reviewedSurface=true}
+ end
  local pin=PINS[secondary] and PINS[secondary][mid]
+ if not pin and collision==BLOCKED then
+  local stake=V and V.require and V.require('Gen3Fence').like((primary or '')..'__'..(secondary or ''),mid)
+  if stake then return {kind='fence',ground=stake[2],reviewedSurface=true} end
+  local white=V and V.require and V.require('Gen3Fence').whitePiece(primary,secondary,mid)
+  if white=='pole' then return {kind='flat',whiteRail='pole'} end
+  if white then return {kind='fence',whiteRail='rail',reviewedSurface=true} end
+ end
  if stampsTried==nil then
   local ok,m=pcall(function()return V and V.require and V.require('Gen3TreeStamps')end)
   stampsTried=true;stamps=ok and m or nil

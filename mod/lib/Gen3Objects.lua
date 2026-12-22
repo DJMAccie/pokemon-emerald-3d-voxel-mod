@@ -418,6 +418,7 @@ function M.prepare(cells,outdoor)
    if opts.leaf and leafInk(ts,o)<M.GROVE then return end
    o.grove=opts.grove
    o.ink=ink/(256*#list)
+   for _,c in ipairs(list)do if c.shape.whiteRail and o.masks[c] then o.masks[c]=V.require('Gen3Fence').offRail(ts,c.mid,o.masks[c]) end end
   end
   local top=y0
   local frontier=list
@@ -431,8 +432,7 @@ function M.prepare(cells,outdoor)
      row[#row+1]=c
      c.objectTop=o
      -- A banner marks the height of its support. The sea beneath it stays at zero.
-     if below.shape.flagGround or below.flagSea or (c.pair=='general__battle_frontier_outside_west'
-        and (c.mid==0x3CE or c.mid==0x3CF)) then c.flagSea=true end
+     if below.shape.whiteRail or below.flagSea then c.flagSea=true end
     end
    end
    if #row==0 then break end
@@ -467,14 +467,6 @@ function M.prepare(cells,outdoor)
  do
   local starts={}
   for _,c in pairs(cells)do
-   -- Only the curb below the rest of the banner belongs to the post.
-   if c.shape and c.shape.flagCurb then
-    for dx=1,2 do
-     local n=cells[key(c.cx+dx,c.cy)]
-     if not n or n.pair~=c.pair or n.mid~=c.shape.flagCurb then break end
-     n.shape={kind='flat',flagGround=c.shape.flagGround}
-    end
-   end
    if c.shape and c.shape.ash and blocked(c) then
     local up=cells[key(c.cx,c.cy-1)]
     if not (up and up.pair==c.pair and up.shape and up.shape.ash and blocked(up)) then starts[#starts+1]=c end

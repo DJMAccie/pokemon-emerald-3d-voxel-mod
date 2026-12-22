@@ -229,6 +229,32 @@ local function palaceBack(m)
  m.quads=out
 end
 
+-- The lowest step of the pyramid was modelled together with the fence round it: one box as wide as both. Only the step
+-- stays (x0..x1, back to z0, h high; its own clean faces run from i0 to i1); the fence stands on the map (Gen3Fence).
+function M.bareStep(q,x0,x1,i0,i1,z0,h)
+ local out,side={},{}
+ local function put(...)for _,v in ipairs({...})do out[#out+1]=v end end
+ for i=1,#q,10 do
+  local f,a,b,y0,y1,za,zb,t,u,w=unpack(q,i,i+9)
+  local low=y1<=h+2
+  if not low then put(f,a,b,y0,y1,za,zb,t,u,w)
+  elseif zb<z0 or (za<z0 and f~=3) or b<=i0 and a<i0 or a>=i1 and b>i1 or f==4 and a<=i0 or f==5 and a>=i1 then -- fence
+  else
+   a,b,za=math.max(a,i0),math.min(b,i1),math.max(za,z0)
+   if y1<=h and f<=3 and (f~=3 or y1==h) then
+    if f==1 and a==i0 and zb==0 then side[#side+1]={y0,y1,t,u,w} end
+    if a==i0 then a=x0 end
+    if b==i1 then b=x1 end
+   end
+   put(f,a,b,y0,y1,za,zb,t,u,w)
+  end
+ end
+ for _,s in ipairs(side)do
+  put(5,x0,x0,s[1],s[2],z0,0,s[3],s[4],s[5]);put(4,x1,x1,s[1],s[2],z0,0,s[3],s[4],s[5])
+ end
+ return out
+end
+
 local pool={}
 local model
 function model(name)
@@ -453,6 +479,7 @@ function model(name)
     if q[i]==3 and q[i+3]>=36 then q[i+8]=q[i+8]>14 and 12 or q[i+8]==5 and 9 or q[i+8] end
    end
   end
+  if loaded[name] and name=='x_frontier_pyramid' then m.quads=M.bareStep(m.quads,9,231,16,224,-104,8) end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
   if loaded[name] and bays[name] then windowBays(m,bays[name]) end
  end
@@ -617,6 +644,7 @@ function M.prepare(cells,def,claim,regions)
      elseif name=='x_frontier_factory' and c.mid>=0x313 and c.mid<=0x317 then
       c.civic=nil;c.bldModel=nil;c.mid=0x189;c.shape={kind='water',reviewedSurface=true}
      elseif name=='x_frontier_factory' and c.shape.kind=='water' then c.civic=nil;c.bldModel=nil
+     elseif V.require('Gen3Fence').like(c.pair,c.mid) then c.civic=nil;c.bldModel=nil -- a stake fence round the building
      elseif (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
     end
     bld.claimed=kept
