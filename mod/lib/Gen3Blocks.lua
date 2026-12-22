@@ -782,6 +782,24 @@ local function caveTop(c)
  if fam then return fam.top end
  return M.CAVE_TOP[c.pair or '']
 end
+-- A floor tile with only the lip of a cliff along its north side: the cliff itself is hidden behind it.
+local function lip(ts,mid)
+ ts.blocksLip=ts.blocksLip or {}
+ local v=ts.blocksLip[mid]
+ if v==nil then
+  local t=V.require('Gen3Rock').tileArt(ts,mid);v=false
+  if t and t.L and not t.foliage then
+   local sum,rim,body=0,0,0
+   for k=64,255 do sum=sum+t.L[k] end
+   local dark=sum/192-.15
+   for k=0,63 do if t.L[k]<dark then rim=rim+1 end end
+   for k=64,255 do if t.L[k]<dark then body=body+1 end end
+   v=rim>=12 and body<=12
+  end
+  ts.blocksLip[mid]=v
+ end
+ return v
+end
 local function massStats(mass)
  if mass.blocksStats then return mass.blocksStats end
  local Rock=V.require('Gen3Rock')
@@ -832,6 +850,7 @@ local function rawFaceMid(c,cells)
  if faceLike(c.ts,c.mid,st) then return c.mid end
  local wall=c.pair=='general__cave' and caveFamily(c.mid).wall
  if wall and not c.ts.midToSlot[wall] then wall=nil end
+ if wall and lip(c.ts,c.mid) then return wall end
  do
   local seen={[c]=true};local ring={c}
   for _=1,M.FACE_REACH do
@@ -1085,13 +1104,13 @@ function lidUV0(c,cells,uvFor,st,clean)
      seen[n]=true
      if n.blocks then
       if math.abs((n.base or 0)-T)<=2 then
-       if topLike(n,st) and not (clean and (wet(n.ts,n.mid)>.005 or impure(n.ts,n.mid)>M.PURE)) then local u=uvFor(n.ts,n.mid);if u then return u end end
+       if topLike(n,st) and not lip(n.ts,n.mid) and not (clean and (wet(n.ts,n.mid)>.005 or impure(n.ts,n.mid)>M.PURE)) then local u=uvFor(n.ts,n.mid);if u then return u end end
        nxt[#nxt+1]=n
       end
      elseif not n.boundary and math.abs((n.floorHigh or n.base or 0)-T)<=2 and not (n.floor and n.floor.step) then
       local k=n.shape.kind
       local g=(k=='flat' or k=='grass') and (n.collision or 0)==0 and (n.shape.groundMid or n.mid) or (k=='tree' or k=='flat' or k=='grass') and n.shape.ground or nil
-      if g and (M.NO_LID[n.pair or ''] or {})[g] then g=nil end
+      if g and ((M.NO_LID[n.pair or ''] or {})[g] or lip(n.ts,g)) then g=nil end
       if g and not clean then local u=uvFor(n.ts,g);if u then return u end end
      end
     end
@@ -1099,9 +1118,8 @@ function lidUV0(c,cells,uvFor,st,clean)
   end
   ring=nxt;if #ring==0 then break end
  end
- if clean then return M.ledgeFaceUV(c,cells,uvFor) or uvFor(c.ts,c.mid) end
  local top=caveTop(c)
- return top and c.shape.kind=='caveWall' and uvFor(c.ts,top) or uvFor(c.ts,c.mid)
+ return top and c.shape.kind=='caveWall' and uvFor(c.ts,top) or clean and M.ledgeFaceUV(c,cells,uvFor) or uvFor(c.ts,c.mid)
 end
 
 local function insetAt(lo,hi,lean,R,y)
