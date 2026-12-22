@@ -98,6 +98,7 @@ return {
   'x_route111_winstrate',
   'x_route118_pinkhouse',
   'x_route124_diverhouse',
+  'x_rustboro_tower',
   'x_skypillar_tower',
   'x_slateport_fanclub',
   'x_slateport_museum',

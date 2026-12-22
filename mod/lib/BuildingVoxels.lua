@@ -144,7 +144,6 @@ end
 
 -- Repeat a complete door-free window bay instead of the export's narrow frame fragments.
 local bays={
- b025_rustborocity_flat1={8,32,48},b033_rustborocity_flat2={72,32,96},
  b023_mauvillecity_house2={32,16,24},b065_mossdeepcity_gamecorner={40,16,28},
  b106_verdanturftown_wandashouse={16,16,24},b107_verdanturftown_friendshipratershouse={32,16,24},
  b108_verdanturftown_house={32,16,24}}
