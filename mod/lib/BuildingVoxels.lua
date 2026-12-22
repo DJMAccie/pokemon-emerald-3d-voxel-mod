@@ -793,7 +793,7 @@ function M.mesh(bld,data,img,glass)
  local rs=M.RAISE[m.name]
  if rs then m.tall=m.tall or raise(q,rs);q=m.tall end
  local rp=Dome.MODELS[m.name]
- if rp then m.dome=m.dome or Dome.build(q,rp);q=m.dome end
+ if rp then m.dome=m.dome or Dome.build(q,rp,data);q=m.dome end
  local repaint={}
  do
   local ts=bld.ts
@@ -808,23 +808,24 @@ function M.mesh(bld,data,img,glass)
   end
   local function isGround(px,py)
    if px<0 or py<0 or px>=iw or py>=ih then return false end
-   local r,g,b,a=data:getPixel(px,py);return a>.5 and ground[key(r,g,b)] or false
+   local r,g,b,a=data:getPixel(px,py);local k=key(r,g,b);return a>.5 and ground[k] and k
   end
   if any and M.REPAINT_GROUND then
-   local walls,bad={},{}
+   local walls,bad,tint={},{},{}
    for i=1,#q,10 do local f=q[i];Budget.tick()
     if f~=3 and q[i+4]>q[i+3] then
-     if isGround(q[i+7],q[i+8]) then bad[#bad+1]=i else walls[#walls+1]=i end
+     local c=isGround(q[i+7],q[i+8])
+     if c then bad[#bad+1]=i;tint[i]=c else walls[#walls+1]=i end
     end
    end
    -- a ground colour that covers a real share of the walls is the building's own material (Rustboro brick = its paving)
    local area,total={},0
    local function size(i)local f=q[i];return ((f==1 or f==2) and q[i+2]-q[i+1] or math.abs(q[i+6]-q[i+5]))*(q[i+4]-q[i+3]) end
    for _,i in ipairs(walls)do total=total+size(i) end
-   for _,i in ipairs(bad)do local k=q[i+7]*4096+q[i+8];area[k]=(area[k] or 0)+size(i);total=total+size(i) end
+   for _,i in ipairs(bad)do local k=tint[i];area[k]=(area[k] or 0)+size(i);total=total+size(i) end
    local leak={}
    for _,i in ipairs(bad)do
-    if area[q[i+7]*4096+q[i+8]]>M.REPAINT_SHARE*total then walls[#walls+1]=i else leak[#leak+1]=i end
+    if area[tint[i]]>M.REPAINT_SHARE*total then walls[#walls+1]=i else leak[#leak+1]=i end
    end
    bad=leak
    local bucket={}
