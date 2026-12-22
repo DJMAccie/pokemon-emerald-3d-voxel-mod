@@ -416,6 +416,26 @@ local function courseTop(p,lx,ly,a)
  end
  return a.hi
 end
+-- No picture draws a pit in a cliff: up to four rock cells closed in by higher rock rise to the lowest rock round them.
+M.PIT_CELLS=4
+function M.fillPits(cells)
+ local rock={}
+ for _,c in pairs(cells)do if c.blocks and c.hmap and c.layer~=15 then rock[#rock+1]=c end end
+ table.sort(rock,function(a,b)if a.base~=b.base then return a.base<b.base end;if a.cy~=b.cy then return a.cy<b.cy end;return a.cx<b.cx end)
+ for _,c in ipairs(rock)do
+  local pit,inPit,i={c},{[c]=true},1
+  local rim,open
+  while pit[i] and not open do
+   for _,d in ipairs(DIRS)do
+    local n=cells[key(pit[i].cx+d[1],pit[i].cy+d[2])]
+    if not n or not n.blocks or not n.hmap then open=true;break end
+    if n.base>c.base then rim=math.min(rim or n.base,n.base) elseif not inPit[n] then inPit[n]=true;pit[#pit+1]=n end
+   end
+   i=i+1;open=open or #pit>M.PIT_CELLS
+  end
+  if rim and not open then for _,q in ipairs(pit)do q.base,q.heightmapBase=rim,rim end end
+ end
+end
 function M.arrowRamps(cells,regions)
  local n,px=0,V.require('Gen3Elevation').PIN_PX
  for _,c in pairs(cells)do c.hmap=nil;if c.arrow then c.arrow=nil;c.ramp=nil end end
@@ -448,6 +468,7 @@ function M.arrowRamps(cells,regions)
    end end
   end
  end
+ M.fillPits(cells)
  local seen={}
  for _,c in pairs(cells)do
   if c.hmap and c.shape and c.shape.stoneMask and not seen[c] then
