@@ -2892,7 +2892,7 @@ local function actors(game,cam,draw)
     for _,eo in ipairs(live)do
      actor(eo.graphicsId or (eo.def and (eo.def.graphicsId or eo.def.graphics)),
       (eo.px or eo.cellX*16)+entry.ox*16,(eo.py or eo.cellY*16)+entry.oy*16,
-      eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,{},cam,draw)
+      eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,{who=eo},cam,draw)
     end
    else
     local event=space and space.bundle and space.bundle.events and space.bundle.events[entry.id]
@@ -2903,7 +2903,7 @@ local function actors(game,cam,draw)
      local visible=not obj.flag or obj.flag==0 or (space and space.objectVisible and space.objectVisible(obj))
      if visible and (not bounds or (x>=0 and y>=0 and x<bounds.w and y<bounds.h)) then
       actor(obj.graphicsId or obj.graphics,(entry.ox+x)*16,(entry.oy+y)*16,
-       tostring(obj.facing or 'down'):lower(),0,false,{},cam,draw)
+       tostring(obj.facing or 'down'):lower(),0,false,{who=obj},cam,draw)
      end
     end
    end

@@ -214,7 +214,7 @@ local function receive()
  d.poses=d.pose;d.pose=g.newImage(d.poses,{linear=true});d.poses:release();d.poses=nil
  d.pose:setFilter('nearest','nearest')
  local paint=d.paint;d.paint=g.newImage(paint);d.paint:setFilter('nearest','nearest');paint:release()
- local mesh=g.newMesh(FORMAT,d.vertices,'triangles','static')
+ local mesh=g.newMesh(FORMAT,d.vertices,'triangles','dynamic') -- a static one makes the driver wait a frame
  mesh:setVertices(d.mesh);mesh:setVertexMap(d.index,'uint16');mesh:setTexture(d.paint)
  d.mesh:release();d.index:release();d.mesh,d.index=mesh,nil
  d.used=frame;sets[d.name]=d;M.bytes=M.bytes+d.bytes
@@ -271,12 +271,13 @@ function M.add(def,gid,who,x,floor,z,lift,facing)
  local swims,flies=def.sunk,def.raise or def.dive
  local hop,lean=0,0
  if not (swims or flies)then local a=math.sin(math.pi*s.walk);hop,lean=math.abs(a)*.8,a*.07 end
- local high=(box.maxY-box.minY)*k
+ local high,wide=(box.maxY-box.minY)*k,(box.maxX-box.minX)*k
+ local float=def.hovers and not flies and wide>2*high and 5 or 0 -- a gull with its wings out does not lie on its belly
  -- Who floats or flies moves up and down in its clip: the lowest pose touches the ground or stays above the water,
  -- and a swimmer never comes out of the water.
  local deep=swims and math.max(2,high*swims)
  local feet=swims and math.max(set.mean,set.top-(deep-1)/k)or def.hovers and set.low or set.rest
- local rise=lift+hop-(deep or 0)+(def.raise or 0)
+ local rise=lift+hop+float-(deep or 0)+(def.raise or 0)
  s.model=Mat.mul(Mat.mul(Mat.translate(x,floor+rise,z),Mat.rotateY(s.turn)),Mat.mul(Mat.mul(Mat.rotateZ(lean),Mat.rotateX(def.dive or 0)),
   Mat.mul(Mat.scale(k,k,k),Mat.translate(-(box.minX+box.maxX)/2,-feet,-(box.minZ+box.maxZ)/2))))
  local at=((clock+s.off)/set.time%1)*set.rows
@@ -284,7 +285,7 @@ function M.add(def,gid,who,x,floor,z,lift,facing)
  s.beat={a%set.rows,(a+1)%set.rows,at-a,clock%64}
  s.place={k,def.cut and floor+def.cut or -1e6,swims and floor or -1e6,0}
  s.set,s.gid,s.frame,s.cast,s.drawn=set,gid,frame,false,false
- s.ground,s.lift,s.height,s.width=floor,rise,high,(box.maxX-box.minX)*k
+ s.ground,s.lift,s.height,s.width=floor,rise,high,wide
  s.reach=math.max(s.height,s.width,(box.maxZ-box.minZ)*k)+4
  s.water=swims or def.raise
  s.large=s.height>LARGE or s.width>LARGE

@@ -47,7 +47,12 @@ return function(mod,Actors,Sheets)
   b.hovers=OVER_WATER[b.nat]~=nil
   bodies[gid]=b
  end
- function P.model(gid)return bodies[gid]end
+ -- The people and things of Emerald that are Pokemon: graphics id = National Dex number (Gen3Legends has the legends).
+ local EVENTS={[95]=288,[96]=288,[98]=263,[203]=300,[208]=263,[209]=25,[210]=184,[211]=278,[214]=298,[220]=261,[225]=281,[226]=356,[228]=185}
+ function P.model(gid)
+  if EVENTS[gid]then body(gid,Sheets.model(EVENTS[gid]))end
+  return bodies[gid]
+ end
  -- The sprite of the mod made from the 3D model (sheets.lua); nil,true while it is on its way.
  local function fromModel(nat,shiny,flying)
   local sheet,busy=Sheets.get(nat,shiny,nil,flying);if not sheet then return nil,busy end
