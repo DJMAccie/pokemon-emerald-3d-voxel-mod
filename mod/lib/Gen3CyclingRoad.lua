@@ -172,9 +172,9 @@ local function leg(c,cells,ts,q,uvFor)
  end
  local upper=uvFor(ts,c.mid)
  local below=cells[c.cx..':'..(c.cy+1)]
- local lower=below and uvFor(ts,below.mid) or upper
  local tu=sub(upper,cols[1],8,cols[2]+1,16)
- local tl=sub(lower,cols[1],0,cols[2]+1,8)
+ local own=below and below.shape and below.shape.cyclingRoad -- else a roof in front hides the foot
+ local tl=own and sub(uvFor(ts,below.mid),cols[1],0,cols[2]+1,8) or tu
  local mid=top-(top-bottom)/2
  local function box(y1,y0,t)
   q.solid({{x0,y1,z1},{x1,y1,z1},{x1,y0,z1},{x0,y0,z1}},t,.82)
