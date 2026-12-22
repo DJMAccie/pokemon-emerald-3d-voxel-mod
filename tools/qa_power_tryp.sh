@@ -20,7 +20,7 @@
 set -u
 FILES=$1; OUT=$2; CASES=$3; LEVEL=${4:-4}; YAW=${5:-0}; WAIT=${6:-60}
 LOCK=/tmp/emerald-qa.lock
-PLOCK=/tmp/emerald-qa.power.lock
+PLOCK=/tmp/emerald-qa.power${QA_POWER_SLOT:+.$QA_POWER_SLOT}.lock  # one lock per QA_POWER_SLOT: more slots = more games
 AS="$HOME/Library/Application Support"
 MAIN="$AS/pokemon-love2d-rseqa"
 E="$(cd "$(dirname "$0")/.." && pwd)"; M=${QA_SRC:-$E/mod}

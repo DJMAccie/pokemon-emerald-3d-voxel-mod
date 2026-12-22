@@ -22,7 +22,7 @@ return function(game)
  local dir = assert(os.getenv('SHOT_DIR'), 'SHOT_DIR is required')
  local identity = love.filesystem.getIdentity()
  assert((identity == 'pokemon-love2d-rseqa'
-  or identity:match('^pokemon%-love2d%-rseqa%-p%d$')),
+  or identity:match('^pokemon%-love2d%-rseqa%-p%d+$')),
   'refusing a non-QA identity: ' .. tostring(identity))
 
  local SHOT_W, SHOT_H = 1280, 720
