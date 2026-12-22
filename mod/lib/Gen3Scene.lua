@@ -438,6 +438,7 @@ local RAIL_ROCK={[0x312]=true,[0x314]=true}
 local OPEN_SKY={EM_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP=true,EM_TRAINER_HILL_ROOF=true,EM_BIRTH_ISLAND_HARBOR=true,EM_NAVEL_ROCK_HARBOR=true,
  EM_BIRTH_ISLAND_EXTERIOR=true,EM_FARAWAY_ISLAND_ENTRANCE=true,EM_FARAWAY_ISLAND_INTERIOR=true,EM_NAVEL_ROCK_EXTERIOR=true,EM_NAVEL_ROCK_TOP=true}
 M.OPEN_SKY=OPEN_SKY
+local QUARTER={[0x175]={1,0x176},[0x176]={-1,0x175},[0x17D]={1,0x17E},[0x17E]={-1,0x17D}}
 local firstArea=false
 function M.firstArea()return firstArea end
 local function build(req,cache,previous)
@@ -510,10 +511,13 @@ local function build(req,cache,previous)
     end
     -- Isolated pale sea stacks need the same pinned slopes as the continuous rim.
     local pale=pair=='general__mossdeep' and collision==7 and c.shape.kind=='flat' and
-     (mid==0x2B4 or mid==0x2B5 or (mid>=0x338 and mid<=0x34A and mid%8<=2))
+     (mid==0x2AB or mid==0x2AD or mid==0x2B4 or mid==0x2B5 or (mid>=0x338 and mid<=0x34A and mid%8<=2))
+    -- One quarter of the round sea rock without the quarter beside it is the corner of a big rock.
+    local quarter=c.shape.seaRock and regionDef and QUARTER[mid]
+    if quarter then quarter=regionDef.midLayout:midAt(rx+quarter[1],ry)~=quarter[2] end
     if Reef.maps[regionId] and c.primary=='general' and Reef.tiles[mid] then
      c.shape={kind='water',reef=true,level=0}
-    elseif not c.boundary and regionId and (pale or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
+    elseif not c.boundary and regionId and (pale or quarter or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
      or (pair=='general__rustboro' and (mid==0x175 or mid==0x17A))
      or (c.primary=='general' and (mid==0x172 or mid==0x174))
      or (pair=='general__cave' and collision==7 and (mid==0x170 or mid==0x285 or mid==0x286 or mid==0x27D or mid==0x27E) and Pairs.outdoor(regionDef))
@@ -522,7 +526,7 @@ local function build(req,cache,previous)
      -- A raised coastal ridge belongs to the cliff mesh before loose rocks are grouped.
      local p=V.require('Gen3PinData').of(regionDef)
      local k=rx..':'..ry
-     if p and p.cells and (p.arrows[k] or (p.cells[k] and not p.objects[k] and p[p.cells[k]][3]>0)) then
+     if p and p.cells and (p.arrows[k] or (p.cells[k] and (quarter or not p.objects[k]) and p[p.cells[k]][3]>0)) then
       c.shape={kind='cliff',coastalRidge=true,terrace=mid==0x170 and p.cells[k] and p[p.cells[k]][3]>=2}
      end
     end

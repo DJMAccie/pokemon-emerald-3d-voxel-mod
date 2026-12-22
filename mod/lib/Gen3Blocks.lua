@@ -34,7 +34,7 @@ end
 -- A rock tile pinned as a prop ("o<h>") below a ledge and beside its east or west slope is the foot of that ledge, not a loose stone.
 local function ledgeEnd(c,cells)
  local up=cells[key(c.cx,c.cy-1)]
- if sandEnd(c,cells) then return true end
+ if sandEnd(c,cells) or c.shape.coastalRidge then return true end
  if not (c.shape.kind=='cliff' and up and up.shape and up.shape.kind=='cliff' and up.collision==7 and not (up.floor and up.floor.object)) then return end
  for dx=-1,1,2 do
   local n=cells[key(c.cx+dx,c.cy)];local f=n and n.floor
