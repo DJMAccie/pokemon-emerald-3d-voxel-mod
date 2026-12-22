@@ -123,7 +123,9 @@ function M.prepare(map,rows,graphics,position)
  end
 end
 -- Raise the orbit camera only when a body crosses the sightline to the player's head.
--- Use the resting pose, so flapping wings never make the camera bounce.
+-- Use the resting pose, so flapping wings never make the camera bounce. A body that only a far higher
+-- eye could look over does not move the camera: the player shows through it instead (M.veil).
+M.LIFT_MAX=48
 function M.eyeHeight(ex,ez,tx,ty,tz,eye,cap)
  local dx,dz=ex-tx,ez-tz
  local len=math.sqrt(dx*dx+dz*dz)
@@ -139,13 +141,38 @@ function M.eyeHeight(ex,ez,tx,ty,tz,eye,cap)
    local top=a.ground+a.lift+a.height+3
    local base=a.ground+a.lift
    if ty+(eye-ty)*t>base-5 then
-    local rise=math.min(cap,ty+(top-ty)/t)-eye
+    local want=ty+(top-ty)/t
+    local rise=(math.min(cap,want)-eye)*math.max(0,math.min(1,(eye+M.LIFT_MAX+16-want)/16))
     local weight=math.min(1,along/8,(len+radius-along)/radius,2*(1-side/radius))
     need=math.max(need,eye+rise*weight)
    end
   end
  end end
  return need
+end
+-- How much of the player a legend hides, 0..VEIL: the sightline from the eye to the body or head of the
+-- player (feet at x,y,z) passes through a model. It grows and fades with the distance, so nothing pops.
+M.VEIL=.6
+function M.veil(ex,ey,ez,x,y,z)
+ local dx,dz=ex-x,ez-z
+ local len=math.sqrt(dx*dx+dz*dz)
+ if len<1 then return 0 end
+ dx,dz=dx/len,dz/len
+ local best=0
+ local function unit(v)return math.max(0,math.min(1,v))end
+ for _,a in pairs(actors)do if a.drawn then
+  local ax,az=a.x-x,a.z-z
+  local along,side=ax*dx+az*dz,math.abs(ax*dz-az*dx)
+  local radius=math.max(10,a.width*.4)
+  if along>0 and along<len then
+   local base=a.ground+a.lift
+   for _,h in ipairs({8,15})do
+    local ray=y+h+(ey-y-h)*math.max(0,along-6)/len
+    best=math.max(best,unit(along/8)*unit((radius-side)/8)*unit((base+a.height-ray)/8)*unit((ray-base+8)/8))
+   end
+  end
+ end end
+ return best*M.VEIL
 end
 function M.replaced(row,shadow)
  local a=actors[row]

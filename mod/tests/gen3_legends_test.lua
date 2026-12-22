@@ -80,8 +80,10 @@ end
 row={gid=237}
 show(row,249)
 -- An actor behind the player affects the orbit eye only while it crosses the sightline.
-assert(L.eyeHeight(50,-34,50,30,41,60,200)>60)
-assert(L.eyeHeight(50,-34,50,30,41,60,90)==90)
+assert(L.eyeHeight(50,-34,50,30,91,90,200)>90)
+local capped=L.eyeHeight(50,-34,50,30,91,90,95);assert(capped>90 and capped<=95)
+-- A body that only a far higher eye could look over does not move the camera (the player shows through it).
+assert(L.eyeHeight(50,-34,50,30,41,60,200)==60)
 assert(L.eyeHeight(50,116,50,30,41,60,200)==60)
 assert(L.eyeHeight(100,-34,100,30,41,60,200)==60)
 assert(L.eyeHeight(50,41,50,30,41,60,200)==60)
@@ -93,6 +95,9 @@ assert(last==initial and updates==advance+1 and paints==draws+2)
 assert(model[4]==x+3 and model[6]==scale and model[3]<0)
 local top,bottom=L.focusRange()
 assert(top==0 and bottom>.6)
+assert(L.veil(20,30,-34,20,12,41)==0) -- the sightline passes beside the body
+assert(L.veil(x,70,-34,x,12,41)>0 and L.veil(x,70,-34,x,12,41)<=L.VEIL)
+assert(L.veil(x,70,-34,x,12,-20)==0) -- the player stands in front of the body
 local other={gid=237}
 prepare({row,other});L.draw()
 assert(L.replaced(row,false) and L.replaced(other,false) and made==freed+2)

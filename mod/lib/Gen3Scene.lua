@@ -2674,7 +2674,7 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  if contact and contact.prop then floor=contact.prop.groundHeight or floor end
  floor=floor+Furniture.flightHeight(cache.cells,x+8,z+8)
  local height=floor+(opts.lift or 0)
- if draw~=Shadow.draw and not reflectPlane and (opts.depthOffset or 0)==0 then
+ if draw~=Shadow.draw and not reflectPlane and not opts.again and (opts.depthOffset or 0)==0 then
   V.require("ActorContact").draw(x+8,z+16+setBack-(solid and Landmarks.SCALE[tonumber(gid) or 0] and 8 or 0),floor,height-floor,spr.width*(solid and Landmarks.SCALE[tonumber(gid) or 0] or 1))
  end
  local viewAngle=cam.level>=6 and (cam.pitch or 0) or (V.require('VoxelState').angle or 0)
@@ -2755,6 +2755,19 @@ local function legendPosition(eo,gid)
  local support,offset=Furniture.support(cache.cells,gid,px,pz,not eo.moving)
  return x,floor,z+back+(offset or 0),support-(eo.raiseY or 0)
 end
+-- The player and the Pokemon that carries them. `again` draws them a second time: no contact shadow.
+local function playerActors(game,cam,draw,again)
+  -- the player's own Pokemon carries them over the water (Gen3SurfMount)
+  local Surf=V.require('Gen3SurfMount')
+  local mount,mx,mz,bob,scale,seat,pull=Surf.pose(V.require('Gen3Integration').worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
+  if mount then
+   actor(mount,mx,mz,Player.facing,Player.walkPhase(),Player.drawFlip(),
+    {mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull,again=again},cam,draw)
+  end
+  actor(Sprites.playerGraphicsId(game),(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0,
+   Player.facing,Player.walkPhase(),Player.drawFlip(),
+   {again=again,fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,lift=(mount and seat or 0)-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
+end
 local function actors(game,cam,draw)
  if cam.replay then
   local frame=cam.replay.frame
@@ -2804,18 +2817,7 @@ local function actors(game,cam,draw)
    end
   end
  end
- if cam.level~=6 and Player.isVisible() and not (flying and Fly.hidesPlayer()) then
-  -- the player's own Pokemon carries them over the water (Gen3SurfMount)
-  local Surf=V.require('Gen3SurfMount')
-  local mount,mx,mz,bob,scale,seat,pull=Surf.pose(V.require('Gen3Integration').worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
-  if mount then
-   actor(mount,mx,mz,Player.facing,Player.walkPhase(),Player.drawFlip(),
-    {mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull},cam,draw)
-  end
-  actor(Sprites.playerGraphicsId(game),(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0,
-   Player.facing,Player.walkPhase(),Player.drawFlip(),
-   {fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,lift=(mount and seat or 0)-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
- end
+ if cam.level~=6 and Player.isVisible() and not (flying and Fly.hidesPlayer()) then playerActors(game,cam,draw) end
 end
 -- Drawing these never advances their timers or script state.
 local effectCanvases={}
@@ -3100,6 +3102,16 @@ function M.draw(game,vw,vh,cam)
    end)
   end
   if built then actors(game,cam,R.draw)end
+  -- A large legend between the lens and the player: the player shows through it.
+  if built and cam.level~=6 and Player.isVisible() and not cam.replay and not flying then
+   local x,z=(Player.px or 0)+(Player.spriteXOffset or 0)+8,(Player.py or 0)+16
+   local veil=R.eye and Legends.veil(R.eye[1],R.eye[2],R.eye[3],x,M.groundAt(x,z-.001,Player.elevation),z) or 0
+   if veil>0 then
+    R.depth('always');love.graphics.setColor(1,1,1,veil)
+    playerActors(game,cam,R.draw,true)
+    love.graphics.setColor(1,1,1,1);R.depth()
+   end
+  end
   if not cam.replay and built then rideDust(game,cam);fieldEffects(R.draw,cam)end
   if flying then Fly.drawRider(R.draw,cam)end
   if not indoor and built then V.require('Gen3Lamp').draw(cache,R,V.require('DayNight').windowLight()) end
