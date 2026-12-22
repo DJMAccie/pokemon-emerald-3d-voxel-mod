@@ -30,10 +30,10 @@ M.BULGE=.9 -- body depth as a share of a row's half-width
 M.SOLID_STONES=true -- see solidSet
 M.LONE_SEA_ROCK={[0x150]=true,[0x151]=true,[0x158]=true,[0x159]=true,[0x152]=true,[0x153]=true,[0x15A]=true,[0x15B]=true,[0x175]=true,[0x176]=true,[0x17D]=true,[0x17E]=true}
 M.STONE_LEAN=0
-M.TIP=.4
 M.SEA_DEPTH=1.3 -- the same for a boulder in the sea
 M.DEPTH=.6
-M.FOOT=3
+M.FOOT=3 -- rows over which a flat-cut boulder closes at its foot
+M.STAND=.88 -- width of a rock's foot as a share of its widest ring
 local E=.03
 
 local function key(x,y)return x..':'..y end
@@ -161,13 +161,15 @@ end
 local motifs={
  [0x33B]={
   {{0x33B,0x33C,0x33D},{0x17A,0x71,0x17C},{0x182,0x79,0x184}},
-  {{0x33B,0x33C,0x33C,0x33D},{0x17A,0x71,0x71,0x17C},{0x182,0x79,0x79,0x184}}},
+  {{0x33B,0x33C,0x33C,0x33D},{0x17A,0x71,0x71,0x17C},{0x182,0x79,0x79,0x184}},
+  {{0x33B,0x33C,0x33D},{0x17D,0x89,0x17C},{0,0x17D,0x17E}}},
  [0x15E]={
   {{0x15E,0x15F},{0x16E,0x16F}},
   {{0x15E,0x15F},{0x166,0x167},{0x16E,0x16F}},
   {{0x15E,0x157,0x15F},{0x166,0xDF,0xBF,0x15F},{0x16E,0x79,0x79,0x16F}}},
  [0x172]={
-  {{0,0x172,0x174},{0x172,0xB4,0x17C},{0x182,0x79,0x184}}},
+  {{0,0x172,0x174},{0x172,0xB4,0x17C},{0x182,0x79,0x184}},
+  {{0x172,0x174,0},{0x17A,0xB4,0x174},{0x182,0x79,0x184}}},
  [0x175]={}
 }
 -- Both sea cap pairs frame the same one- or two-cell enclosed rock centre.
@@ -181,7 +183,7 @@ end
 local function motif(cells,c,rows,seen)
  local x,y=c.cx-(rows[1][1]==0 and 1 or 0),c.cy
  -- Only loose east flanks need joining. Keep pinned coastal ridges in the cliff mesh.
- if c.mid==0x33B then
+ if c.mid==0x33B and rows[2][2]==0x71 then
   local east=cells[key(x+#rows[2]-1,y+1)]
   if c.pair~='general__mossdeep' or not (east and east.shape and east.shape.seaRock) then return end
  end
@@ -509,14 +511,16 @@ local function extractDomes(mass,cells)
     mass.foam=keep
    end
    if mass.shore and W>32 and not mass.enclosed then
-    -- Overlap adjoining crowns by half a tile on each side.
+    -- Overlap adjoining crowns by half a tile on each side. A row that lies wholly past the middle of its part is the
+    -- side of the next crown: with it the part got a second, cut-off peak.
     local count=math.ceil(W/32)
     for i=1,count do
      local a,b=math.max(x0,math.floor((i-1)*W/count)-8),math.min(x1,math.floor(i*W/count)+7)
      local part,l,h={},H,-1
-     for k,p in pairs(set)do if k%W>=a and k%W<=b then
-      local y=math.floor(k/W);part[k]=p;l=math.min(l,y);h=math.max(h,y)
-     end end
+     for k,p in pairs(set)do
+      local x,y=k%W,math.floor(k/W)
+      if x>=a and x<=b and lo[y]<=(a+b)/2 and hi[y]>=(a+b)/2 then part[k]=p;l=math.min(l,y);h=math.max(h,y) end
+     end
      if h>=l then mass.domes[#mass.domes+1]={set=part,x0=a,x1=b,y0=l,y1=h} end
     end
    else mass.domes[#mass.domes+1]={set=set,x0=x0,x1=x1,y0=y0,y1=y1} end
@@ -556,13 +560,6 @@ local function solidSet(d,W,reject)
   for yy=y-1,y+1 do if lo[yy] then a=a+lo[yy];b=b+hi[yy];n=n+1 end end
   slo[y]=math.floor(math.min(lo[y],a/n)+.5);shi[y]=math.floor(math.max(hi[y],b/n)+.5)
  end end
- local widest=0
- for y=d.y0,d.y1 do if slo[y] then widest=math.max(widest,shi[y]-slo[y]+1) end end
- local minW=math.floor(widest*M.TIP+.5)
- for y=d.y0,d.y1 do if slo[y] and shi[y]-slo[y]+1<minW then
-  local c=(slo[y]+shi[y])/2
-  slo[y]=math.floor(c-minW/2+.5);shi[y]=slo[y]+minW-1
- end end
  local out,any={},false
  for y=d.y0,d.y1 do if slo[y] then
   local row={}
@@ -583,6 +580,22 @@ end
 -- A solid stone as one smooth skin: a ring for each pixel row, and its drawing wrapped round it (front, flank,
 -- back, flank), so it is the same rock from every side. Stacked rows showed their ends as bands from the side.
 local HALF=math.sqrt(.5)
+-- The rows of a rock's drawing are a little uneven: a row that is narrower than the rows round it made a neck under a
+-- flat cap, a wider one a brim. So one field of the rings (top to bottom) takes the smallest hull that never bends in.
+local function bulge(prof,f)
+ local hull={}
+ for _,p in ipairs(prof)do
+  while #hull>1 do
+   local a,b=hull[#hull-1],hull[#hull]
+   if (b[f]-a[f])*(a.y-p.y)<=(p[f]-a[f])*(a.y-b.y) then hull[#hull]=nil else break end
+  end
+  hull[#hull+1]=p
+ end
+ for i=1,#hull-1 do
+  local a,b=hull[i],hull[i+1]
+  for _,p in ipairs(prof)do if p.y<a.y and p.y>b.y then p[f]=a[f]+(b[f]-a[f])*(a.y-p.y)/(a.y-b.y) end end
+ end
+end
 local function emitLoft(mass,d,rows,emit,uvOf,base)
  local W=mass.W
  local tall=d.y1-d.y0+1
@@ -596,13 +609,13 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
  local widest=0
  for y=d.y0,d.y1 do widest=math.max(widest,rad(y)) end
  local n=math.max(4,math.min(12,2*math.ceil(HALF*widest/3))) -- segments on each of the four sides (even)
- local ring={}
+ local ring,prof={},{}
  for k=d.y0,d.y1+1 do
   local ca,ra=span(k-1);local cb,rb=span(k)
   local c,r
   if ca and cb then c,r=(ca+cb)/2,(ra+rb)/2 else c,r=ca or cb,ra or rb end
   local up=d.y1+1-k
-  local depth=(rad(k-2)+3*rad(k-1)+3*rad(k)+rad(k+1))/8*M.BULGE*math.min(1,up/M.FOOT)
+  local depth=(rad(k-2)+3*rad(k-1)+3*rad(k)+rad(k+1))/8*M.BULGE
   local t=(k-d.y0)/math.max(1,tall*.35)
   local crown=t>=1 and 1 or math.max(.45,math.sqrt(1-(1-t)*(1-t)))
   local squeeze=math.max(.55,crown)
@@ -616,12 +629,20 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
    local h=up/tall
    local taper=1-.27*h*h
    C=C+1.6*math.sin(5*h);R=R*taper;D=D*taper
-   -- The solid mask widens a tiny tip for sampling. Let the tall two-tile stone narrow to its point.
-   if W==32 and k-d.y0<4 then
-    local limit=.65*(k-d.y0+1)
-    R=math.min(R,limit);D=math.min(D,limit*M.BULGE)
-   end
   end
+  prof[#prof+1]={k=k,c=C,r=R,d=D,y=Y}
+ end
+ -- the round lower rows of the drawing are the foot seen from above, not an undercut
+ local wr,wd,cs=0,0,{}
+ for i,p in ipairs(prof)do
+  wr,wd=math.max(wr,p.r),math.max(wd,p.d)
+  if p.y<base+tall/2 then p.r,p.d=math.max(p.r,M.STAND*wr),math.max(p.d,M.STAND*wd) end
+  local sum,n=0,0;for j=math.max(1,i-5),math.min(#prof,i+5)do sum,n=sum+prof[j].c,n+1 end;cs[i]=sum/n
+ end
+ for i,p in ipairs(prof)do p.c=cs[i] end
+ bulge(prof,'r');bulge(prof,'d')
+ for _,p in ipairs(prof)do
+  local C,R,D,Y=p.c,p.r,p.d,p.y
   -- The open centre tile supports actors at their feet on the first enclosing ring.
   if mass.enclosed and R>0 and D>0 then
    for _,m in ipairs(mass.members)do
@@ -640,7 +661,7 @@ local function emitLoft(mass,d,rows,emit,uvOf,base)
    end
    g[side]=pts
   end
-  ring[k]=g
+  ring[p.k]=g
  end
  local function mix(p,q,s)return {p[1]+(q[1]-p[1])*s,p[2]+(q[2]-p[2])*s,p[3]+(q[3]-p[3])*s} end
  for y=d.y0,d.y1 do
@@ -698,13 +719,6 @@ local function emitDome(mass,d,emit,uvOf,base)
   local s=solidSet(d,W,reject)
   if s then d.set=s;d.solid=true
    for k in pairs(s)do local x,y=k%W,math.floor(k/W);d.x0,d.x1,d.y0,d.y1=math.min(d.x0,x),math.max(d.x1,x),math.min(d.y0,y),math.max(d.y1,y) end
-  end
- end
- if mass.seaBoulders and d.solid then
-  local function width(y)local n=0;for x=d.x0,d.x1 do if d.set[y*W+x] then n=n+1 end end;return n end
-  while d.y1-d.y0>=5 and width(d.y0)<.7*width(d.y0+2) do
-   for x=d.x0,d.x1 do d.set[d.y0*W+x]=nil end
-   d.y0=d.y0+1
   end
  end
  local rows={}

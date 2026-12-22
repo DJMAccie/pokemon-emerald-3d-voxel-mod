@@ -18,11 +18,11 @@ check('general__fortree',{0x33B,0x33D,0x17D,0x17E},false)
 check('general__mossdeep',{0x175,0x176,0x17D,0x17E},true)
 -- Brown rock caps can live entirely in the upper art layer.
 local water={getPixel=function()return 0,0,1,1 end}
-local cap={getPixel=function(_,x,y)if x==8 and y==8 then return .8,.6,.4,1 end;return 0,0,0,0 end}
+local cap={getPixel=function(_,x,y)if x>6 and x<10 and y>6 and y<10 then return .8,.6,.4,1 end;return 0,0,0,0 end}
 local ts={midToSlot={[0x175]=0},cols=1,imageData=water,overImageData=cap}
 local count=0
 reef.append({cx=0,cy=0,mid=0x175,ts=ts},{},{{0,0},{1,0},{1,1},{0,1}},function()count=count+1 end)
-assert(count==5)
+assert(count==9) -- one skin of 3x3 pixels that comes down to the water at its edge: no walls round it
 local cells={}
 for i,mid in ipairs({0x150,0x151,0x158,0x159})do
  local x,y=(i-1)%2,math.floor((i-1)/2)

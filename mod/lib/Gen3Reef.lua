@@ -24,6 +24,14 @@ local floorDetails={
  general__underwater={[0x250]=0x216,[0x256]=0x216,[0x289]=0x2A9,[0x282]=0x2A9},
 }
 function M.join(cells)
+ -- The edge of the world cuts through the middle of a boulder: its upper half stands in the border water.
+ for _,c in pairs(cells)do
+  local q=grey[c.mid] and grey or brown
+  local n=c.primary=='general' and not c.boundary and (q[c.mid] or 0)>2 and q[c.mid-8]==q[c.mid]-2 and cells[c.cx..':'..(c.cy-1)]
+  if n and n.boundary and n.shape.kind=='water' then
+   n.mid,n.pair,n.ts,n.primary,n.secondary,n.boundary=c.mid-8,c.pair,c.ts,c.primary,c.secondary,nil
+  end
+ end
  for _,c in pairs(cells)do
   local fd=not c.boundary and floorDetails[c.pair] and floorDetails[c.pair][c.mid]
   if fd and (c.collision or 0)~=7 then c.floorDetail=fd end
@@ -93,7 +101,7 @@ local function artwork(c)
   if q then
    local u,v=x+(q%2==0 and 8 or -8),y+(q>2 and 8 or -8)
    if u>=0 and u<16 and greyRows[v+1] and math.floor(greyRows[v+1]/2^u)%2==1 then pixels[y*16+x]=r end
-  elseif a>.5 and r>b then pixels[y*16+x]=r end
+  elseif a>.5 and r>=b then pixels[y*16+x]=r end
  end end
  ts.reefArt[c.mid]=pixels
  return pixels
@@ -135,22 +143,14 @@ function M.append(c,cells,uv,emit)
    local h=smoothH(vx+d[1],vz+d[2])
    if h>0 then sum=sum+h;n=n+1 end
   end
-  if n==0 then return 0 end
-  return sum/(n==1 and 2 or n)
+  return n==4 and sum/4 or 0 -- the skin comes down to the water at the edge of the drawing: no wall there
  end
  for y=0,15 do for x=0,15 do if art[y*16+x] then
   local h00,h10,h11,h01=cornerH(x,y),cornerH(x+1,y),cornerH(x+1,y+1),cornerH(x,y+1)
   local X,Z=c.cx*16+x,c.cy*16+y
   local t={uv[1][1]+(uv[2][1]-uv[1][1])*(x+.5)/16,uv[1][2]+(uv[4][2]-uv[1][2])*(y+.5)/16}
   local tex={t,t,t,t}
-  emit({{X,h00,Z},{X+1,h10,Z},{X+1,h11,Z+1},{X,h01,Z+1}},tex,1)
-  local function rim(nx,ny,ax,az,ha,bx,bz,hb,shade)
-   if not pixel(nx,ny) then emit({{ax,0,az},{bx,0,bz},{bx,hb,bz},{ax,ha,az}},tex,shade) end
-  end
-  rim(x-1,y,X,Z+1,h01,X,Z,h00,.84)
-  rim(x+1,y,X+1,Z,h10,X+1,Z+1,h11,.9)
-  rim(x,y-1,X,Z,h00,X+1,Z,h10,.78)
-  rim(x,y+1,X+1,Z+1,h11,X,Z+1,h01,.95)
+  if h00+h10+h11+h01>0 then emit({{X,h00,Z},{X+1,h10,Z},{X+1,h11,Z+1},{X,h01,Z+1}},tex,1) end
  end end end
 end
 function M.appendDetail(c,cells,uv,emit)
