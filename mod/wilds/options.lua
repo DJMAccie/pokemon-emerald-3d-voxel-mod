@@ -139,7 +139,7 @@ return {
     label = "Every Pokemon",
     type = "toggle",
     default = true,
-    description = "All 386 Gen 1-3 Pokemon live in the world: the ones Emerald's own tables lack join each route, cave and sea by habitat and level, and the legendaries wait in one place each. Off = Emerald's tables only.",
+    description = "All 386 Gen 1-3 Pokemon live in the world: the ones Emerald's own tables lack join each route, cave and sea by habitat and level, the starters roam rarely anywhere, and the legendaries wait in one place each. Off = Emerald's tables only.",
   },
   {
     key = "national_dex",

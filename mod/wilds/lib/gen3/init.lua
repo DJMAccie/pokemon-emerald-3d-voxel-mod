@@ -56,12 +56,29 @@ return function(mod)
   end
   return species,love.math.random(row[2],math.max(row[2],row[3]))
  end
+ local STARTER_CHANCE=100 -- with all_species, 1 wild in this many is a starter, on any map with a wild table
+ local STARTERS={land={1,4,7,152,155,158,252,255,258},water={7,158,258}}
+ -- nil unless this roll is a starter; level inside the band of the map's own slots, at least 5
+ local function pickStarter(terrain,slots)
+  if not(get('all_species')and slots and #slots>0 and love.math.random(STARTER_CHANCE)==1)then return nil end
+  local lo,hi=100,1
+  for _,e in ipairs(slots)do
+   local a=tonumber(e.minLevel or e.level or e[2])or 1
+   lo,hi=math.min(lo,a),math.max(hi,tonumber(e.maxLevel or e.level or e[2])or a)
+  end
+  lo=math.max(5,lo)
+  local list=STARTERS[terrain=='water'and'water'or'land']
+  local species=Pokemon.speciesFromNational(list[love.math.random(#list)]);if not species or not Pokemon.name(species)then return nil end
+  return species,love.math.random(lo,math.max(lo,hi))
+ end
  local function sample(map,terrain)
   Encounter.ensureLoaded();local t=Encounter.tableFor(map)
   local area=t and(terrain=='water'and t.water or terrain~='water'and(t.land or t.grass))
   local slots=area and (area.slots or area.mons or area)
   local extras=extraRows(map,terrain)
   if(not slots or #slots==0)and not extras then return nil end
+  local starter,starterLevel=pickStarter(terrain,slots)
+  if starter then return Identity.assign({species=starter,level=starterLevel,behavior=Rules.behavior(get,love.math.random)})end
   slots=slots or{}
   local weights=terrain=='water' and {60,30,5,4,1}or{20,20,10,10,10,10,5,5,4,4,1,1}
   local total=0;for i in ipairs(slots)do total=total+(weights[i]or 1)end
@@ -431,6 +448,11 @@ return function(mod)
  -- the classic grass/surf step encounters draw from the same extended pool, in the same share as the visible spawns
  mod.hooks:wrap('encounter.species',function(nextFn,enc,ctx)
   local out=nextFn(enc,ctx)
+  if out and ctx then
+   local t=Encounter.tableFor(ctx.mapId);local area=t and(ctx.terrain=='water'and t.water or ctx.terrain~='water'and(t.land or t.grass))
+   local species,level=pickStarter(ctx.terrain,area and(area.slots or area.mons or area))
+   if species then return{species=Pokemon.keyName(species),speciesId=species,level=level}end
+  end
   local rows=out and ctx and extraRows(ctx.mapId,ctx.terrain)
   if rows and love.math.random(100+extraWeight(rows))>100 then
    local species,level=pickExtra(rows,false)

@@ -98,6 +98,7 @@ return function(game)
   return out
  end
  local function fitsRows(id,terrain,n,level)
+  if n==1 or n==4 or n==7 or n==152 or n==155 or n==158 or n==252 or n==255 or n==258 then return true end -- starters have no rows (STARTER_CHANCE)
   local m=Extras.maps[id];local rows=m and m[terrain=='water' and 'water' or 'land']
   for _,r in ipairs(rows or {}) do if r[1]==n and level>=r[2] and level<=r[3] then return true end end
   return false

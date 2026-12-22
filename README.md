@@ -24,6 +24,7 @@ Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github
   Birds circle in the sky, and Pokémon wander the towns, houses and Pokémon Centers.
 - **All 386 Pokémon.** The option *Every Pokemon* (on by default) adds Gen 1-3 species, Kanto and Johto too, to the wild
   pools, and *National Dex* unlocks the National Pokédex from the start. Turn either off for plain Emerald.
+  The nine starters can turn up, rarely, on any route, cave or water with wild Pokémon.
 - **Rooms with real walls.** Indoor back walls, clocks, pictures, stair doorways and shop shells are drawn in all 328 interiors.
 - **Day and night.** The sky follows your computer's clock: sun, moon, and street lamps that come on after dark.
 - **Cinematic Fly.** HM Fly lifts into an aerial camera over the whole region.

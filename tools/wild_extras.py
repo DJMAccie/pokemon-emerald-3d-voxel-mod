@@ -10,6 +10,7 @@ Rules (all deterministic, no randomness):
 - a map has a habitat (meadow, forest, cave, ...) and a terrain (land/water, sea/fresh); a species' types score each habitat;
 - level fit: the species' natural level (evolution chain) must not be far above the map's own level band;
 - the 21 legendaries/mythicals are "unique": one fixed map each (LEGENDS), low weight, never again once caught.
+- the nine starters get no rows: the runtime lets them roam every map with a wild table (STARTER_CHANCE).
 The runtime (mod/wilds/lib/gen3/init.lua `sample`) appends these rows to the map's own slots with their weight.
 """
 import re, sys, os, collections, zlib
@@ -79,6 +80,7 @@ LEGENDS = {
  382:('EM_SEAFLOOR_CAVERN_ROOM7','water',70), 383:('EM_MAGMA_HIDEOUT_4F','land',70), 384:('EM_SKY_PILLAR_5F','land',70),
  385:('EM_METEOR_FALLS_1F_2R','land',30), 386:('EM_METEOR_FALLS_B1F_2R','land',30),
 }
+STARTERS = {1, 4, 7, 152, 155, 158, 252, 255, 258}   # no rows: `sample` in the runtime picks them
 LEGEND_WEIGHT = 2          # of ~100 base weight: a few percent of the rolls, and only while uncaught
 CAP_WEIGHT = {'land': 45, 'water': 40}   # extras per map and terrain stay below ~30% of the rolls
 CAP_ROWS = 12                            # and a map never lists more than this many extra species (uniques not counted)
@@ -202,6 +204,10 @@ def build(sp, maps):
             lo2 = max(lo, L0)
             out[mid][terr].append((n, lo2, lo2 + 3, w)); wsum[(mid, terr)] += w; load[(mid, terr)] += 1
             placed.setdefault(n, []).append((mid, terr))
+    # dropped after placing, so that every other species stays on its maps
+    for a in out.values():
+        for terr in a: a[terr] = [r for r in a[terr] if r[0] not in STARTERS]
+    for n in STARTERS: placed.setdefault(n, [])   # still covered: by the runtime rule
     return out, placed, have, lv
 
 def write(out, path):
