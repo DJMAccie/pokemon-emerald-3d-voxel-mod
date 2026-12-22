@@ -502,9 +502,11 @@ function M.buildRamps(cells)
 end
 
 M.SPOT_MIDS={[0x33B]=true,[0x33C]=true}
+-- The light spot of a cave wall. By the sea the same numbers are the edge of a rock island.
+local function lightSpot(c)return M.SPOT_MIDS[c.mid] and not c.shape.coastalRidge end
 function M.liftSpots(cells)
  for _,c in pairs(cells)do
-  if c.blocks and c.base and M.SPOT_MIDS[c.mid] then
+  if c.blocks and c.base and lightSpot(c) then
    local best,face=c.base,nil
    for _,d in ipairs(DIRS)do
     local o=cells[key(c.cx+d[1],c.cy+d[2])]
@@ -1160,11 +1162,7 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
  -- A sea-level edge strip beside open water shows the shallows, not the dry cap.
  if c.primary=='general' and c.hmap and not c.arrow and c.base==0 and not c.ramp then
   local m=c.mid
-  if m==0x15E or m==0x15F then
-   local foot=cells[key(c.cx,c.cy+1)]
-   if foot and foot.base==c.base and foot.mid==m+8 then m=foot.mid end
-  end
-  if m==0x166 or m==0x167 or m==0x16E or m==0x16F then
+  if m==0x15E or m==0x15F or m==0x166 or m==0x167 or m==0x16E or m==0x16F then
    local n=cells[key(c.cx+(m%2==0 and -1 or 1),c.cy)]
    if n and (n.shape.kind=='water' or n.mid==0x19B or n.mid==0x19E) and n.base==c.base then return uvFor(c.ts,0x19E) or lid,faceUV end
   end
@@ -1174,9 +1172,9 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
   return uvFor(c.ts,0x071) or lid,faceUV
  end
  local cap,wall,alt=cliffArt(c)
- -- The general cliff's west slope is drawn over a dark backing, never a cave opening.
- local west=c.primary=='general' and c.shape.kind=='cliff' and c.mid==0x0EF
- local special=c.doorArch or M.SPOT_MIDS[c.mid] or (not west and c.ts and darkHole(c.ts,c.mid))
+ -- The general cliff's west slope and the shaded sides of a sea rock are drawn over a dark backing, never a cave opening.
+ local west=c.primary=='general' and c.shape.kind=='cliff' and (c.mid==0x0EE or c.mid==0x0EF or c.mid==0x166 or c.mid==0x167 or c.mid==0x16E or c.mid==0x16F)
+ local special=c.doorArch or lightSpot(c) or (not west and c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
   -- Alternate clean centre motifs and mirror horizontally across columns to break wide-terrace repetition.
   if alt and (c.cx*7+c.cy*13)%11<4 then wall=alt end
@@ -1185,7 +1183,7 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
   if c.ramp then return c.ramp.slope and wuv or lid,wuv end
   return uvFor(c.ts,cap) or lid,wuv
  end
- if not special and c.primary=='general' and c.shape.kind=='cliff' and (shoreArt(c,c.mid) or (c.mid<0x200 and c.ts and wet(c.ts,c.mid)>.005)) then
+ if not special and c.primary=='general' and c.shape.kind=='cliff' and (west or shoreArt(c,c.mid) or (c.mid<0x200 and c.ts and wet(c.ts,c.mid)>.005)) then
   local wuv=uvFor(c.ts,0x0A9) or faceUV
   if wuv and (c.cx*17+c.cy*31)%2==1 then wuv=flipUV(wuv) end
   return uvFor(c.ts,0x071) or lid,wuv
@@ -1202,7 +1200,7 @@ local function appendRamp(c,cells,emit,uvFor)
  local r=c.ramp;local x,z=c.cx*16,c.cy*16
  local lid=uvFor(c.ts,c.mid);local fm=faceMid(c,cells);local fuv=fm and cropWater(c.ts,fm,uvFor(c.ts,fm)) or lid
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end
- if r.slope and not M.SPOT_MIDS[c.mid] then lid=fuv
+ if r.slope and not lightSpot(c) then lid=fuv
  elseif caveTop(c) and c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or darkHole(c.ts,c.mid)) then lid=lidUV(c,cells,uvFor,c.mass and massStats(c.mass) or nil) or lid
  elseif c.ts and c.mid and wet(c.ts,c.mid)>.005 then lid=lidUV0(c,cells,uvFor,c.mass and massStats(c.mass) or nil,true) or lid -- a water notch in the lid art
  elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or lid end
