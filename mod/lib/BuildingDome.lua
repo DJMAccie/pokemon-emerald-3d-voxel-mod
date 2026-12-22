@@ -9,12 +9,30 @@ M.MODELS={
 
 local function key(f,plane,a,y)return ((f*256+plane+128)*256+a+128)*64+y end
 
-function M.build(q,p)
+-- data: the drawing. A back roof texel that is outline, or no colour of the tent's middle (the cliff behind the tent),
+-- gives way to the next cloth texel on the way to the crown.
+function M.build(q,p,data)
+ local cu,cv=data:getDimensions()/2,p.run
+ local tent={}
+ for u=cu-20,cu+19 do for v=8,49 do
+  local r,g,b=data:getPixel(u,v)
+  if r>=.7 or .3*r+.59*g+.11*b>=.5 then tent[r*65536+g*256+b]=true end
+ end end
+ local function cloth(u,v)
+  for t=0,p.run do
+   local a,b=math.floor(u+(cu-u)*t/p.run),math.floor(v+(cv-v)*t/p.run)
+   local r,g,bl=data:getPixel(a,b)
+   if tent[r*65536+g*256+bl] then return a,b end
+  end
+  return u,v
+ end
  local wall,top={},{}
  for i=1,#q,10 do
   local f,x0,x1,h0,h1,z0,z1=q[i],q[i+1],q[i+2],q[i+3],q[i+4],q[i+5],q[i+6]
   if f==3 then
-   for x=x0,x1-1 do for z=z0,z1-1 do top[x..':'..z]={x,z,q[i+7],q[i+8],q[i+9],h0} end end
+   local u,v=q[i+7],q[i+8]
+   if v<p.run then u,v=cloth(u,v) end
+   for x=x0,x1-1 do for z=z0,z1-1 do top[x..':'..z]={x,z,u,v,q[i+9],h0} end end
   elseif f==1 or f==2 then
    for x=x0,x1-1 do for y=h0,h1-1 do wall[key(f,z0,x,y)]={q[i+7],q[i+8],q[i+9]} end end
   else
