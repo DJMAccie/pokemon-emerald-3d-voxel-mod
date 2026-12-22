@@ -541,6 +541,9 @@ function M.buildRamps(cells)
 end
 
 M.SPOT_MIDS={[0x33B]=true,[0x33C]=true}
+-- The small square door of a secret base (red, brown, yellow, blue cave), by tile behaviour: it is art on the front of
+-- the rock. Its lid and its other sides are plain rock.
+M.SECRET_DOOR={[400]=true,[402]=true,[404]=true,[410]=true}
 -- The light spot of a cave wall. By the sea the same numbers are the edge of a rock island.
 local function lightSpot(c)return M.SPOT_MIDS[c.mid] and not c.shape.coastalRidge end
 function M.liftSpots(cells)
@@ -738,7 +741,7 @@ local function rawFaceMid(c,cells)
      local n=cells[key(q.cx+d[1],q.cy+d[2])]
      if n and not seen[n] and n.blocks and n.ts==c.ts and (not mass or n.mass==mass) then
       seen[n]=true;nxt[#nxt+1]=n
-      if faceLike(n.ts,n.mid,st) and not darkHole(n.ts,n.mid) then votes[n.mid]=(votes[n.mid] or 0)+1;if votes[n.mid]>bn or (votes[n.mid]==bn and n.mid<best) then best,bn=n.mid,votes[n.mid] end end
+      if faceLike(n.ts,n.mid,st) and not darkHole(n.ts,n.mid) and not M.SECRET_DOOR[n.behavior] then votes[n.mid]=(votes[n.mid] or 0)+1;if votes[n.mid]>bn or (votes[n.mid]==bn and n.mid<best) then best,bn=n.mid,votes[n.mid] end end
      end
     end
    end
@@ -886,7 +889,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
     local n=cells[key(q.cx+d[1],q.cy+d[2])]
     if n and not seen[n] then
      seen[n]=true
-     if n.blocks and n.ts and n.mid and not n.boundary and nv<M.LEDGE_VOTES then
+     if n.blocks and n.ts and n.mid and not n.boundary and not M.SECRET_DOOR[n.behavior] and nv<M.LEDGE_VOTES then
       local fm=n.shape and n.shape.coastalRidge and (lid and 0x071 or 0x0A9) or (lid and n.mid or faceMid(n,cells))
       if not ts then ts,from=n.ts,n end
       if n.ts==ts and (lid or not darkHole(ts,fm)) then votes[fm]=(votes[fm] or 0)+1;nv=nv+1 end
@@ -907,7 +910,6 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   if best then break end
  end
  if not lid and (best==0x072 or best==0x073) and c.primary=='general' then best,ts=0x0A9,c.ts end -- the side of a cliff seen from above makes stripes on a wall
- if best==0x1A0 and c.pair=='general__fallarbor' then best,ts=lid and 0x071 or 0x0A9,c.ts end
  -- Volcanic edge tiles have a red corner that repeats down the face of every terrace.
  if best and c.pair=='general__lavaridge' and (RED_CLIFF[best] or (best>=0x27D and best<=0x27F) or best==0x316) then
   local m=lid and 0x271 or 0x27A
@@ -1187,6 +1189,7 @@ local function cliffArt(c)
  end
  if c.pair=='general__lavaridge' and RED_CLIFF[m] then return 0x271,0x27A,0x30F end
  if c.shape.kind~='cliff' then return end
+ if M.SECRET_DOOR[c.behavior] and m~=0x208 then return 0x071,0x0A9,0x07C end
  if c.pair=='general__dewford' and m==0x220 then return 0x071,0x0A9,0x07C end
  if c.pair=='general__fallarbor' and (m==0x2C2 or m==0x2C3) then return 0x269,0x269 end
  if c.pair=='general__fallarbor' and
@@ -1243,7 +1246,7 @@ local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
  -- The general cliff's west slope and the shaded sides of a sea rock are drawn over a dark backing, never a cave opening.
  local west=c.primary=='general' and c.shape.kind=='cliff' and (c.mid==0x0EE or c.mid==0x0EF or c.mid==0x166 or c.mid==0x167 or c.mid==0x16E or c.mid==0x16F)
  local rim=c.pair=='general__mossdeep' and c.mid==0x352 -- the white rim of the crater pit, drawn over the dark of the pit
- local special=c.doorArch or lightSpot(c) or (not west and not rim and c.ts and darkHole(c.ts,c.mid))
+ local special=c.doorArch or lightSpot(c) or (not west and not rim and not M.SECRET_DOOR[c.behavior] and c.ts and darkHole(c.ts,c.mid))
  if cap and not special then
   -- Alternate clean centre motifs and mirror horizontally across columns to break wide-terrace repetition.
   if alt and (c.cx*7+c.cy*13)%11<4 then wall=alt end
@@ -1414,6 +1417,7 @@ function M.append(c,cells,emit,uvFor)
  -- A doorway is two tiles: the arch (this face tile, at the foot of a higher wall) and the floor in front of it.
  -- The arch stands once in the wall, one course high; above it plain rock, the floor inside it dark.
  local function doorAt(q,qn)return faceMid(q,cells)==q.mid and darkHole(q.ts,q.mid) and qn[4] and qn[3] and not qn[3].blocks and (besideHeight(qn[4]) or (q.base or 0))>(q.base or 0)+15.75 end
+ local secret=M.SECRET_DOOR[c.behavior] and c.shape.kind=='cliff'
  local door=doorAt(c,nb)
  if door and M.DOOR_RECESS then
   -- the floor inside the opening is the arch's own dark (a patch from the middle of its hole)
@@ -1555,10 +1559,10 @@ function M.append(c,cells,emit,uvFor)
   if T>f0+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,T,e) end
   drops[3]=nil
  end
- if drops[3] and door and not M.DOOR_RECESS then
+ if drops[3] and (door or secret) and not M.DOOR_RECESS then
   local e=ends(3,2,1);local f1=math.min(T,drops[3]+16)
   face(emit,uvFor(c.ts,c.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,drops[3],f1,e)
-  if T>f1+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f1,T,e) end
+  if T>f1+.25 then face(emit,not secret and M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f1,T,e) end
   drops[3]=nil
  end
  if drops[3] then
