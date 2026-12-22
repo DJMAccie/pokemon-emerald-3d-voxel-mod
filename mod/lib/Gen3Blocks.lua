@@ -778,7 +778,7 @@ local function lumOf(ts,mid)
 end
 -- Cave rock: every plateau is drawn in the light floor colour, only its sides are dark. A small rock is mostly sides, so its
 -- own most common tile says nothing about its top.
-M.CAVE_TOP={general__cave=0x201,general__meteor_falls=0x201,general__mirage_tower=0x201,general__rusturf_tunnel=0x201}
+M.CAVE_TOP={general__cave=0x211,general__meteor_falls=0x201,general__mirage_tower=0x211,general__rusturf_tunnel=0x211}
 -- Navel Rock: the yellow pinnacle and the green mountain round it each keep their own floor and wall art.
 local NAVEL_SIDE={[0x370]=true,[0x372]=true,[0x393]=true,[0x394]=true}
 -- Dark green rock edges and the painted ladder head belong on neither the lid nor the upright wall.
@@ -1723,13 +1723,16 @@ function M.append(c,cells,emit,uvFor)
  end
  if drops[3] and c.doorArch and T>drops[3]+15.75 then
   local e=ends(3,2,1);local f0=drops[3]
-  face(emit,uvFor(c.ts,c.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,f0+16,e)
   local n=nb[4]
+  -- Meteor Falls draws the opening two tiles high: the hole itself is the tile in front, 246 is only its arch.
+  local foot=c.pair=='general__meteor_falls' and c.mid==0x246 and below and below.mid==0x24E and below.mid
+  if foot then n=c end
+  face(emit,uvFor(c.ts,foot or c.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,f0+16,e)
   -- 2FE is already the arch. The next tile north is often plateau, not wall.
   if c.pair=='general__cave' and c.mid==0x2FE and below and below.mid==0x306 then
    if T>f0+16.25 then face(emit,uvFor(c.ts,0x2F9) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0+16,T,e) end
    f0=T
-  elseif T>f0+31.75 and n and n.mid and (faceLike(n.ts or c.ts,n.mid,c.mass and massStats(c.mass))) then
+  elseif T>f0+31.75 and n and n.mid and (foot or faceLike(n.ts or c.ts,n.mid,c.mass and massStats(c.mass))) then
    face(emit,uvFor(n.ts or c.ts,n.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0+16,f0+32,e);f0=f0+32
   else f0=f0+16 end
   if T>f0+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,T,e) end

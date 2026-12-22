@@ -865,7 +865,7 @@ local function build(req,cache,previous)
       local door=cells[c.cx..':'..(c.cy-1)]
       -- Beside the mat stands raised rock: its art holds a sliver of the light mat, which belongs on the mat only.
       local rock=not (door and Elevation.isExit(door)) and (c.base or 0)>(m.base or 0) and (c.base or 0)-(m.base or 0)<=Elevation.EXIT_NOTCH
-      c.shape={kind='flat',reviewedSurface=true,exitRock=rock or nil};c.noFurniture=true;k=nil;break
+      c.shape={kind='flat',reviewedSurface=true,exitRock=rock or nil};c.noFurniture=true;c.blocks=nil;k=nil;break
      end
     end
    end
