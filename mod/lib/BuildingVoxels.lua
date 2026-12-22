@@ -789,6 +789,7 @@ local function twinPanes(q,repaint,data,glass,iw,ih)
  return twin,slot,n
 end
 
+local SEAM=.01
 -- Returns the mesh; with twins also the taller picture (data, image) and the twin texel list for GlassMask.
 function M.mesh(bld,data,img,glass)
  local m=bld.voxels
@@ -870,6 +871,10 @@ function M.mesh(bld,data,img,glass)
   local s=SHADE[f] or 1
   if (q[i+9] or 0)>0 then s=q[i+9]/100 end
   local X0,X1,H0,H1,Z0,Z1=ox+x0,ox+x1,oy+h0,oy+h1,oz+z0,oz+z1
+  -- Every face is a hair larger than its place: no line of ground shows where a long face meets short ones.
+  if x1>x0 then X0,X1=X0-SEAM,X1+SEAM end
+  if h1>h0 then H0,H1=H0-SEAM,H1+SEAM end
+  if z1>z0 then Z0,Z1=Z0-SEAM,Z1+SEAM end
   local n=nf
   if f==1 or f==2 then
    F[n+1],F[n+2],F[n+3],F[n+4],F[n+5],F[n+6]=X0,H0,Z0,u,v,s
