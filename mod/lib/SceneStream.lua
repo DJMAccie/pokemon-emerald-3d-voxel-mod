@@ -67,7 +67,7 @@ function M.new(release,capacity)
   end
   self.stats.kept=#self.kept
  end
- function self:update(key,context,build,seconds,cold,settle)
+ function self:update(key,context,build,seconds,cold,settle,fits)
   if key and self.active and key==self.key and context==self.context then
    self:cancel();self.stats.hits=self.stats.hits+1;return self.active
   end
@@ -82,9 +82,10 @@ function M.new(release,capacity)
     end
    end
    -- Same map layout, another window (a scene warmed ahead): it shows while the window under the player builds.
+   -- `fits` refuses a window that does not hold the player: come back at the far end of a map and he stood on the bare horizon land.
    if not(self.active and self.context==context)then
     for i,e in ipairs(self.kept)do
-     if e.context==context then
+     if e.context==context and (not fits or fits(e.value))then
       table.remove(self.kept,i);self.stats.reused=self.stats.reused+1;self.stats.kept=#self.kept
       self:cancel()
       if self.active then self:retire(self.active,self.key,self.context)end

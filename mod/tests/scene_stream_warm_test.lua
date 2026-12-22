@@ -22,4 +22,8 @@ assert(S:update('b10','B',builder('B3'),1,1).tag=='B2' and S.warming,'window bui
 S:warm('e1','E',builder('E'),1,hooks);assert(S.warming)
 settle('d1','D','D')
 assert(not S.warming and #released>=1,'stale warm scene kept')
+-- a kept scene of the same map in a window without the player stays away: the build shows instead
+settle('b30','B','B4');settle('f1','F','F')
+local n=#S.kept
+assert(S:update('b31','B',builder('B5'),1,1,nil,function(v)return v.tag=='no' end)==nil and #S.kept==n,'a window without the player was shown')
 print('PASS warm-ahead scenes: built when idle, used at the crossing, never cancelled by a window build')

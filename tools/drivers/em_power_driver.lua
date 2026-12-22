@@ -510,6 +510,13 @@ return function(game)
   if Scene and Scene.readyFor and not Scene.readyFor(mapId) then return false end
   if sceneStream and sceneStream.pending ~= nil then return false end
   if Scene and Scene.firstArea and Scene.firstArea() then return false end
+  -- a scene of the same map built round another cell shows first: not this picture yet
+  local b = Scene and Scene.builtBounds and Scene.builtBounds()
+  local P = require('src.core.game3.player')
+  if b and P.px then
+   local x, y = P.px / 16, P.py / 16
+   if math.min(x - b[1], b[3] - x, y - b[2], b[4] - y) < 8 then return false end
+  end
   return true
  end
 

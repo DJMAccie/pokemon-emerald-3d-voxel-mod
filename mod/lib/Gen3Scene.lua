@@ -354,6 +354,7 @@ local CROWN={edges=.45,own={[0x026]=true,[0x027]=true}} -- own: the general tile
 M.NEAR_NORTH=8
 M.NEAR_STREAM=.005
 M.STREAM=.008
+M.STAND_IN=8 -- a kept scene of the same map shows while the new one builds only if it reaches this many cells past the player
 M.DEBUG_REACH=32
 M.DEBUG_PAD=16
 M.DEBUG_COLD=.120
@@ -2520,6 +2521,10 @@ local function prepare(game,vw,vh,cam)
     function()
      local tiles=tileIdentity(req.regions)
      return SceneCache.key(req.regions,0,0,0,0,tiles,req.cam),SceneCache.key(req.regions,req.x0,req.z0,req.x1,req.z1,tiles,req.cam)
+    end,
+    function(value)
+     local b=value.distance and value.distance.bounds
+     return not b or math.min(req.px/16-b[1],b[3]-req.px/16,req.pz/16-b[2],b[4]-req.pz/16)>=M.STAND_IN
     end)
   end
  end
