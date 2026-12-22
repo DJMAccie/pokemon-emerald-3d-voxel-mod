@@ -73,6 +73,19 @@ local function heightmap(id,layout)
  end end
  for a,d in pairs(peaks)do a.lo,a.hi=a.lo-d,a.hi-d end
  end
+ -- Where a south cliff jumps one row, the drawing gives half the height to each of the two corner cells: a notch with
+ -- a floor in the face. The upper one is an inner corner, the lower one an outer corner, both of the full height.
+ for k,u in pairs(arrows)do
+  local x,y=k:match('^(%d+):(%d+)$');local l=arrows[x..':'..(y+1)]
+  if l and u.dir=='N' and l.dir=='N' and not u.stairs and not l.stairs and u.lo==l.hi and u.hi-l.lo==1 and u.lo-l.lo==.5 then
+   for d,side in pairs({[-1]='NE',[1]='NW'})do
+    local front,top=(x+d)..':'..(y+1),(x-d)..':'..y
+    if (hgt[front] or arrows[front] and arrows[front].hi)==l.lo and (hgt[top] or arrows[top] and arrows[top].lo)==u.hi then
+     u.dir,u.inner,u.lo,l.dir,l.hi=side,true,l.lo,side,u.hi;break
+    end
+   end
+  end
+ end
  local pins,cells={},{}
  for _,k in ipairs(order)do
   if hgt[k] and not cells[k] then
