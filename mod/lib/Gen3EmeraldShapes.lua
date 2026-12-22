@@ -286,6 +286,8 @@ local FORTREE_CANOPY={[0x22A]=true,[0x243]=true,[0x244]=true,[0x246]=true,[0x247
 local FORTREE_PALM_CROWN={[0x250]=true,[0x251]=true,[0x252]=true}
 local FORTREE_PALM_FLAT={[0x248]=true,[0x249]=true,[0x24A]=true,[0x250]=true,[0x251]=true,[0x252]=true,
  [0x25C]=true,[0x273]=true,[0x241]=true}
+-- The blocked corner of a jump ledge.
+local LEDGE_CORNER={fallarbor=set({0x224,0x225,0x330,0x331}),fortree=set({0x20C})}
 local woodSign={dewford=0x232,slateport=0x294,fallarbor=0x216}
 local stamps,stampsTried
 function M.of(primary,secondary,mid,behavior,collision)
@@ -446,6 +448,7 @@ function M.of(primary,secondary,mid,behavior,collision)
    return {kind='flat',reviewedSurface=true}
   end
  end
+ if LEDGE_CORNER[secondary] and LEDGE_CORNER[secondary][mid] and collision==BLOCKED then return {kind='ledge',ground=ground} end
  if primary=='general' then
   if G.cliff[mid] then
    if collision==BLOCKED then

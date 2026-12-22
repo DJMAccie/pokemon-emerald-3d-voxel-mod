@@ -150,7 +150,7 @@ M.LOOSE=true
 local function set(t)local r={};for _,v in ipairs(t)do r[v]=true end;return r end
 M.STONES={
  general=set({0x093,0x094,0x09B,0x09C,0x0DF,0x0E0,0x0E1,0x0E2}),
- fallarbor=set({0x219,0x21A,0x223,0x225}), -- ash stones (Route 113)
+ fallarbor=set({0x219,0x21A,0x223}), -- ash stones (Route 113)
 }
 function M.isStone(c)
  local t=M.STONES[c.mid<0x200 and (c.primary or 'general') or (c.secondary or '')]

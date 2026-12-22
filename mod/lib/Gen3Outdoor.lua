@@ -373,6 +373,15 @@ local function profile(ts,mid)
  for x=0,15 do local c=cols[x];if c.f and (c.l-c.f+1)<2 then c.f=nil;c.none=true end end
  cache[mid]=cols;return cols
 end
+-- The colour of a ledge end: the first rock pixel of the face that is no grey outline.
+local function capPixel(c,x0,x1,p)
+ local slot=c.ts.midToSlot[c.mid];local ox,oy=slot%c.ts.cols*16,math.floor(slot/c.ts.cols)*16
+ for x=x0,x1-1 do
+  local r,g,b=pixel(c.ts,ox+x,oy+p.f)
+  if r>b*1.05 and not isGreen(c.ts,ox,oy,x,p.f) then return x,p.f end
+ end
+ return x0,p.f
+end
 M.SIDE_H=8
 local sideBand=setmetatable({},{__mode='k'})
 local function sideProfile(ts,mid)
@@ -528,7 +537,66 @@ local function cornerLedge(c,emit,uv)
  put({{X(W),S,z},{X(0),.01,z},{X(0),0,z},{X(W),0,z}},{at(b1,0),at(b0,0),at(b0,1),at(b1,1)},.62)
  return true
 end
-function M.ledge(c,emit,uv)
+-- The corner where a south ledge turns into a side ledge: both ramps meet, the higher one wins on the outside of the
+-- bend and the lower one on the inside. u runs from the jump side of the side ledge to its foot.
+local function cornerLedge(c,emit,uv,uvFor,cells)
+ local function at(dx,dy)
+  local n=cells[(c.cx+dx)..':'..(c.cy+dy)]
+  return n and n.pair==c.pair and n.shape and n.shape.kind=='ledge' and n.base==c.base and not (n.floor and n.floor.ledgeLow) and n
+ end
+ local side,south,west,inner
+ for _,s in ipairs({{0x39,1},{0x38,-1}})do
+  local up,down,near,far=at(0,-1),at(0,1),at(s[2],0),at(-s[2],0)
+  if up and up.behavior==s[1] and near and near.behavior==0x3B then side,south,west=up,near,s[2]==1
+  elseif down and down.behavior==s[1] and far and far.behavior==0x3B then side,south,west,inner=down,far,s[2]==1,true end
+ end
+ local b=side and sideProfile(c.ts,side.mid);local cols=b and profile(c.ts,south.mid);if not cols then return false end
+ local p;for x=0,15 do if cols[x].f then p=cols[x];break end end
+ local a,zf=west and b.x0 or 16-b.x1,p.l+1
+ local band=west and b.x1 or 16-b.x0
+ local lip,grass=math.max(1.5,M.LEDGE_H*zf/16),math.min(p.tf or p.f,6)
+ local x,z=c.cx*16,c.cy*16
+ local function X(u)return x+(west and u or 16-u)end
+ local function h(u,v)
+  local s,e=lip*v/zf,M.SIDE_H*(16-u)/(16-a)
+  if inner then return v>zf and e or math.min(s,e) end
+  return math.max(s,e)
+ end
+ local function cuts(...)
+  local t={};for i=0,16,2 do t[#t+1]=i end
+  for _,m in ipairs({...})do if m%2~=0 then t[#t+1]=m end end
+  table.sort(t);return t
+ end
+ local half=zf/2
+ local us,vs=cuts(a),cuts(zf,half)
+ local function strip(u0,u1)if west then return u0,u1 end;return 16-u1,16-u0 end
+ for i=1,#us-1 do for j=1,#vs-1 do
+  local u0,u1,v0,v1=us[i],us[i+1],vs[j],vs[j+1]
+  local l,r=strip(u0,u1);local hl,hr=west and u0 or u1,west and u1 or u0
+  local up
+  if inner then up=v1<=zf or u0>=a else up=v1<=zf and u0>=a end
+  local rock=not inner and u1<=band
+  local t0,t1=v0,v1;if up and not rock and v1<=zf then local o=v0>=half and half or 0;t0,t1=(v0-o)*grass/half,(v1-o)*grass/half end
+  local function y(u,v)return up and math.max(.01,h(u,v)) or .01 end
+  emit({{x+l,y(hl,v0),z+v0},{x+r,y(hr,v0),z+v0},{x+r,y(hr,v1),z+v1},{x+l,y(hl,v1),z+v1}},sub(uv,l,t0,r,t1),1)
+ end end
+ local suv,fuv=uvFor(c.ts,side.mid) or uv,uvFor(c.ts,south.mid) or uv
+ for r=inner and zf or 0,inner and 15 or zf-1 do
+  local cs=sub(suv,b.x0,b.rowMap[r],b.x1,b.rowMap[r]+1)
+  local q={{cs[1][1],cs[1][2]},{cs[1][1],cs[4][2]},{cs[2][1],cs[3][2]},{cs[2][1],cs[2][2]}}
+  local y0,y1,xx=h(a,r),h(a,r+1),X(a)
+  if west then emit({{xx,y0,z+r},{xx,y1,z+r+1},{xx,0,z+r+1},{xx,0,z+r}},q,.7)
+  else emit({{xx,y1,z+r+1},{xx,y0,z+r},{xx,0,z+r},{xx,0,z+r+1}},{q[2],q[1],q[4],q[3]},.74) end
+ end
+ local f0,f1=inner and 0 or a,inner and a or 16
+ if f1>f0 then
+  local l,r=strip(f0,f1);local hl,hr=west and f0 or f1,west and f1 or f0
+  emit({{x+l,h(hl,zf),z+zf},{x+r,h(hr,zf),z+zf},{x+r,0,z+zf},{x+l,0,z+zf}},sub(fuv,l,p.f,r,p.l+1),1)
+ end
+ return true
+end
+function M.ledge(c,emit,uv,uvFor,cells)
+ if cells and c.base and not (c.floor and c.floor.ledgeLow) and cornerLedge(c,emit,uv,uvFor,cells) then return true end
  if cornerLedge(c,emit,uv) then return true end
  if c.shape and c.shape.side then
   if not sideLedge(c,emit,uv) then local x,z=c.cx*16,c.cy*16;emit({{x,.01,z},{x+16,.01,z},{x+16,.01,z+16},{x,.01,z+16}},uv,1) end
@@ -590,9 +658,13 @@ function M.ledge(c,emit,uv)
    if c.shape and c.shape.right and tx1>8 then tx0,tx1=0,math.min(8,tx1-st.x0)
    elseif c.shape and c.shape.left and tx0<8 then tx0,tx1=math.max(8,16-(tx1-st.x0)),16 end
    if wedge then
-    emit({{x+st.x0,.01,z},{x+st.x1,.01,z},{x+st.x1,wedge,zf},{x+st.x0,wedge,zf}},sub(uv,tx0,0,tx1,math.min(p.tf or p.f,6)),1)
+    local zm=(z+zf)/2 -- the turf rows twice, or they stretch into streaks
+    local turf=sub(uv,tx0,0,tx1,math.min(p.tf or p.f,6))
+    emit({{x+st.x0,.01,z},{x+st.x1,.01,z},{x+st.x1,wedge/2,zm},{x+st.x0,wedge/2,zm}},turf,1)
+    emit({{x+st.x0,wedge/2,zm},{x+st.x1,wedge/2,zm},{x+st.x1,wedge,zf},{x+st.x0,wedge,zf}},turf,1)
    elseif p.f>0 then emit({{x+st.x0,H,zb},{x+st.x1,H,zb},{x+st.x1,H,zf},{x+st.x0,H,zf}},sub(uv,tx0,0,tx1,math.min(p.tf or p.f,6)),1) end
-   local cap=sub(uv,st.x0,p.f,st.x0+1,p.f+1)
+   local cx,cy=capPixel(c,st.x0,st.x1,p)
+   local cap=sub(uv,cx,cy,cx+1,cy+1)
    if wedge then
     emit({{x+st.x0,.01,z},{x+st.x0,wedge,zf},{x+st.x0,0,zf},{x+st.x0,0,z}},cap,.8)
     emit({{x+st.x1,wedge,zf},{x+st.x1,.01,z},{x+st.x1,0,z},{x+st.x1,0,zf}},cap,.9)
@@ -786,7 +858,7 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
    end
   end
  elseif s.kind=='ledge' then
-  if not M.ledge(c,emit,uv) then
+  if not M.ledge(c,emit,uv,uvFor,cells) then
   emit({{x,.01,z},{x+16,.01,z},{x+16,.01,z+6},{x,.01,z+6}},sub(uv,0,0,16,4),1)
   local RIDGE=5
   local function height(u,v)
