@@ -149,7 +149,7 @@ function M.prepare(cells,regions,def)
   end
   -- The arch above a door in the red cliff can be walkable in the map data; it is rock all the same.
   if c.mid==0x256 and c.pair=='general__lavaridge' and s and s.kind=='flat' and c.floor then
-   s={kind='cliff',cap=0x271,side=0x274};c.shape=s;c.collision=7
+   c.mid=0x274;s={kind='cliff',cap=0x271,side=0x274};c.shape=s;c.collision=7
   end
   local face=s and s.kind=='flat' and (cave or c.primary=='general' and not s.reviewedSurface) and c.collision==7 and c.floor and c.floor.cls=='FACE'
    and not (c.prop or c.stairs or c.object or c.objectTop or c.civic or c.bldModel or c.column or c.noFurniture)

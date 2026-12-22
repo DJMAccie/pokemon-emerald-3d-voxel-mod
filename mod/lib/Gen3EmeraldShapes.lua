@@ -186,7 +186,7 @@ for name,gen in pairs(auto.outdoor or {})do
  end
 end
 -- A red ledge's right turn, and the red bank with a sparkle, are rock even when no neighbouring cliff shares their palette.
-if S.lavaridge then for _,m in ipairs({0x2EB})do S.lavaridge.cliff[m]=true end end
+if S.lavaridge then for _,m in ipairs({0x2EB,0x312,0x313})do S.lavaridge.cliff[m]=true end end
 G.rock=G.rock or {}
 for _,k in ipairs({'roof','wall','cliff'})do
  for _,mid in ipairs((auto.general or {})[k] or {})do

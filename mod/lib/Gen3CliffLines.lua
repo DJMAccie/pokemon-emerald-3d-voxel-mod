@@ -71,6 +71,7 @@ function M.level(W,H,arrows,hgt,objects,layout)
  for _,l in ipairs(lines)do
   for _,v in ipairs(l.low)do if type(v)=='number' then
    local lo,hi=(seen(l.low)),(seen(l.high))
+   if hi and hi<=lo and hi==most(l.tops) then lo=nil end -- the same height on both sides: the drawing decides which side is right
    set(l,lo,hi);break
   end end
  end
