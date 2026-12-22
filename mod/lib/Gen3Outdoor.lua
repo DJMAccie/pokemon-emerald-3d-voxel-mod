@@ -502,7 +502,7 @@ function M.ledgeFloor(c,emit,ground)
  return true
 end
 -- The corner where a side ledge turns into a front ledge: the turf rises to both lips.
-local function cornerLedge(c,emit,uv)
+local function turnLedge(c,emit,uv)
  local east=c.behavior==0x13E
  if not (east or c.behavior==0x13F) then return false end
  local drop=c.floor and c.floor.ledgeLow and c.base and c.base-c.floor.ledgeLow
@@ -598,7 +598,7 @@ local function cornerLedge(c,emit,uv,uvFor,cells)
 end
 function M.ledge(c,emit,uv,uvFor,cells)
  if cells and c.base and not (c.floor and c.floor.ledgeLow) and cornerLedge(c,emit,uv,uvFor,cells) then return true end
- if cornerLedge(c,emit,uv) then return true end
+ if turnLedge(c,emit,uv) then return true end
  if c.shape and c.shape.side then
   if not sideLedge(c,emit,uv) then local x,z=c.cx*16,c.cy*16;emit({{x,.01,z},{x+16,.01,z},{x+16,.01,z+16},{x,.01,z+16}},uv,1) end
   return true
