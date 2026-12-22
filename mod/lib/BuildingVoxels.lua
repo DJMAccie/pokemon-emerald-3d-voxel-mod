@@ -81,16 +81,32 @@ local function deepen(m,d)
 end
 
 -- Wrap the gym facade's plain panel strip around the walls instead of the export's diagonal dither.
+-- The west wall is one plane at x=2. The roof edge on the back repeats the plain part beside the porch.
 local function gymPanels(m)
  for _,tile in ipairs(m.tiles or {})do
   if (tile[3]==0x1BA or (m.pair=='general__dewford' and tile[3]==0x22D)) and tile[1]==2 and m.x1-m.x0==5 then
-   local q=m.quads
+   local q,out,edge=m.quads,{},{}
    for i=1,#q,10 do
-    local f,h=q[i],q[i+3]
-    if h<26 and (f==2 or ((f==4 or f==5) and (q[i+1]<8 or q[i+1]>88))) then
-     q[i+7],q[i+8]=tile[1]*16+6,tile[2]*16+38-h
+    if q[i]==2 and q[i+3]>=26 then for x=math.max(q[i+1],6),math.min(q[i+2],10)-1 do edge[q[i+3]*4+x%4]=i end end
+   end
+   for i=1,#q,10 do
+    local f,x,r,h=q[i],q[i+1],q[i+2],q[i+3]
+    local wall=h<26 and (f==2 or ((f==4 or f==5) and (x<8 or x>88)))
+    local u,v=q[i+7],q[i+8]
+    if wall then u,v=tile[1]*16+6,tile[2]*16+38-h end
+    if f==5 or r>2 then
+     x=math.max(x,2);r=math.max(r,x)
+     local band=f==2 and h>=26
+     for a=x,band and r-1 or x do
+      local j=band and edge[h*4+a%4]
+      if j then u,v=q[j+7],q[j+8] end
+      local n=#out
+      out[n+1],out[n+2],out[n+3],out[n+4],out[n+5]=f,a,band and a+1 or r,h,q[i+4]
+      out[n+6],out[n+7],out[n+8],out[n+9],out[n+10]=q[i+5],q[i+6],u,v,q[i+9]
+     end
     end
    end
+   m.quads=out
    return
   end
  end
