@@ -402,3 +402,7 @@ Fix: Run caffeinate -d -u -t 900 & before the runs (wakes the screen, ends itsel
 ### L-131 install.sh said 'Het spel draait' while no game was open
 Cause: pgrep -f MacOS/love also matches a shell whose command text contains that path
 Fix: compare the comm field of ps, not the full command line (tools/install.sh)
+
+### L-132 Hot code swap gives false faults: reload the whole state, not the modules
+Cause: Swapping mod/lib modules in a running game while some modules stay loaded leaves shared tree meshes with an old atlas: big trees got a wrong picture, and pictures looked like new faults
+Fix: tools/em_server.py gives every code change a fresh Lua state in the same process (love.event.quit('restart'), 4 s); a mod that does not load returns its error, never a flat picture
