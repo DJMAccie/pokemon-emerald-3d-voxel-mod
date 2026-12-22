@@ -205,7 +205,14 @@ function model(name)
  if loaded[name]==nil then
   local ok,m=pcall(V.data,'buildings/'..name)
   loaded[name]=ok and type(m)=='table' and m or false
-  if loaded[name] and m.like then local o=model(m.like);m.quads,m.closed=o.quads,o.closed end
+  if loaded[name] and m.like then
+   local o=model(m.like);m.quads,m.closed=o.quads,o.closed
+   local down=16*(m.y1-m.y0-o.y1+o.y0) -- more tile rows at the back: the same drawing, that much lower
+   if down>0 then
+    local q={};for i,v in ipairs(o.quads)do q[i]=i%10==9 and v+down or v end
+    m.quads=q
+   end
+  end
   local d=loaded[name] and M.DEEPEN[name]
   if d then
    m.quads=deepen(m,d);m.y0=m.y0-d.rows
