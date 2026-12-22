@@ -54,6 +54,38 @@ local function outside(p,tx,ty)
  if p.reads then p.reads[tx..':'..ty]=sig end
  return n
 end
+local function texel(ts,mid,px,py)
+ local slot=ts.midToSlot[mid];if not slot then return 0,0,0,0 end
+ local ax,ay=slot%ts.cols*16+px,math.floor(slot/ts.cols)*16+py
+ local cr,cg,cb,ca=ts.imageData:getPixel(ax,ay)
+ if ts.overImageData then local r2,g2,b2,a2=ts.overImageData:getPixel(ax,ay)
+  if a2>0 then cr,cg,cb,ca=r2*a2+cr*(1-a2),g2*a2+cg*(1-a2),b2*a2+cb*(1-a2),math.max(ca,a2)end
+ end
+ return cr,cg,cb,ca
+end
+-- The floor under a piece: the recipe's first floor, unless the drawing shows none of its colours
+-- and does show another floor of the recipe in its place.
+local floors=setmetatable({},{__mode='k'})
+function M.floor(p)
+ local r,ts=p.recipe,p.ts
+ if #(r.pixelGround or {})<2 or not (ts and ts.imageData) then return r.ground end
+ local memo=floors[ts];if not memo then memo={};floors[ts]=memo end
+ if memo[r] then return memo[r] end
+ local function key(mid,px,py)local cr,cg,cb=texel(ts,mid,px,py);return math.floor(cr*255+.5)*65536+math.floor(cg*255+.5)*256+math.floor(cb*255+.5)end
+ local best,most,own=r.ground,15,{}
+ for i=0,255 do own[key(r.ground,i%16,math.floor(i/16))]=true end
+ for _,g in ipairs(r.pixelGround)do
+  local n=0
+  for _,row in ipairs(r.rows)do for _,mid in ipairs(row)do for i=0,255 do
+   local x,y=i%16,math.floor(i/16);local k=key(mid,x,y)
+   if own[k] then memo[r]=r.ground;return r.ground end
+   if k==key(g,x,y) then n=n+1 end
+  end end end
+  if n>most then best,most=g,n end
+ end
+ memo[r]=best
+ return best
+end
 function M.append(p,emit,uvFor)
  local r,x,z=p.recipe,p.cx*16,p.cy*16
  local function source(sx,sy,sw,sh,a,b,c,d)
@@ -145,15 +177,7 @@ function M.append(p,emit,uvFor)
   end end end
  elseif r.kind=='pixel' then
   local ts=p.ts
-  local function at(mid,px,py)
-   local slot=ts.midToSlot[mid];if not slot then return 0,0,0,0 end
-   local ax,ay=slot%ts.cols*16+px,math.floor(slot/ts.cols)*16+py
-   local cr,cg,cb,ca=ts.imageData:getPixel(ax,ay)
-   if ts.overImageData then local r2,g2,b2,a2=ts.overImageData:getPixel(ax,ay)
-    if a2>0 then cr,cg,cb,ca=r2*a2+cr*(1-a2),g2*a2+cg*(1-a2),b2*a2+cb*(1-a2),math.max(ca,a2)end
-   end
-   return cr,cg,cb,ca
-  end
+  local function at(mid,px,py)return texel(ts,mid,px,py)end
   local cells=p.cells
   local function pixel(px,py)
    local ty,tx=math.floor(py/16),math.floor(px/16)

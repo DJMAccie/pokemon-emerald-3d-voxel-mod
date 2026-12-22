@@ -598,18 +598,16 @@ function M.bind(cells,regions)
      local q=r.floorField and r.floorField.cells[Levels.key(x,y)]
      -- Sea outside the connected floor field follows the waterline, even beside a high bank.
      if c.pair=='general__dewford' and not c.boundary and c.shape.kind=='water' then q={height=0}
-     elseif c.primary=='general' and c.mid==0x0A1 then q={height=0}
+     elseif c.boundary=='water' or c.primary=='general' and c.mid==0x0A1 then q={height=0}
      elseif q and q.cls and r.floorField.classes and c.boundary then
-      local want=(c.boundary=='mountain') and 'rock' or (c.boundary=='water') and 'water' or 'floor'
+      local want=(c.boundary=='mountain') and 'rock' or 'floor'
       local function fam(cell)
        if not cell then return nil end
        if cell.cls=='MASS' or cell.cls=='FACE' then return 'rock' end
-       if cell.cls=='WATER' then return 'water' end
        if cell.cls=='PLATEAU' or cell.cls=='DECK' then return 'floor' end
        return nil
       end
-      if want=='water' then q={height=0}
-      elseif fam(q)~=want then
+      if fam(q)~=want then
        local best
        for dd=1,8 do
         for _,sgn in ipairs({-1,1})do

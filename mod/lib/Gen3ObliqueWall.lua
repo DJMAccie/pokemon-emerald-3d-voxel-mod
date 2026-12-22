@@ -16,10 +16,12 @@ local function build(cells)
   return c or nil
  end
  W.cellAt=cellAt
+ local function midOf(c)return W.art and W.art[c.mid] or c.mid end -- the wall behind a piece that hides it in the drawing
+ W.midOf=midOf
  local function px(X,Y)
   local c=cellAt(math.floor(X/16),math.floor(Y/16))
   if not (c and c.shape and c.shape.kind=='obwall') then return nil end
-  local ts=c.ts;local s=ts.midToSlot[c.mid];if not s or not ts.imageData then return nil end
+  local ts=c.ts;local s=ts.midToSlot[midOf(c)];if not s or not ts.imageData then return nil end
   local ax,ay=s%ts.cols*16+X%16,math.floor(s/ts.cols)*16+Y%16
   local r,g,b=ts.imageData:getPixel(ax,ay)
   if W.over and ts.overImageData then
@@ -45,6 +47,7 @@ local function build(cells)
  for _,c in pairs(cells)do if c.shape and c.shape.kind=='obwall' and c.shape.ob then spec=c.shape.ob;break end end
  W.spec=spec
  W.over=spec and spec.over or nil
+ W.art=spec and spec.art
  if spec then
   local floor={}
   for _,f in ipairs(spec.floor or {})do floor[f[1]*65536+f[2]*256+f[3]]=true end
@@ -103,7 +106,8 @@ local function build(cells)
    end
    if spec.solid then
     local c=cells[key(math.floor(X/16),math.floor(Y/16))]
-    if c and spec.solid[c.mid] then return r+g+b>.02 end
+    local s=c and spec.solid[midOf(c)] -- a number: wall from that pixel row down
+    if s then return (s==true or Y%16>=s) and r+g+b>.02 end
    end
    if pal then
     local c=cells[key(math.floor(X/16),math.floor(Y/16))]
@@ -131,12 +135,15 @@ local function build(cells)
      local b=Y-1
      local n=cells[key(math.floor(X/16),math.floor(b/16))]
      local h=(spec.hBy and n and spec.hBy[n.mid]) or spec.auto
-     local ext=0
-     if spec.through and (b+1)%16==0 then
-      local below=cells[key(math.floor(X/16),math.floor(b/16)+1)]
-      if below and (below.collision or 0)~=0 and below.shape and below.shape.kind~='obwall' and below.shape.kind~='flat' then ext=16 end
+     local q={ta=a,fa=math.max(a+1,b-h+1),fb=b}
+     if spec.backToTop then
+      -- the drawn back edge (rim, on walkable cells) goes to the back of the blocked cells
+      local t=cells[key(math.floor(X/16),math.floor(a/16))]
+      q.zb=math.floor(a/16)*16;q.rim=0
+      if spec.rim and spec.rim[t.mid] then q.zb=q.zb+16;q.rim=q.zb-a end
+      if spec.roof and spec.roof[n.mid] then q.fa=b+1;q.h=h end -- cut off by the map edge: roof only, no face
      end
-     list[#list+1]={ta=a,fa=math.max(a+1,b+ext-h+1),fb=b,ext=ext>0 and ext or nil}
+     list[#list+1]=q
     else Y=Y+1 end
    end
    W.cols[X]=list
@@ -220,7 +227,7 @@ function M.append(c,cells,quad,uvFor)
   local k=(X+32768)*65536+Y+32768
   local hit=UVC[k];if hit~=nil then return hit or nil end
   local n=cellAt and cellAt(math.floor(X/16),math.floor(Y/16)) or cells[key(math.floor(X/16),math.floor(Y/16))]
-  local t=n and uvFor(n.ts,n.mid)
+  local t=n and uvFor(n.ts,W.midOf(n))
   if not t then UVC[k]=false;return nil end
   local u=t[1][1]+(t[2][1]-t[1][1])*(X%16+.5)/16
   local v=t[1][2]+(t[3][2]-t[1][2])*(Y%16+.5)/16
@@ -304,9 +311,9 @@ function M.append(c,cells,quad,uvFor)
  for x=0,15 do
   local X=X0+x
   for _,p in ipairs(W.cols[X] or {})do
-   local E=p.ext or 0
-   local L=p.fb+E-p.fa+1
-   local zf=p.fb+E+1
+   local L=p.h or p.fb-p.fa+1
+   local S=p.h and 0 or L -- how far the roof art shifts to the south
+   local zf=p.fb+1
    local quad=quad
    local lf=W.spec and W.spec.liftBy
    if lf then local fc=cells[key(math.floor(X/16),math.floor(p.fb/16))];lf=fc and lf[fc.mid] end
@@ -314,17 +321,14 @@ function M.append(c,cells,quad,uvFor)
     local raw=quad
     quad=function(pts,t,sh)for _,v in ipairs(pts)do v[2]=v[2]+lf;v[3]=v[3]+lf end;raw(pts,t,sh) end
     for Y=math.max(p.ta,Y0),math.min(p.fa-1,Y0+15) do
-     local z=Y+L
+     local z=Y+S
      quad({{X,0,z+1},{X+1,0,z+1},{X+1,0,z},{X,0,z}},bodyAt(X,p) or sw(x,Y-Y0),.55)
     end
-   end
-   if E>0 and math.floor(p.fb/16)==c.cy then
-    quad({{X,E,zf},{X+1,E,zf},{X+1,0,zf},{X,0,zf}},bodyAt(X,p) or sw(x,p.fb-Y0),.86)
    end
    for Y=math.max(p.ta,Y0),math.min(p.fb,Y0+15) do
     local t=sw(x,Y-Y0)
     if Y>=p.fa then
-     local h=p.fb+E-Y
+     local h=p.fb-Y
      quad({{X,h+1,zf},{X+1,h+1,zf},{X+1,h,zf},{X,h,zf}},t,.86)
      for _,d in ipairs({-1,1})do
       local q=pieceAt(W,X+d,Y)
@@ -335,45 +339,46 @@ function M.append(c,cells,quad,uvFor)
       end
      end
     else
-     local z=Y+L
-     quad({{X,L,z},{X+1,L,z},{X+1,L,z+1},{X,L,z+1}},t,1)
-     for _,d in ipairs({-1,1})do
-      local q=pieceAt(W,X+d,Y)
-      if not (q and Y<q.fa) then
-       local sx=d<0 and X or X+1
-       local body=bodyAt(X,p) or t
-       local art=W.spec and W.spec.wallArt
-       local Xi=X-d*3
-       local pi=art and pieceAt(W,Xi,p.fb)
-       if pi and pi.fb==p.fb then
-        local Xs=X-d*(3+(z%6))
-        local ps=pieceAt(W,Xs,p.fb)
-        if ps and ps.fb==p.fb then Xi=Xs end
-        for r=p.fa,p.fb do
-         local tt=swAbs(Xi,r) or body;local h=p.fb+E-r
-         if d<0 then quad({{sx,h+1,z},{sx,h+1,z+1},{sx,h,z+1},{sx,h,z}},tt,.8)
-         else quad({{sx,h+1,z+1},{sx,h+1,z},{sx,h,z},{sx,h,z+1}},tt,.86) end
-        end
-       elseif d<0 then quad({{sx,L,z},{sx,L,z+1},{sx,0,z+1},{sx,0,z}},body,.72)
-       else quad({{sx,L,z+1},{sx,L,z},{sx,0,z},{sx,0,z+1}},body,.78) end
-      end
+     local z=Y+S
+     local za=z -- the row reaches from za to z+1
+     if p.zb then
+      local first=math.max(p.ta,p.zb,p.zb+p.rim-S)
+      if Y<p.zb then z=p.zb+Y-p.ta;za=z elseif Y==first then za=p.zb+p.rim elseif Y<first then za=nil end
      end
-     if Y==p.ta and W.spec and W.spec.backToTop then
-      local zb=math.floor(p.ta/16)*16
-      if zb<z then
-       quad({{X,L,zb},{X+1,L,zb},{X+1,L,z},{X,L,z}},t,1)
-       for _,d in ipairs({-1,1})do
-        if not (pieceAt(W,X+d,p.ta) or pieceAt(W,X+d,p.fb)) then
-         local sx=d<0 and X or X+1;local body=bodyAt(X,p) or t
-         quad({{sx,L,zb},{sx,L,z},{sx,0,z},{sx,0,zb}},body,d<0 and .72 or .78)
-        end
+     if za then
+      quad({{X,L,za},{X+1,L,za},{X+1,L,z+1},{X,L,z+1}},t,1)
+      for _,d in ipairs({-1,1})do
+       local q=pieceAt(W,X+d,Y)
+       local zs=za
+       if za<z or (p.zb and Y<p.zb) then
+        if pieceAt(W,X+d,p.ta) or pieceAt(W,X+d,p.fb) then zs=z;q=q or Y<p.zb and p end
+       end
+       if not (q and Y<q.fa) then
+        local sx=d<0 and X+.1 or X+.9 -- a stair against the wall ends on the line itself and flickered through
+        local body=bodyAt(X,p) or t
+        local art=W.spec and W.spec.wallArt
+        local Xi=X-d*3
+        local pi=art and pieceAt(W,Xi,p.fb)
+        if pi and pi.fb==p.fb then
+         local Xs=X-d*(3+(z%6))
+         local ps=pieceAt(W,Xs,p.fb)
+         if ps and ps.fb==p.fb then Xi=Xs end
+         for r=p.fa,p.fb do
+          local tt=swAbs(Xi,r) or body;local h=p.fb-r
+          if d<0 then quad({{sx,h+1,z},{sx,h+1,z+1},{sx,h,z+1},{sx,h,z}},tt,.8)
+          else quad({{sx,h+1,z+1},{sx,h+1,z},{sx,h,z},{sx,h,z+1}},tt,.86) end
+         end
+        elseif d<0 then quad({{sx,L,zs},{sx,L,z+1},{sx,0,z+1},{sx,0,zs}},body,.72)
+        else quad({{sx,L,z+1},{sx,L,zs},{sx,0,zs},{sx,0,z+1}},body,.78) end
        end
       end
      end
+     if p.h and Y==p.fb then quad({{X,L,z+1},{X+1,L,z+1},{X+1,0,z+1},{X,0,z+1}},bodyAt(X,p) or t,.86) end
+     if p.zb and Y==p.ta then z=p.zb end
      if Y==p.ta then
       if W.spec and W.spec.wallArt then
        for r=p.fa,p.fb do
-        local h=p.fb+E-r
+        local h=p.fb-r
         quad({{X+1,h+1,z},{X,h+1,z},{X,h,z},{X+1,h,z}},swAbs(X,r) or t,.74)
        end
       else quad({{X+1,L,z},{X,L,z},{X,0,z},{X+1,0,z}},bodyAt(X,p) or t,.62) end

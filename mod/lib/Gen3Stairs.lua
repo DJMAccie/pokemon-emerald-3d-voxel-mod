@@ -161,7 +161,23 @@ function M.append(c,emit,uvFor)
   return
  end
  local s=c.shape
- if s.kind=='steps' then
+ if s.kind=='steps' and s.exit then -- three drawn steps up into a dark exit between two walls
+  local top,side=s.exit,s.wall -- the tile above, and the wall tile west of that
+  local z1,h=16,0
+  local function strip(row,n,p,shade)
+   local mid=row<16 and top or c.mid;local y=row%16
+   face(p,{tex(mid,0,y),tex(mid,16,y),tex(mid,16,y+n),tex(mid,0,y+n)},shade)
+  end
+  for n=0,2 do
+   local r=24-8*n;local a,b,z=ox,ox+16,oz+z1
+   strip(r+5,3,{{a,h+3,z},{b,h+3,z},{b,h,z},{a,h,z}},1)
+   h=h+3
+   strip(r,5,{{a,h,z-5},{b,h,z-5},{b,h,z},{a,h,z}},1)
+   z1=z1-5
+  end
+  box(0,0,0,16,23,1,solid(top,8,2))
+  for _,x in ipairs({-3,16})do box(x,0,1,x+3,23,11,solid(side,10,12));box(x,23,1,x+3,23.02,11,solid(side,10,6)) end
+ elseif s.kind=='steps' then
   for n=0,3 do
    local rise=c.floor and c.floor.high and (c.floor.high-c.floor.low)or 6
    local z=n*4;local h=rise*(1-n/4)

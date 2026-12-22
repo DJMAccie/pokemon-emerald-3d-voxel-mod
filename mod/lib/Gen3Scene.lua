@@ -417,7 +417,6 @@ end
 local VOID_BY_MAP=V.require('InteriorDiorama').VOID_BY_MAP
 local CABINS=V.require('InteriorDiorama').CABINS
 local RISER_PX={[0]={1,8},[0x263]={2,8},[0x264]={2,8},[0x26F]={2,8},[0x277]={2,8}}
-local WALL_TRIM={EM_NEW_MAUVILLE_INSIDE={[0x26E]=8}}
 local Reef=V.require('Gen3Reef')
 local SHAPE_BY_MAP=V.require('Gen3ShapesByMap').shapes
 local shiftedLathes=setmetatable({},{__mode='k'})
@@ -436,7 +435,15 @@ local RAIL_EDGE={[0x316]=true,[0x31E]=true,[0x321]=true,[0x315]=true,[0x320]=tru
 local RAIL_POSTS={[0x315]=true,[0x316]=true,[0x31E]=true}
 local RAIL_ROCK={[0x312]=true,[0x314]=true}
 local OPEN_SKY={EM_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP=true,EM_TRAINER_HILL_ROOF=true,EM_BIRTH_ISLAND_HARBOR=true,EM_NAVEL_ROCK_HARBOR=true,
- EM_BIRTH_ISLAND_EXTERIOR=true,EM_FARAWAY_ISLAND_ENTRANCE=true,EM_FARAWAY_ISLAND_INTERIOR=true,EM_NAVEL_ROCK_EXTERIOR=true,EM_NAVEL_ROCK_TOP=true}
+ EM_FARAWAY_ISLAND_INTERIOR=true,EM_NAVEL_ROCK_TOP=true}
+-- A map of type "indoor" or "cave" with only open sea (0x170) around it (ship deck, far islands) lies outdoors: the sea runs on under an open sky
+local function seaAround(def)
+ local b=def and not Pairs.outdoor(def) and def.midLayout and def.midLayout.borderMids
+ if not (b and b[1] and tostring(def.midLayout.pair):find('^general__')) then return false end
+ for _,m in ipairs(b)do if m~=0x170 then return false end end
+ return true
+end
+local function openSky(def)return def.id and OPEN_SKY[def.id] or seaAround(def) end
 M.OPEN_SKY=OPEN_SKY
 local QUARTER={[0x175]={1,0x176},[0x176]={-1,0x175},[0x17D]={1,0x17E},[0x17E]={-1,0x17D}}
 local firstArea=false
@@ -457,6 +464,7 @@ local function build(req,cache,previous)
  local cells,groups,signature={}, {}, {replay and replay.scene.map or Map.current,x0,z0,x1,z1}
  cache.tilesets=groups
  M.fillCounts={forest=0,water=0,mountain=0,ground=0}
+ local fillVoid=Pairs.outdoor(def) or seaAround(def)
  for cy=z0,z1 do for cx=x0,x1 do
   Budget.tick()
   local mid,pair,isVoid
@@ -468,11 +476,11 @@ local function build(req,cache,previous)
   else mid,pair,isVoid=Map.worldMidAt(cx,cy,def)end
   if mid and not isVoid and def.id and VOID_BY_MAP[def.id] and VOID_BY_MAP[def.id][mid] then isVoid=true end
   local fillShape,biome
-  if isVoid and Pairs.outdoor(def) then
+  if isVoid and fillVoid then
    local m,p,shape,kind=Boundary.resolve(regions,cx,cy)
    if m then mid,pair,fillShape,biome=m,p,shape,kind;M.fillCounts[kind]=M.fillCounts[kind]+1 end
   end
-  if mid and pair and not (isVoid and not Pairs.outdoor(def)) then
+  if mid and pair and (fillVoid or not isVoid) then
    local ts=groups[pair]
    if not ts then
     ts=Tiles._pairs[pair] or Tiles.get(pair);groups[pair]=ts
@@ -669,7 +677,7 @@ local function build(req,cache,previous)
    c.civic=nil;c.bldModel=nil;if c.mid>=0x200 then c.mid=0x0A9;c.shape={kind='cliff',height=32,ground=1,cap=0x071,side=0x0A9} end
   end end
  end end
- if not replay and not cam.battle and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not OPEN_SKY[def.id] and (walkGate(cam) or not req.budget) then
+ if not replay and not cam.battle and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not openSky(def) and (walkGate(cam) or not req.budget) then
   V.require('Gen3Horizon').prepare(cache,regions,req.world or Map.world);Budget.check()
  end
  -- PLATEAU RULE: on hand-drawn maps Gen3Blocks builds the rock; hill/rock/mass builders skip it.
@@ -939,6 +947,7 @@ local function build(req,cache,previous)
   PROBE.cell=c
   if c.wallArt and not c.stageHidden then -- wall art on the room's back face; u0/u1 trim the tile's frame post beside a stair doorway
    local w=c.wallArt;local t=uvFor(ts,w.mid or c.mid);local ua,ub=w.u0 or 0,w.u1 or 1
+   if w.v0 then local v=t[1][2]+(t[4][2]-t[1][2])*w.v0;t={{t[1][1],v},{t[2][1],v},t[3],t[4]} end
    if ua>0 or ub<1 then local l,r=t[1][1]+(t[2][1]-t[1][1])*ua,t[1][1]+(t[2][1]-t[1][1])*ub;t={{l,t[1][2]},{r,t[2][2]},{r,t[3][2]},{l,t[4][2]}} end
    quad(b.v,b.i,{{x,w.top,w.front},{x+16,w.top,w.front},{x+16,w.low,w.front},{x,w.low,w.front}},t)
   end
@@ -1086,7 +1095,7 @@ local function build(req,cache,previous)
   elseif shape.kind=='obwall' then
    do
     local g=shape.ground
-    local vg=shape.ob and shape.ob.voidGround
+    local vg=shape.ob and not shape.onFloor and shape.ob.voidGround
     if vg then local n=cells[c.cx..':'..(c.cy-1)]
      if not n or ((n.collision or 0)~=0 and n.shape.kind=='obwall') then g=vg end end
     if shape.overArt then b.skipOver[#b.skipOver+1]=#b.v;plane(b.v,b.i,x,z,uv)
@@ -1554,7 +1563,7 @@ local function build(req,cache,previous)
    end
   elseif c.prop then
    if not c.prop.recipe.noGround then
-    local r=c.prop.recipe;local floorMid=r.ground
+    local r=c.prop.recipe;local floorMid=Furniture.floor(c.prop)
     local raisedWater=c.primary=='general' and (c.base or 0)>=8 and floorMid==0x19E
     if (r.floorFrom=='neighbour' or raisedWater) and r.pixelGround then
      local ok={};for _,m in ipairs(r.pixelGround)do ok[m]=true end
@@ -1790,7 +1799,7 @@ local function build(req,cache,previous)
     local step=column.rowStep or column.height/column.walls
     local top=column.height-row*step
     local low=top-step
-    local trimTop=shape.trimTop or (WALL_TRIM[def.id or ''] and WALL_TRIM[def.id][c.mid]) or (row==0 and column.indoor and Shapes.blackTop(c))
+    local trimTop=shape.trimTop or (row==0 and column.indoor and Shapes.blackTop(c))
     if row==0 and trimTop then
      local k=trimTop/16
      top=top-step*k
@@ -2942,7 +2951,7 @@ function M.draw(game,vw,vh,cam)
  local indoor
  if Pairs.outdoor then indoor=not Pairs.outdoor(def)
  else indoor=def.environment=='INDOOR' or def.mapType==8 or def.mapType==4 end
- if def.id and OPEN_SKY[def.id] then indoor=false end
+ if openSky(def) then indoor=false end
  local nativeBackground=tonumber(def.mapType)==5 and {.08,.24,.42,1} or def.mapType==4 and {.045,.030,.034,1} or Interior.background
  local background=Options.environment(indoor,indoor and nativeBackground or {.60,.79,.82,1})
  local plate=cam.battle and cam.plate
@@ -3062,7 +3071,7 @@ function M.draw(game,vw,vh,cam)
  local fogBounds=bounds and {bounds[1]*16,bounds[2]*16,(bounds[3]+1)*16,(bounds[4]+1)*16} or nil
  local atmosFog=atmosphere.fog(atmosphereMap)
  local showHorizon=built and not indoor and not cam.battle and not cam.replay and not flying and not R.debugView
-  and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not OPEN_SKY[def.id] and not atmosFog and fogBounds~=nil
+  and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not openSky(def) and not atmosFog and fogBounds~=nil
   and cache.horizon and #cache.horizon>0
  R.fog=not indoor and fogBounds and Distance.haze(background,M.fadeExtent,{cx,0,cz},fogBounds) or nil
  if showHorizon and R.fog and R.fog.bounds then R.fog.horizonActive=true end

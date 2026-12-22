@@ -369,7 +369,7 @@ end
 
 function M.skirt(def,c,quad,uvFor)
  local d=M.MAPS[def.id];if not d then return end
- local h=d.level(c.cx,c.cy);if not h or h<=0 then return end
+ local h=inMap(def,c.cx,c.cy) and d.level(c.cx,c.cy);if not h or h<=0 then return end
  local t=uvFor(c.ts,d.side[1]);if not t then return end
  local u=t[1][1]+(t[2][1]-t[1][1])*(d.side[2]+.5)/16
  local v=t[1][2]+(t[3][2]-t[1][2])*(d.side[3]+.5)/16
@@ -385,6 +385,10 @@ function M.skirt(def,c,quad,uvFor)
  if n<h then quad({{x+16,0,z+16},{x+16,0,z},{x+16,n-h,z},{x+16,n-h,z+16}},sw,.8) end
  n=beside(c.cx,c.cy-1)
  if n<h then quad({{x+16,0,z},{x,0,z},{x,n-h,z},{x+16,n-h,z}},sw,.62) end
+ if c.cy==0 then -- the hull stands h to the south: the sea runs on up to it
+  local sea=uvFor(c.ts,0x170)
+  for y=z-h,z-16,16 do if sea then quad({{x,.05-h,y},{x+16,.05-h,y},{x+16,.05-h,y+16},{x,.05-h,y+16}},sea,1) end end
+ end
  if inMap(def,c.cx,c.cy+1) and not d.wall(c.cx,c.cy+1) then
   n=beside(c.cx,c.cy+1)
   if n<h then quad({{x,0,z+16},{x+16,0,z+16},{x+16,n-h,z+16},{x,n-h,z+16}},sw,.88) end

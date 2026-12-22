@@ -474,6 +474,11 @@ end
 -- then the base row stands in front of the face and becomes floor, its art goes up on the face like the row above it
 function M.paintWall(def,cells)
  local id=def and def.id or ''
+ for _,c in pairs(cells)do -- a shelf stands before this wall tile: its picture leaves the wall's lower half
+  local own=c.column and c.column.indoor and V.require('Gen3EmeraldInteriors')[c.secondary]
+  local mid=own and own.behindShelf and own.behindShelf[c.mid]
+  if mid then c.wallArt={top=8,low=0,front=c.column.front+.05,mid=mid,v0=.5} end
+ end
  if M.CABINS[id] or M.BACK_BY_MAP[id] then return end
  local p=M.forMap(def)
  if not p or p.cave or p.artBack or p.theme=='tree' or not p.top then return end

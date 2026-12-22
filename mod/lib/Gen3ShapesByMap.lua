@@ -239,17 +239,22 @@ end
 shapes.EM_ROUTE110_TRICK_HOUSE_PUZZLE5={[0x268]={kind='flat',noFurniture=true}}
 shapes.EM_TRAINER_HILL_ROOF={[0x3C5]={kind='flat'},[0x3C6]={kind='flat'}}
 do
- local ob={auto=23,through=true,over=true,noGap=true,voidGround=0x208,body={0x227,8,3},floor={{132,148,140},{173,189,173},{206,206,206},{214,222,214},{0,0,0}}}
+ local ob={auto=23,over=true,noGap=true,voidGround=0x208,body={0x227,8,3},floor={{132,148,140},{173,189,173},{206,206,206},{214,222,214},{0,0,0}}}
  local N={}
  local black={0x21F,0x25C,0x25D,0x260,0x261,0x268,0x26A,0x270,0x272,0x278,0x27A,0x280,0x282,0x288,0x289,0x28A,0x28B,0x28C,
   0x299,0x29A,0x29F,0x2A7,0x2A8,0x2B6,0x2B7}
- local plain={0x227,0x277,0x290,0x291,0x293,0x294,0x295,0x296,0x298,0x2A0,0x2A5,0x2A6,0x2B1,0x2B4,0x2BE,0x2BF,0x2CE,0x2CF}
+ local plain={0x227,0x277,0x290,0x291,0x293,0x294,0x295,0x296,0x298,0x2A0,0x2A5,0x2A6}
  ob.solid={}
  for _,m in ipairs(black)do N[m]={kind='obwall',ground=0x208,ob=ob};ob.solid[m]=true end
  for _,m in ipairs(plain)do N[m]={kind='obwall',ground=0x210,ob=ob};ob.solid[m]=true end
- ob.solid[0x2CE],ob.solid[0x2CF]=nil,nil -- (floor shows over these two)
+ ob.solid[0x26F]=4 -- floor shows over this window
+ ob.art={[0x2B6]=0x21F,[0x2B7]=0x21F,[0x2CE]=0x237,[0x2CF]=0x237} -- the closed wall behind what stands before it
+ for _,m in ipairs({0x299,0x29A,0x2A8})do ob.art[m]=0x21F end
+ for _,m in ipairs({0x2A1,0x2A2,0x2B0,0x2B1,0x2B2,0x2B3,0x2B4,0x2BE,0x2BF,0x2D0,0x2D1,0x2D2,0x2D3,0x2D4,0x2D5,0x2D6,0x2D7})do
+  ob.art[m]=0x227;N[m]={kind='obwall',ground=0x210,ob=ob} end
  for _,m in ipairs({0x237,0x279,0x28D,0x28E,0x29D,0x29E,0x287,0x297,0x292,0x26F})do N[m]={kind='obwall',ground=0x210,ob=ob,walkOk=true} end
- N[0x2C6]={kind='flat',noFurniture=true};N[0x2C7]=N[0x2C6]
+ for _,m in ipairs({0x2CE,0x2CF})do ob.solid[m]=true;N[m]={kind='obwall',ground=0x237,ob=ob,onFloor=true} end -- the floor in front of a closed gate
+ N[0x26E]={kind='flat',groundMid=0x208};N[0x276]={kind='steps',exit=0x26E,wall=0x25C}
  shapes.EM_NEW_MAUVILLE_INSIDE=N
 end
 shapes.EM_EVER_GRANDE_CITY_CHAMPIONS_ROOM={at=V.require('Gen3OctaHall').shape}
@@ -271,9 +276,12 @@ do
 end
 do
  local R={}
- local ob={auto=32,floor={},floorFromWalkable=true,body={0x22B,5,5}}
+ local ob={auto=32,floor={},floorFromWalkable=true,body={0x22B,5,5},backToTop=true,rim={},roof={[0x230]=true,[0x231]=true,[0x232]=true}}
  for _,m in ipairs({0x230,0x231,0x232,0x225,0x223,0x224,0x222,0x226,0x22D,0x22B,0x27B,0x22A,0x2FB,0x22C,0x22E,0x233})do R[m]={kind='obwall',ground=0x2BA,ob=ob} end
  for _,m in ipairs({0x2AE,0x2B6})do R[m]={kind='obwall',ground=0x2BA,ob=ob,walkOk=true} end
+ for g,mids in pairs({[0x202]={0x218,0x219,0x21A,0x21B,0x21C,0x234},[0x2BA]={0x2C2,0x2C3,0x2C4,0x2C5,0x2C6}})do -- back edge of the roof, drawn over the corridor
+  for _,m in ipairs(mids)do ob.rim[m]=true;R[m]={kind='obwall',ground=g,ob=ob,walkOk=true} end
+ end
  for _,id in ipairs({'EM_SS_TIDAL_CORRIDOR','EM_ABANDONED_SHIP_CORRIDORS_1F','EM_ABANDONED_SHIP_CORRIDORS_B1F','EM_ABANDONED_SHIP_HIDDEN_FLOOR_CORRIDORS'})do shapes[id]=R end
 end
 -- Frontier rooms whose drawn back band is also the room's shell: InteriorDiorama

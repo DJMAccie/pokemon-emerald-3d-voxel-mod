@@ -159,7 +159,7 @@ local function prepare(a)
   back=yes and not no
  end
  if back then for _,pt in ipairs(a[4])do
-  if pt[5]==true and (not pt[8] or pt[8]==true) and pt[14]==nil then -- plain and round=true parts (not disc/card/ball)
+  if pt[5]==true and (not pt[8] or pt[8]==true) and pt[14]==nil then -- plain and round=true parts (not disc/card/ball/drum)
    pt[14]=true
   end
  end end
@@ -321,6 +321,29 @@ function M.append(p,x,z,pixel,colours,source,box,sample)
      source(px,py,1,1,{X0,y1,zc+dz+.02},{X1,y1,zc+dz+.02},{X1,y0,zc+dz+.02},{X0,y0,zc+dz+.02})
     end
    end end
+   goto nextpart
+  end
+  if part[8]=='drum' then -- a round body: the drawn ellipse (rows part[6]..front) is its top, the h rows below that arc its side
+   local r0=part[6]
+   local R,cxp=(x1-x0)/2,(x0+x1)/2
+   local zc,rc,rr=z+front+1+h-R,(r0+front+1)/2,(front+1-r0)/2
+   local function depth(px)return math.sqrt(math.max(0,R*R-(px+.5-cxp)^2)) end
+   for px=x0,x1-1 do
+    local d=depth(px);local e=rr*d/R
+    local X0,X1,za,ze=x+px,x+px+1,zc-d,zc+d
+    source(px,rc-e,1,2*e,{X0,h,za},{X1,h,za},{X1,h,ze},{X0,h,ze})
+    source(px,rc+e,1,h,{X0,h,ze},{X1,h,ze},{X1,0,ze},{X0,0,ze})
+    source(px,rc+e,1,h,{X1,h,za},{X0,h,za},{X0,0,za},{X1,0,za})
+    local l,m=depth(px-1),depth(px+1)
+    if l<d then
+     source(px,rc+e,1,h,{X0,h,zc+l},{X0,h,ze},{X0,0,ze},{X0,0,zc+l})
+     source(px,rc+e,1,h,{X0,h,za},{X0,h,zc-l},{X0,0,zc-l},{X0,0,za})
+    end
+    if m<d then
+     source(px,rc+e,1,h,{X1,h,ze},{X1,h,zc+m},{X1,0,zc+m},{X1,0,ze})
+     source(px,rc+e,1,h,{X1,h,zc-m},{X1,h,za},{X1,0,za},{X1,0,zc-m})
+    end
+   end
    goto nextpart
   end
   local first
@@ -530,7 +553,7 @@ function M.append(p,x,z,pixel,colours,source,box,sample)
    end
   elseif solid then
    local mat=material(front+1,front+h,math.floor((x0+x1)/2),math.min(front+1,D-1))
-   local zback=part[7] and z+part[7] or zb
+   local zback=part[7] and z+(part[7]==0 and .2 or part[7]) or zb -- (a back right on the wall flickered through it)
    if r.wallPiece and p.wallZ and not part[7] and zb-p.wallZ>.5 and zb-p.wallZ<=16 then zback=p.wallZ end -- seated against its wall, not floating in front of it
    box(x+x0,0,zback,x+x1,H,zf,mat)
    if part[14] then
@@ -613,7 +636,7 @@ for _,r in ipairs(M.recipes)do
  if n:find('^em_pacif_chair') or n:find('^em_house_chair') or n:find('^em_generic_chair_e') or n:find('^em_soot_chair')
    or n=='em_player_bed' or n=='em_generic_bed' or n:find('^em_sc_stool') or n:find('^em_pyre_grave') or n:find('^em_pyre_stone') then
   for _,pt in ipairs(r.parts or {})do
-   if pt[5]==true and pt[8]~='card' and pt[8]~='ball' and pt[14]==nil then pt[14]=true end
+   if pt[5]==true and pt[8]~='card' and pt[8]~='ball' and pt[8]~='drum' and pt[14]==nil then pt[14]=true end
   end
  end
 end
