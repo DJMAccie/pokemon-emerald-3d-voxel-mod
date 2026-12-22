@@ -513,7 +513,24 @@ function M.arrowRamps(cells,regions)
  M.arrowCells=n
 end
 function M.restoreHeights(cells)
- for _,c in pairs(cells)do if c.hmap then c.base=c.heightmapBase;c.floorHigh=c.heightmapHigh end end
+ -- The drawing often carries the land behind a building on under it. A building's own cell that would stand out above
+ -- the land beside it keeps the building's floor; one that goes on from open ground of its height behind it stays.
+ local own={}
+ for _,c in pairs(cells)do
+  if c.shape and c.shape.level then own[c]=true
+  elseif c.bldModel and c.hmap and not c.blocks and c.heightmapBase>(c.base or 0)then
+   local out,keep
+   for _,d in ipairs(DIRS)do
+    local n=cells[key(c.cx+d[1],c.cy+d[2])]
+    if n and n.bldModel~=c.bldModel then
+     local h=n.hmap and n.heightmapBase or n.base or 0
+     if h<c.heightmapBase then out=true elseif not n.blocks then keep=true end
+    end
+   end
+   if out and not keep then own[c]=true end
+  end
+ end
+ for _,c in pairs(cells)do if c.hmap and not own[c] then c.base=c.heightmapBase;c.floorHigh=c.heightmapHigh end end
 end
 -- Ramp levels come from what lies beside it, never from the field's lo/hi.
 function M.buildRamps(cells)

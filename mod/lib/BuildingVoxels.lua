@@ -642,7 +642,7 @@ function M.prepare(cells,def,claim,regions)
       c.civic=nil;c.bldModel=nil;c.mid=0x170;c.shape={kind='water',river=true,reviewedSurface=true}
      -- The top of its tower is drawn over the open sea behind it.
      elseif name=='x_frontier_factory' and c.mid>=0x313 and c.mid<=0x317 then
-      c.civic=nil;c.bldModel=nil;c.mid=0x189;c.shape={kind='water',reviewedSurface=true}
+      c.civic=nil;c.bldModel=nil;c.mid=0x189;c.shape={kind='water',level=0,reviewedSurface=true} -- sea level, not the terrace of the tower
      elseif name=='x_frontier_factory' and c.shape.kind=='water' then c.civic=nil;c.bldModel=nil
      elseif V.require('Gen3Fence').like(c.pair,c.mid) then c.civic=nil;c.bldModel=nil -- a stake fence round the building
      elseif (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end

@@ -129,4 +129,11 @@ for _=1,200 do
 end
 assert(math.abs(r-150)<.1 and math.abs(a-10)<.1,'gets there: '..r..' '..a)
 r=C.limit(ms,0,75,1/60,2,pitch);eq(r,0,'a new key sets the pose at once')
+-- What hides the player: a wall right in front does, one behind or a low ledge does not.
+local h=C.new()
+C.mark(h,0,16,8,16,64)
+assert(C.hidden(h,8,48,75,8,0,0),'wall in front')
+assert(not C.hidden(h,8,48,-75,8,0,0),'wall behind')
+local low=C.new();C.mark(low,0,16,8,16,8)
+assert(not C.hidden(low,8,48,75,8,0,0),'low ledge')
 print('gen3_camclear_test ok')

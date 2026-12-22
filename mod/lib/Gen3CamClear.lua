@@ -165,6 +165,25 @@ function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
  end
  return math.min(need,cap or need)
 end
+-- True when the scenery hides both the body and the head of the player (feet at x,y,z) from the eye.
+-- Right behind a tree, a wall or a ledge no rise clears the view; the scene then draws the player through it.
+function M.hidden(g,ex,ey,ez,x,y,z)
+ if not g or g.n==0 then return false end
+ local vx,vz=ex-x,ez-z
+ local L=math.sqrt(vx*vx+vz*vz)
+ for _,h in ipairs({9,15})do
+  local t,shut=2,false
+  while t<L and not shut do
+   local u=t/L
+   local k=key(floor((x+vx*u)/CELL),floor((z+vz*u)/CELL))
+   local ray=y+h+(ey-y-h)*u
+   shut=math.max(g.top[k] or 0,g.crown[k] or 0,g.round[k] or 0)>ray+1 or g.canopy[k] and ray<g.canopy[k] and ray>g.under[k]
+   t=t+M.STEP
+  end
+  if not shut then return false end
+ end
+ return true
+end
 -- The fixed cameras look north from `angle` (from straight down). In a cave the rock south of the player
 -- can hide them: the angle that sees the feet over every top within `reach`, at least `least`.
 function M.tilt(g,x,z,feet,angle,least,reach)

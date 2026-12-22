@@ -610,7 +610,7 @@ function M.bind(cells,regions)
    if x>=0 and y>=0 and x<r.w and y<r.h then
     local floor=r.floorField and r.floorField.cells[Levels.key(x,y)]
     -- A tile column can own the cell's groundHeight while the voxel model still needs the region offset.
-    if c.bldModel then c.floorOffset=r.floorOffset end
+    if c.bldModel or c.pair=='general__fortree' then c.floorOffset=r.floorOffset end
     c.floor=floor;c.base=(floor and floor.height or 0)+r.floorOffset
     c.floorHigh=floor and floor.high and floor.high+r.floorOffset;break
    end

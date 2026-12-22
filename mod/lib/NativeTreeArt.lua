@@ -349,6 +349,13 @@ function M.gen3(c)
    for gy=0,15 do for gx=0,15 do local r,g,b=pixel(mid,gx,gy);ground[key(r,g,b)]=true end end
   end
  end
+ local ring={} -- the purple shadow round the trunk counts as ground
+ if c.shape.shadow then
+  for _,mid in ipairs(rows[#rows])do for gy=0,15 do for gx=0,15 do
+   local r,g,b=pixel(mid,gx,gy)
+   if r>g*1.3 and b>=g and r<.6 then ring[key(r,g,b)]=true;ground[key(r,g,b)]=true end
+  end end end
+ end
  local tipRows=art and c.shape.artTipRows or 0
  local groundColours
  local function tipPixel(mid,x,y)
@@ -394,7 +401,7 @@ function M.gen3(c)
  end,ground,forest and 16 or 8,function(x,y)
   local row=math.floor(y/16)+1
   local mid=rows[row][math.floor(x/16)+1]
-  return mid and overAlpha(mid,x%16,y%16)>.5
+  return mid and overAlpha(mid,x%16,y%16)>.5 and not ring[key(pixel(mid,x%16,y%16))]
  end)
  return variant(result,forest and 'tiered' or 'conifer')
 end

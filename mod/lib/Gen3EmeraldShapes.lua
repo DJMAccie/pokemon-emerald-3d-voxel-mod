@@ -254,8 +254,9 @@ PINS.lavaridge[0x2C4]='ashtop'
 for _,mid in ipairs({0x296,0x293,0x287,0x285,0x294,0x28E,0x28F})do PINS.lavaridge[mid]='fence' end
 PINS.fallarbor={}
 local FALLARBOR_TREES={
- green={ground=0x279,art={{0x206,0x207},{0x20E,0x20F}},roots={0x2CE,0x2CB,0x20F,0x26B,0x274},parts={0x2CF,0x2CA,0x206,0x207,0x20E,0x26C,0x273,0x214,0x215}},
- ash={ground=0x218,art={{0x204,0x205},{0x20C,0x20D}},roots={0x20D,0x26D,0x276},parts={0x204,0x205,0x20C,0x26E,0x275}},
+ -- shadow: the dark ring round the trunk lies on the ground, it is no part of the tree.
+ green={shadow=true,ground=0x279,art={{0x206,0x207},{0x20E,0x20F}},roots={0x2CE,0x2CB,0x20F,0x26B,0x274},parts={0x2CF,0x2CA,0x206,0x207,0x20E,0x26C,0x273,0x214,0x215}},
+ ash={shadow=true,ground=0x218,art={{0x204,0x205},{0x20C,0x20D}},roots={0x20D,0x26D,0x276},parts={0x204,0x205,0x20C,0x26E,0x275}},
  -- the round ash-covered tree of the volcano tileset: the same two-by-two stamp; a row of them shares tiles with the next row.
  -- Its crown is drawn in the ground layer, so no row is a tip that only the top layer fills (tip=0).
  round={set='lavaridge',ground=0x271,tip=0,art={{0x2C0,0x2C1},{0x2C8,0x2C9}},roots={0x2C9,0x2CB,0x2B7,0x2BE},
@@ -402,7 +403,7 @@ function M.of(primary,secondary,mid,behavior,collision)
   local fam,role=pin:match('ftree:(%a+):(%a+)')
   local t=FALLARBOR_TREES[fam]
   if role=='root' then
-   return {kind='tree',root=true,ground=t.ground,anchorX=0,anchorZ=10,art=t.art,artTipRows=t.tip or 1,reviewedSurface=true}
+   return {kind='tree',root=true,ground=t.ground,anchorX=0,anchorZ=10,art=t.art,artTipRows=t.tip or 1,shadow=t.shadow,reviewedSurface=true}
   end
   return {kind='tree',root=false,ground=t.ground,reviewedSurface=true}
  end

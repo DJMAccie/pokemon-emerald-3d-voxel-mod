@@ -800,6 +800,12 @@ local function build(req,cache,previous)
   for c,h in pairs(fix)do c.base=h;c.floorHigh=nil end
  end
  for _,c in pairs(cells)do
+  -- The floor of a cave mouth is the ground in front of it: no step in the door, and room for the rock above it.
+  if c.mid==0x0A7 and c.primary=='general' then
+   local s=cells[c.cx..':'..(c.cy+1)]
+   local step=s and s.shape and s.shape.kind=='flat' and (c.base or 0)-(s.base or 0) or 0
+   if step>0 and step<=16 then c.base=s.base or 0;c.floorHigh=nil;if c.hmap then c.heightmapBase=c.base;c.heightmapHigh=nil end end
+  end
   if c.mid==0x002 and c.primary=='general' and c.shape and c.shape.kind=='flat' and not c.shape.groundMid then
    local n=cells[c.cx..':'..(c.cy-1)]
    if n and (n.base or 0)<(c.base or 0)-4 then
@@ -2209,7 +2215,8 @@ local function build(req,cache,previous)
      end
      plane(b.wv,b.wi,x,z,uvFor(ts,water) or uv,lowest+.05)
     else
-     plane(b.v,b.i,x,z,uvFor(ts,lowN.mid) or uv,lowest)
+     -- Beside a tree the floor under the deck is the tree's ground, not a flat piece of its crown.
+     plane(b.v,b.i,x,z,lowN.shape.kind=='tree' and uvFor(ts,lowN.shape.groundMid or lowN.shape.ground) or uvFor(ts,lowN.mid) or uv,lowest)
     end
    end
   end
@@ -3211,14 +3218,19 @@ function M.draw(game,vw,vh,cam)
    end)
   end
   if built then R.interiorClip(false);actors(game,cam,R.draw);R.interiorClip(true)end -- a figure on the south row stands half past the room's edge
-  -- A large legend between the lens and the player: the player shows through it.
-  if built and cam.level~=6 and Player.isVisible() and not cam.replay and not flying then
+  -- A wall, a tree, a ledge or a large legend between the lens and the player: the player shows through it.
+  if built and cam.level~=6 and Player.isVisible() and not cam.replay and not flying and R.eye then
    local x,z=(Player.px or 0)+(Player.spriteXOffset or 0)+8,(Player.py or 0)+16
-   local veil=R.eye and Legends.veil(R.eye[1],R.eye[2],R.eye[3],x,M.groundAt(x,z-.001,Player.elevation),z) or 0
-   if veil>0 then
-    R.depth('always');love.graphics.setColor(1,1,1,veil)
+   local y,s=M.groundAt(x,z-.001,Player.elevation),camLimit
+   local want=math.max(Legends.veil(R.eye[1],R.eye[2],R.eye[3],x,y,z),Clear.hidden(cache.solid,R.eye[1],R.eye[2],R.eye[3],x,y,z) and Legends.VEIL or 0)
+   s.veil=s.veil and s.veilKey==cam.level and s.veil+(want-s.veil)*math.min(1,(love.timer.getDelta() or 0)*8) or want
+   if math.abs(want-s.veil)<.01 then s.veil=want end
+   s.veilKey=cam.level
+   if s.veil>0 then
+    -- Unlit: in the shade of what hides them a lit sprite reads as a dark rock.
+    R.depth('always');R.lighting(false);love.graphics.setColor(1,1,1,s.veil)
     playerActors(game,cam,R.draw,true)
-    love.graphics.setColor(1,1,1,1);R.depth()
+    love.graphics.setColor(1,1,1,1);R.lighting(true);R.depth()
    end
   end
   if not cam.replay and built then rideDust(game,cam);fieldEffects(R.draw,cam)end

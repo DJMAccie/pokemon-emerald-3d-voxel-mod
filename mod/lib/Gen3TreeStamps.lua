@@ -46,8 +46,12 @@ M.TIPS={
 -- Feet of the narrow tree on another ground than plain grass, each with its own tree above it.
 M.NARROW_FEET={battle_frontier_outside_east=ids(0x360,0x361,0x368,0x369),ever_grande=ids(0x26A),
  fortree=ids(0x253,0x2D7,0x2DF,0x2E7),lavaridge=ids(0x201),mauville=ids(0x226,0x2C9),rustboro=ids(0x307)}
--- Bridge tiles whose ground layer is the picture of a tree crown: the same piece of bridge over grass is drawn.
-M.LEAF_FLOOR={fortree={[0x214]=0x213,[0x21C]=0x21B,[0x256]=0x001}}
+-- Tiles whose ground layer carries the picture of a tree (a bridge over crowns, the feet of a narrow tree, a tip
+-- in the lower layer): the same ground without the tree is drawn, or a flat square of leaves lies on the floor.
+M.LEAF_FLOOR={fortree={[0x214]=0x213,[0x21C]=0x21B,[0x253]=0x26A,[0x256]=0x001},
+ battle_frontier_outside_east={[0x360]=0x001,[0x361]=0x001,[0x368]=0x001,[0x369]=0x001},ever_grande={[0x26A]=0x222},
+ lavaridge={[0x201]=0x001,[0x2DC]=0x279,[0x2DD]=0x279,[0x31A]=0x274,[0x31B]=0x274},
+ mauville={[0x226]=0x221,[0x2C9]=0x204},rustboro={[0x307]=0x001}}
 
 -- The long round bush of the jungle routes: bodies left, middle, right; its rim lies on the row to the north,
 -- over tall grass or over the feet of a tree row.
@@ -143,7 +147,7 @@ function M.claim(cells)
    c.shape={kind='tree',ground=0x001,root=false}
   end
   local floor=(M.LEAF_FLOOR[c.secondary] or {})[c.mid]
-  if floor and c.shape and c.shape.kind=='flat' then
+  if floor and c.shape and (c.shape.kind=='flat' or c.shape.kind=='tree') then
    local sh={};for k,v in pairs(c.shape)do sh[k]=v end;sh.groundMid=floor;c.shape=sh
   end
  end

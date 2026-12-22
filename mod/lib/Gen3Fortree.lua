@@ -28,16 +28,18 @@ local function up(uv,px0,py0,px1,py1)
  return {tex(uv,px0,py0),tex(uv,px1,py0),tex(uv,px1,py1),tex(uv,px0,py1)}
 end
 
+-- Height over the city's own ground: seen from the next route the whole city lies higher or lower.
+local function level(c)return (c.base or 0)-(c.floorOffset or 0)end
 local function hutDeck(c)
  local b=c.bldModel
  if b and b.name=='fortree_treehouse' then
-  return c.base==32 or (c.cy>b.cy and math.abs(c.cx-b.cx-2)<=1)
+  return level(c)==32 or (c.cy>b.cy and math.abs(c.cx-b.cx-2)<=1)
  end
- return c.base==32 and (c.mid==0x233 or c.mid==0x237)
+ return level(c)==32 and (c.mid==0x233 or c.mid==0x237)
 end
-local function isDeck(n)return n and n.pair=='general__fortree' and (hutDeck(n) or (n.base==32 and (n.collision or 0)==0 and M.DECK[n.mid])) or false end
+local function isDeck(n)return n and n.pair=='general__fortree' and (hutDeck(n) or (level(n)==32 and (n.collision or 0)==0 and M.DECK[n.mid])) or false end
 M.isDeck=isDeck
-local function isBridge(n)return n and n.pair=='general__fortree' and n.base==32 and (n.collision or 0)==0 and M.BRIDGE[n.mid] or false end
+local function isBridge(n)return n and n.pair=='general__fortree' and level(n)==32 and (n.collision or 0)==0 and M.BRIDGE[n.mid] or false end
 
 local function slab(c,cells,emit,uvFor)
  local uv=uvFor(c.ts,hutDeck(c) and 0x23E or c.mid);if not uv then return end
@@ -108,7 +110,7 @@ local function posts(c,cells,emit,uvFor)
  local function missing(dx,dz)return not isDeck(cells[(c.cx+dx)..':'..(c.cy+dz)])end
  local mw,me,mn,ms=missing(-1,0),missing(1,0),missing(0,-1),missing(0,1)
  local hn=cells[c.cx..':'..(c.cy-1)]
- if hn and hn.mid==M.HUT_MID and hn.base==32 then
+ if hn and hn.mid==M.HUT_MID and level(hn)==32 then
   local ut=uvFor(c.ts,M.TRUNK);if ut then column(emit,ut,X+2,Z+2,-32,-S,12)end
  end
  local bridge=isBridge(c)
@@ -187,7 +189,7 @@ end
 
 local function palmTrunk(c,emit,uvFor)
  local uv=uvFor(c.ts,M.TRUNK);if not uv then return end
- local b=c.base or 0
+ local b=level(c)
  local X,Z=c.cx*16+8,c.cy*16+8
  local w=M.TRUNK_W/2
  local top=M.UNDER+M.RISE-M.SHELL+2-b
@@ -197,11 +199,11 @@ local function palmTrunk(c,emit,uvFor)
 end
 
 -- The crown: a drooping shell of CS px columns, centred over the trunk. It is painted with the fronds alone (the
--- over layer of the six crown tiles): the top takes art rows 10-24 from north to south, a side face goes down the
--- art with its height, so no column is one stripe and no trunk or ground pixel gets into the leaves.
+-- over layer of the six crown tiles): the top takes art rows 10-24 from the middle to the rim, so all four sides are
+-- the front; a side face goes down the art with its height, so no column is one stripe and no trunk or ground pixel gets into the leaves.
 local FRONDS={{0x248,0x249,0x24A},{0x250,0x251,0x252}}
 local function palmCrown(c,emit,uvFor)
- local b=c.base or 0
+ local b=level(c)
  local RX,RZ,CS,ST=M.CROWN_RX,M.CROWN_RZ,M.COL,M.STEP
  local Xa,Za=c.cx*16+8,(c.cy+1)*16+8
  local nx,nz=2*RX/CS,2*RZ/CS
@@ -215,7 +217,7 @@ local function palmCrown(c,emit,uvFor)
    local t=M.UNDER+math.ceil(s*M.RISE/ST)*ST-(s<.45 and ST or 0)
    local k=i*nz+j
    top[k],bot[k]=t,t-M.SHELL
-   col[k]={u,10+(v+1)*7}
+   col[k]={math.abs(u)>math.abs(v) and v or u,10+math.sqrt(r2)*14}
   end
  end end
  local function frond(u,ay)
@@ -320,17 +322,17 @@ end
 -- Under a raised cell the scene has no floor: the pale backdrop showed through. Lay the grass at ground level.
 local function floor(c,emit,uvFor)
  local uv=uvFor(c.ts,M.GROUND);if not uv then return end
- local X,Z,y=c.cx*16,c.cy*16,-(c.base or 0)
+ local X,Z,y=c.cx*16,c.cy*16,-level(c)
  emit({{X,y,Z},{X+16,y,Z},{X+16,y,Z+16},{X,y,Z+16}},uv)
 end
 
 -- The ladder is a model of its own: its two tiles are plain grass on the ground, no flight of steps.
 function M.prepare(cells)
- for _,c in pairs(cells)do if c.pair=='general__fortree' and c.mid==M.RAIL_FOOT and (c.base or 0)==0 then
+ for _,c in pairs(cells)do if c.pair=='general__fortree' and c.mid==M.RAIL_FOOT and level(c)==0 then
   local n1,n2=cells[c.cx..':'..(c.cy-1)],cells[c.cx..':'..(c.cy-2)]
   if n1 and n1.mid==M.RUNG and n2 and n2.mid==M.RAIL_TOP then
    c.treeLadder=true
-   for _,n in ipairs({n1,n2})do n.mid=M.RAIL_FOOT;n.shape=c.shape;n.base=0;n.floorHigh=nil end
+   for _,n in ipairs({n1,n2})do n.mid=M.RAIL_FOOT;n.shape=c.shape;n.base=c.base;n.floorHigh=nil;if n.hmap then n.heightmapBase=c.base;n.heightmapHigh=nil end end
   end
  end end
 end
@@ -338,9 +340,9 @@ end
 function M.append(c,cells,emit,uvFor,own)
  if c.ts and not own and M.palm(c,cells,emit,uvFor)then return end
  if not c.ts or not (own or isDeck(c) or c.mid==M.RAIL_FOOT) then return end
- if (c.base or 0)>0 and ((c.collision or 0)~=0 or isDeck(c))then floor(c,emit,uvFor)end
+ if level(c)>0 and ((c.collision or 0)~=0 or isDeck(c))then floor(c,emit,uvFor)end
  if hutDeck(c) then
-  local output,dy=emit,32-c.base
+  local output,dy=emit,32-level(c)
   if dy~=0 then emit=function(p,t,s)for _,v in ipairs(p)do v[2]=v[2]+dy end;output(p,t,s)end end
   local x,z=c.cx*16,c.cy*16
   emit({{x,0,z},{x+16,0,z},{x+16,0,z+16},{x,0,z+16}},uvFor(c.ts,0x23E),1)
