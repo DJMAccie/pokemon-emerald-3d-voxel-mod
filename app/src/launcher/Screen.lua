@@ -10,9 +10,14 @@ local function rgb(hex)
   local n = tonumber(hex, 16)
   return { math.floor(n / 65536) / 255, math.floor(n / 256) % 256 / 255, n % 256 / 255 }
 end
-local THEME = { back = rgb("ece7d8"), ink = rgb("1d2b23"), soft = rgb("6b7468"), line = rgb("c9c5b3"), wrong = rgb("a8321f"),
-  button = rgb("1d2b23"), label = rgb("ece7d8"),
-  gem = { dark = rgb("0b4a34"), mid = rgb("1f9a64"), light = rgb("a6ecb9"), ghost = rgb("d8d3c2") } }
+local THEME = { ink = rgb("101010"), soft = rgb("636373"), line = rgb("cfd3da"), wrong = rgb("bd0000"), white = rgb("ffffff"),
+  wall = rgb("7ba573"), wall2 = rgb("4a7342"), slate = rgb("293a42"), scan = rgb("30444d"), shadow = rgb("3a5b35"),
+  red = rgb("d8262c"), red1 = rgb("ff6a58"), red3 = rgb("a5141c"), red4 = rgb("5f0a12"),
+  green = rgb("21945a"), green1 = rgb("5ac68c"), green3 = rgb("145c38"), key = rgb("c4c7cf"), magenta = rgb("ff00bd"),
+  gem = { dark = rgb("0b4a34"), mid = rgb("1f9a64"), light = rgb("a6ecb9"), ghost = rgb("7d94a0") } }
+
+-- "EMERALD 3D" as on the site: x, y, w, h of each block; 129 x 6 blocks
+local WORD = { 0,0,10,1,12,0,4,1,21,0,4,1,27,0,10,1,39,0,11,1,57,0,5,1,68,0,4,5,80,0,11,1,102,0,11,1,116,0,11,1,0,1,4,1,12,1,5,1,20,1,5,1,27,1,4,1,39,1,4,2,47,1,4,2,56,1,7,1,80,1,4,4,88,1,4,1,110,1,4,1,116,1,4,4,124,1,4,1,0,2,9,1,12,2,13,1,27,2,9,1,55,2,4,1,60,2,4,1,89,2,4,2,104,2,9,1,125,2,4,2,0,3,4,2,12,3,4,3,17,3,3,1,21,3,4,3,27,3,4,2,39,3,11,1,54,3,4,1,61,3,4,1,110,3,4,2,18,4,1,1,39,4,4,2,46,4,4,1,54,4,11,1,88,4,4,1,124,4,4,1,0,5,10,1,27,5,10,1,47,5,4,1,53,5,4,1,62,5,4,1,68,5,10,1,80,5,11,1,102,5,11,1,116,5,11,1 }
 
 function Screen.new()
   local font = love.graphics.newFont("assets/fonts/plainpixel/PlainPixel-Regular.ttf", 15, "mono")   -- 15 = whole pixels
@@ -23,6 +28,40 @@ end
 function Screen:update(dt) self.yaw = self.yaw + dt * .45 end
 
 local function color(c) love.graphics.setColor(c[1], c[2], c[3]) end
+local function rect(c, x, y, w, h) color(c); love.graphics.rectangle("fill", x, y, w, h) end
+
+-- A box with corners of two steps, like the boxes of the game.
+local function box(c, x, y, w, h)
+  color(c)
+  love.graphics.rectangle("fill", x + 2, y, w - 4, h)
+  love.graphics.rectangle("fill", x + 1, y + 1, w - 2, h - 2)
+  love.graphics.rectangle("fill", x, y + 2, w, h - 4)
+end
+
+-- The striped wall with the big ball that turns, as on the site.
+local function wall(t, w, h, turn)
+  love.graphics.clear(t.wall)
+  color(t.wall2)
+  for y = 4, h, 8 do love.graphics.rectangle("fill", 0, y, w, 4) end
+  local R = h * .59
+  color(t.slate)
+  love.graphics.push()
+  love.graphics.translate(0, h / 2); love.graphics.rotate(turn)
+  love.graphics.circle("fill", 0, 0, R * .31, 48)
+  local gap, STEPS = R * .12, 24
+  local outer, inner = math.asin(.12 / .96), math.asin(.12 / .47)
+  for side = -1, 1, 2 do
+    local ox, oy, ix, iy
+    for i = 0, STEPS do
+      local a, b = outer + (math.pi - 2 * outer) * i / STEPS, inner + (math.pi - 2 * inner) * i / STEPS
+      local px, py = math.cos(a) * R * .96, math.sin(a) * R * .96 * side
+      local qx, qy = math.cos(b) * R * .47, math.sin(b) * R * .47 * side
+      if ox then love.graphics.polygon("fill", ox, oy, px, py, qx, qy, ix, iy) end
+      ox, oy, ix, iy = px, py, qx, qy
+    end
+  end
+  love.graphics.pop()
+end
 
 -- y = the top of the capitals, which are 11 pixels high.
 function Screen:text(text, x, y, c, scale)
@@ -31,54 +70,92 @@ function Screen:text(text, x, y, c, scale)
   love.graphics.print(text, math.floor(x), math.floor(y) - 8 * scale, 0, scale)
 end
 
--- A button: dark when it is the next thing to do, else only a line. It is remembered so a click can find it.
+-- A key: green when it is the next thing to do, else white. It is remembered so a click can find it.
 function Screen:button(id, label, right, y, strong, w)
-  local t, text, h = self.theme, self.font:getWidth(label), w and 29 or 21
-  w = w or text + 16
+  local t, text, h = self.theme, self.font:getWidth(label), w and 29 or 22
+  w = w or text + 18
   local x = right - w
   self.boxes[#self.boxes + 1] = { id = id, x = x, y = y, w = w, h = h }
-  if strong then color(t.button); love.graphics.rectangle("fill", x, y, w, h)
-  else color(self.focus == id and t.ink or t.line); love.graphics.rectangle("line", x + .5, y + .5, w - 1, h - 1) end
-  self:text(label, x + (w - text) / 2, y + (h - 11) / 2, strong and t.label or t.ink)
-  if strong and self.focus == id then color(t.button); love.graphics.rectangle("line", x - 2.5, y - 2.5, w + 5, h + 5) end
+  if self.focus == id then box(t.magenta, x - 2, y - 2, w + 4, h + 4) end
+  box(t.slate, x, y, w, h)
+  box(strong and t.green3 or t.key, x + 1, y + 1, w - 2, h - 2)
+  box(strong and t.green or t.white, x + 1, y + 1, w - 2, h - 4)
+  if strong then rect(t.green1, x + 3, y + 1, w - 6, 1) end
+  self:text(label, x + (w - text) / 2, y + (h - 12) / 2, strong and t.white or t.ink)
 end
 
 -- rows: { id, name, hint, state = "missing"|"busy"|"ready", status, wrong }; play: may the game start?; complete: no more ROMs to ask for; newer: a version to get.
 function Screen:draw(rows, fill, play, complete, newer)
   local W, H = love.graphics.getDimensions()
-  local s = math.max(1, math.floor(math.min(W / 480, H / 340)))
+  local s = math.min(W / 480, H / 340)
+  if s > 1 then s = math.floor(s) end      -- whole pixels; a very small window shrinks everything
   local w, h, t = W / s, H / s, self.theme
   self.scale, self.boxes = s, {}
-  love.graphics.clear(t.back)
   love.graphics.push("all")
   love.graphics.setFont(self.font)
   love.graphics.setLineStyle("rough")
   love.graphics.setLineWidth(1)
   love.graphics.scale(s)
-  local column = math.min(300, w - 40)
-  local wide = w >= column + 200
-  local left = wide and math.floor(w - column - math.max(28, (w - column - 170) / 3)) or math.floor((w - column) / 2)
-  local right, top = left + column, math.max(14, math.floor((h - 262) / 2))
-  if wide then Gem.draw(left / 2 + 6, h / 2 - 12, 8, self.yaw, fill, t.gem) end
+  wall(t, w, h, self.yaw * .25)
+
+  -- the red device: a dark screen with the gem (only when there is room) and a white card with the files
+  local ROW, PAD, SCREEN = 49, 11, 166
+  local wide = w >= 548
+  local column = math.min(300, w - 60)
+  local cardW, cardH = column + 20, #rows * ROW + 44
+  local devW, devH = cardW + PAD * 2 + (wide and SCREEN + 9 or 0), cardH + PAD * 2 + 3
+  local x0 = math.floor((w - devW) / 2)
+  local top = math.max(8, math.floor((h - 26 - 34 - devH) / 2))
+  local y0 = top + 34
   local drop = complete and "" or "Drop your ROMs here"
-  if wide then self:text(drop, left / 2 + 6 - self.font:getWidth(drop) / 2, h / 2 + 76, play and t.soft or t.ink) end
-  self:text("Emerald 3D", left, top, t.ink, 2)
-  local y = top + 38
-  for _, row in ipairs(rows) do
-    color(t.line); love.graphics.rectangle("fill", left, y, column, 1)
-    self:text(row.name, left, y + 11, t.ink)
-    if row.state == "missing" then self:button(row.id, "Choose", right, y + 15, row.needed)
-    else self:text(row.status, right - self.font:getWidth(row.status), y + 11, row.state == "ready" and t.ink or t.soft) end
-    self:text(row.wrong or row.hint, left, y + 29, row.wrong and t.wrong or t.soft)
-    y = y + 52
+
+  box(t.slate, x0 + 2, top + 2, 282, 26)
+  box(t.white, x0, top, 282, 26)
+  color(t.ink)
+  for i = 1, #WORD, 4 do love.graphics.rectangle("fill", x0 + 12 + WORD[i] * 2, top + 7 + WORD[i + 1] * 2, WORD[i + 2] * 2, WORD[i + 3] * 2) end
+
+  box(t.shadow, x0 + 4, y0 + 4, devW, devH)
+  box(t.red4, x0, y0, devW, devH)
+  box(t.red3, x0 + 1, y0 + 1, devW - 2, devH - 2)
+  box(t.red, x0 + 1, y0 + 1, devW - 4, devH - 5)
+  rect(t.red1, x0 + 3, y0 + 1, devW - 8, 1); rect(t.red1, x0 + 1, y0 + 3, 1, devH - 9)
+
+  local cx, cy = x0 + PAD, y0 + PAD
+  if wide then
+    box(t.red4, cx - 2, cy - 2, SCREEN + 4, cardH + 4)
+    box(t.slate, cx, cy, SCREEN, cardH)
+    color(t.scan)
+    for y = 4, cardH - 5, 4 do love.graphics.rectangle("fill", cx + 2, cy + y, SCREEN - 4, 1) end
+    Gem.draw(cx + SCREEN / 2, cy + cardH / 2 - (drop ~= "" and 14 or 4), 7, self.yaw, fill, t.gem)
+    self:text(drop, cx + (SCREEN - self.font:getWidth(drop)) / 2, cy + cardH - 25, t.white)
+    cx = cx + SCREEN + 9
   end
-  color(t.line); love.graphics.rectangle("fill", left, y, column, 1)
-  if play then self:button("play", "Play", right, y + 14, true, column)
-  elseif not wide then self:text(drop, left, y + 16, t.ink) end
-  if newer then self:button("newer", "Get version " .. newer, right, top + 4) end
-  local small = math.max(1, s - 1)
+  box(t.red4, cx - 2, cy - 2, cardW + 4, cardH + 4)
+  box(t.white, cx, cy, cardW, cardH)
+  local left, right, y = cx + 10, cx + 10 + column, cy
+  for i, row in ipairs(rows) do
+    if i > 1 then rect(t.line, left, y, column, 1) end
+    self:text(row.name, left, y + 11, t.ink)
+    if row.state == "missing" then self:button(row.id, "Choose", right, y + 14, row.needed)
+    else self:text(row.status, right - self.font:getWidth(row.status), y + 11, row.state == "ready" and t.green or t.soft) end
+    self:text(row.wrong or row.hint, left, y + 28, row.wrong and t.wrong or t.soft)
+    y = y + ROW
+  end
+  rect(t.line, left, y, column, 1)
+  if play then self:button("play", "Play", right, y + 7, true, column)
+  elseif not wide then self:text(drop, left + (column - self.font:getWidth(drop)) / 2, y + 16, t.ink)
+  else self:text("You need your own games.", left + (column - self.font:getWidth("You need your own games.")) / 2, y + 16, t.soft) end
+  if newer then
+    if wide then self:button("newer", "Get version " .. newer, x0 + devW, top + 2)
+    else self:button("newer", "Get version " .. newer, x0 + devW, y0 + devH + 7) end
+  end
+
+  local small = math.max(math.min(1, s), s - 1)
   love.graphics.scale(small / s)
-  for i, line in ipairs(CREDIT) do self:text(line, 16, H / small - 24 - (#CREDIT - i) * 17, t.soft) end
+  local bottom, long = H / small, 0
+  for _, line in ipairs(CREDIT) do long = math.max(long, self.font:getWidth(line)) end
+  rect(t.slate, 0, bottom - 17 * #CREDIT - 7, long + 24, 17 * #CREDIT + 7)
+  for i, line in ipairs(CREDIT) do self:text(line, 12, bottom - 17 - (#CREDIT - i) * 17, t.white) end
   love.graphics.pop()
 end
 
