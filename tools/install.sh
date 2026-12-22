@@ -37,6 +37,7 @@ if [ -z "${EM_SKIP_TESTS:-}" ] && [ -d "$E/gen1recomp" ]; then
 fi
 # Een testrun in een eigen kopie (identiteit pokemon-love2d-rseqa-p<N>) schrijft nooit in deze mappen terug.
 for p in $(pgrep -f "MacOS/love" || true); do
+  case "$(ps -o comm= -p "$p" 2>/dev/null)" in *MacOS/love) ;; *) continue ;; esac  # een shell die het woord noemt is geen spel
   ps eww -o command= -p "$p" 2>/dev/null | grep -q 'POKEPORT_IDENTITY=pokemon-love2d-rseqa-p[0-9]' && continue
   echo "Het spel (of een testrun) draait: sluit het eerst."; exit 1
 done
