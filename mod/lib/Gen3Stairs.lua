@@ -96,7 +96,7 @@ function M.pit(c,tex,solid,box,face,ox,oz)
   for y=3,12 do for x=2,13 do local r,g,b=c.ts.imageData:getPixel(gx+x,gy+y);if r+g+b<bl then bx,by,bl=x+.5,y+.5,r+g+b end end end
  end
  local rim,dark=solid(mid,.6,.6),solid(mid,bx,by)
- local bands={{0,-3,rim,.72},{-3,-7,rim,.5},{-7,-11,rim,.3},{-11,-24,dark,.9}}
+ local bands={{0,-1,rim,.5},{-1,-24,dark,.9}} -- black from the edge, as drawn: a lit wall reads as a plate from afar
  local function wall(x0,z0,x1,z1,k)
   for _,b in ipairs(bands)do face({{ox+x0,b[1],oz+z0},{ox+x1,b[1],oz+z1},{ox+x1,b[2],oz+z1},{ox+x0,b[2],oz+z0}},b[3],b[4]*k)end
  end

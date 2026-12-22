@@ -774,13 +774,18 @@ local function navelRock(c)
  if NAVEL_BASIN[m] then return 0x364,0x36C end
  if (m>=0x343 and m<=0x365) or m==0x3A0 or m==0x3A2 or m==0x3B8 or m==0x3BA then return 0x34C,0x35C end
 end
+-- A cave tile with the painted rim of a plateau: it is the top of its own cell only.
+local CAVE_RIM={}
+for _,m in ipairs({0x208,0x209,0x20A,0x220,0x221,0x222,0x223,0x224,0x247,0x258,0x25A,0x25E,0x25F,0x26B,0x26E,0x273,0x284,0x28B,0x297,0x2A4,0x2D0,0x2D1,
+ 0x2D2,0x2DB,0x2DC,0x2E5,0x2E7,0x2E8,0x2E9,0x2EA,0x2F3,0x2F4,0x2FB,0x300,0x301,0x302,0x303,0x319,0x324,0x325,0x338,0x33A,0x342,0x355,0x35D,0x361,0x369,0x390,0x391})do CAVE_RIM[m]=true end
 -- The cave tileset draws the same rock in five colours: brown, orange, grey, the Cave of Origin's pink and ice.
 -- top = its floor (ice keeps its own), wall = its cliff seen from the front.
-local FAMILY={brown={top=0x201,wall=0x219},orange={top=0x201,wall=0x2E1},grey={top=0x201,wall=0x2F9},pink={top=0x31B,wall=0x329},ice={wall=0x389}}
+local FAMILY={brown={top=0x201,wall=0x219},orange={top=0x2D9,wall=0x2E1},grey={top=0x2F1,wall=0x2F9},pink={top=0x31B,wall=0x329},ice={wall=0x389}}
 local function caveFamily(m)
  if m>=0x2D0 and m<=0x2E4 or m==0x300 or m==0x301 or m==0x308 or m==0x309 or m==0x310 or m==0x311 then return FAMILY.orange end
- if m>=0x2E5 and m<=0x316 or m==0x398 or m==0x399 then return FAMILY.grey end
- if m>=0x317 and m<=0x34E then return FAMILY.pink end
+ if m==0x343 then return FAMILY.brown end
+ if m>=0x2E5 and m<=0x316 and m~=0x30F or m==0x398 or m==0x399 or m==0x2A7 or m==0x2AF or m==0x2B6 or m==0x2B7 then return FAMILY.grey end
+ if m==0x30F or m>=0x317 and m<=0x34E then return FAMILY.pink end
  if m==0x363 or m>=0x377 and m<=0x38F then return FAMILY.ice end
  return FAMILY.brown
 end
@@ -1007,7 +1012,7 @@ end
 local RED_CLIFF={}
 for m=0x268,0x27C do RED_CLIFF[m]=true end
 for _,m in ipairs({0x213,0x215,0x21B,0x21D,0x289,0x306,0x307,0x30A,0x30B,0x30C,0x30E,0x30F,0x312,0x313,0x31E,0x323,0x32A,0x32B,0x32C,
- 0x32D,0x331,0x332,0x334,0x33A,0x33B,0x33C,0x346,0x347,0x34D})do RED_CLIFF[m]=true end
+ 0x32D,0x331,0x332,0x334,0x33A,0x33B,0x33C,0x346,0x347,0x34D,0x27E,0x27F})do RED_CLIFF[m]=true end
 local MIXED={[0x0EE]=true,[0x0EF]=true,[0x157]=true,[0x15E]=true,[0x15F]=true,[0x166]=true,[0x167]=true,[0x16E]=true,[0x16F]=true,
  [0x177]=true,[0x17F]=true,[0x187]=true,[0x18F]=true}
 local function mixedRock(m)
@@ -1017,6 +1022,8 @@ end
 function M.ledgeFaceUV(c,cells,uvFor,lid)
  local slot=lid and 'lidCleanUV' or 'ledgeUV'
  if c[slot]~=nil then return c[slot] or nil end
+ local cave=lid and caveTop(c) -- cave rock beside an exit: the top of its own colour, never the floor of the room
+ if cave and c.ts and c.ts.midToSlot[cave] then c[slot]=uvFor(c.ts,cave) or false;return c[slot] or nil end
  local seen={[c]=true};local ring={c};local votes,ts,nv={},nil,0
  local from
  for _=1,M.LEDGE_REACH do
@@ -1115,7 +1122,7 @@ function lidUV0(c,cells,uvFor,st,clean)
      seen[n]=true
      if n.blocks then
       if math.abs((n.base or 0)-T)<=2 then
-       if topLike(n,st) and not lip(n.ts,n.mid) and not (clean and (wet(n.ts,n.mid)>.005 or impure(n.ts,n.mid)>M.PURE)) then local u=uvFor(n.ts,n.mid);if u then return u end end
+       if topLike(n,st) and not (lip(n.ts,n.mid) or n.pair=='general__cave' and CAVE_RIM[n.mid]) and not (clean and (wet(n.ts,n.mid)>.005 or impure(n.ts,n.mid)>M.PURE)) then local u=uvFor(n.ts,n.mid);if u then return u end end
        nxt[#nxt+1]=n
       end
      elseif not n.boundary and math.abs((n.floorHigh or n.base or 0)-T)<=2 and not (n.floor and n.floor.step) then
@@ -1355,6 +1362,12 @@ local SEABED={[0x220]=true,[0x221]=true,[0x222]=true,[0x223]=true,[0x229]=true,[
  [0x260]=true,[0x261]=true,[0x27C]=true,[0x27D]=true,[0x27E]=true,[0x284]=true,[0x285]=true,[0x286]=true,[0x28D]=true,[0x28E]=true}
 for m=0x206,0x21F do if m~=0x213 and m~=0x216 then SEABED[m]=true end end
 local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
+-- Every other plain cave wall is mirrored, against repetition. Not on the seabed: its rock has a dark right column, two of them would stand side by side.
+local function mirrorFace(c,fuv)
+ if fuv and c.shape.kind=='caveWall' and c.pair~='general__underwater' and (c.cx*17+c.cy*31)%2==1
+   and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) then return flipUV(fuv) end
+ return fuv
+end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
  -- Every seabed ledge is pale sand on top and ribbed rock on its sides. Its rim tiles carry the end triangle of
  -- a terrace, a band of rock or a diagonal of the trench, which must not repeat on the flat top.
@@ -1424,9 +1437,7 @@ local function appendRamp(c,cells,emit,uvFor)
  elseif c.ts and c.mid and wet(c.ts,c.mid)>.005 then lid=lidUV0(c,cells,uvFor,c.mass and massStats(c.mass) or nil,true) or lid -- a water notch in the lid art
  elseif c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or lid end
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
- if c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) and fuv and (c.cx*17+c.cy*31)%2==1 then
-  fuv=flipUV(fuv)
- end
+ fuv=mirrorFace(c,fuv)
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end
  if r.cone then
@@ -1532,9 +1543,7 @@ function M.append(c,cells,emit,uvFor)
  -- the opening of a doorway is drawn once, on its front; its other sides are plain rock
  if c.shape.kind=='caveWall' and c.ts and fm and (c.doorArch or darkHole(c.ts,fm)) then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
- if c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) and fuv and (c.cx*17+c.cy*31)%2==1 then
-  fuv=flipUV(fuv)
- end
+ fuv=mirrorFace(c,fuv)
  if M.secretRock(c) then lid,fuv=uvFor(c.ts,0x210) or lid,uvFor(c.ts,0x202) or fuv end -- plain rock top, rock front of the north wall
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end -- a stone railing: plain floor under it, rock walls, the rail stands on top
