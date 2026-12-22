@@ -836,6 +836,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
  local slot=lid and 'lidCleanUV' or 'ledgeUV'
  if c[slot]~=nil then return c[slot] or nil end
  local seen={[c]=true};local ring={c};local votes,ts,nv={},nil,0
+ local from
  for _=1,M.LEDGE_REACH do
   local nxt={}
   for _,q in ipairs(ring)do
@@ -844,7 +845,8 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
     if n and not seen[n] then
      seen[n]=true
      if n.blocks and n.ts and n.mid and not n.boundary and nv<M.LEDGE_VOTES then
-      local fm=n.shape and n.shape.coastalRidge and (lid and 0x071 or 0x0A9) or (lid and n.mid or faceMid(n,cells));ts=ts or n.ts
+      local fm=n.shape and n.shape.coastalRidge and (lid and 0x071 or 0x0A9) or (lid and n.mid or faceMid(n,cells))
+      if not ts then ts,from=n.ts,n end
       if n.ts==ts and (lid or not darkHole(ts,fm)) then votes[fm]=(votes[fm] or 0)+1;nv=nv+1 end
      end
      nxt[#nxt+1]=n
@@ -870,6 +872,10 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   if c.ts and c.ts.midToSlot[m] then best,ts=m,c.ts end
  end
  if best and shoreArt(c,best) then best=lid and 0x071 or 0x0A9;ts=c.ts end
+ -- The wall is drawn with the atlas of its own cell: a tile voted in the atlas of a neighbour map is looked up there.
+ if best and ts~=c.ts then
+  if best<0x200 and from.primary==c.primary and c.ts and c.ts.midToSlot[best] then ts=c.ts else best=nil end
+ end
  if not best and c.primary=='general' and c.ts then
   local fb=c.pair=='general__fallarbor' and (lid and 0x241 or 0x264)
    or c.pair=='general__lavaridge' and (lid and 0x271 or 0x27A)
