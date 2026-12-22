@@ -2064,7 +2064,7 @@ local function build(req,cache,previous)
      elseif c.pair=='general__slateport' and low<base and n.shape.kind=='flat' and
         (c.mid==0x23C or (c.mid>=0x2B8 and c.mid<=0x2BB)) then
       uv=uvFor(ts,0x0A9) or uv
-     elseif c.primary=='general' and shape.kind=='flat' and (c.mid==0x06C or c.mid==0x0BE) and d[2]==-1 and low<base then
+     elseif c.primary=='general' and shape.kind=='flat' and (c.mid==0x06C or c.mid==0x071 or c.mid==0x0BE) and low<base then
       uv=uvFor(ts,0x0A9) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
      elseif low<=base-8 and not deck and not ftree and not c.boundary and (c.prop or shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').grassTop(ts,c.mid))) then
