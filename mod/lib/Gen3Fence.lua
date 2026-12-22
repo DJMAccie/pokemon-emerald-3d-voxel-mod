@@ -37,10 +37,9 @@ M.CURB={
  general__slateport={
   [0x045]={dir='ns',t0=0,t1=7,h=5},[0x047]={dir='ns',t0=8,t1=15,h=5}},
  general__mauville={
-  [0x04E]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},[0x04D]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},
-  [0x03F]={dir='turn',h=3},
-  [0x03E]={dir='ew',t0=0,t1=4,f0=5,f1=7,h=3},
-  [0x045]={dir='ns',t0=0,t1=7,h=3},[0x047]={dir='ns',t0=0,t1=7,h=3}},
+  [0x03E]={dir='ew',t0=0,t1=4,f0=5,f1=7,h=3},[0x04E]={dir='ew',t0=8,t1=12,f0=13,f1=15,h=3},
+  [0x03D]={dir='turn',x=0,z=0,h=3},[0x03F]={dir='turn',x=8,z=0,h=3},[0x04D]={dir='turn',x=0,z=8,h=3},[0x04F]={dir='turn',x=8,z=8,h=3},
+  [0x045]={dir='ns',t0=0,t1=7,h=3},[0x047]={dir='ns',t0=8,t1=15,h=3}},
 }
 M.STAKES={ground=0x001,foot=12,shadow={0x149,0,13},
  across={[0x149]=true,[0x148]=true,[0x13A]=true,[0x138]=true,[0x14A]=true},along={[0x142]=true,[0x140]=true,[0x139]=true}}
@@ -309,38 +308,39 @@ function M.append(c,quad,uvFor,cells)
    return {{L+(R-L)*x0/16,T+(B-T)*y0/16},{L+(R-L)*x1/16,T+(B-T)*y0/16},{L+(R-L)*x1/16,T+(B-T)*y1/16},{L+(R-L)*x0/16,T+(B-T)*y1/16}}
   end
   if s.dir=='turn' then
-   -- The horizontal curb turns south over the first eight columns.
-   quad({{X,h,Z},{X+8,h,Z},{X+8,h,Z+16},{X,h,Z+16}},sub(0,0,8,16),1)
-   local edge=swatch(7,1)
-   quad({{X+8,h,Z},{X,h,Z},{X,0,Z},{X+8,0,Z}},edge,.66)
-   quad({{X+8,h,Z+16},{X+8,h,Z},{X+8,0,Z},{X+8,0,Z+16}},edge,.8)
-   quad({{X,h,Z+5},{X,h,Z+16},{X,0,Z+16},{X,0,Z+5}},edge,.74)
+   -- The north-south wall stands on columns s.x..s.x+7 and the east-west wall joins it in rows s.z..s.z+4.
+   local edge,x0,z1=swatch(s.x,1),X+s.x,s.z==0 and 16 or 13
+   quad({{x0,h,Z},{x0+8,h,Z},{x0+8,h,Z+z1},{x0,h,Z+z1}},sub(s.x,0,s.x+8,z1),1)
+   quad({{x0+8,h,Z},{x0,h,Z},{x0,0,Z},{x0+8,0,Z}},edge,.66)
+   quad({{x0,h,Z+z1},{x0+8,h,Z+z1},{x0+8,0,Z+z1},{x0,0,Z+z1}},s.z==0 and edge or sub(s.x,13,s.x+8,16),.86)
+   quad({{x0+8,h,Z+z1},{x0+8,h,Z},{x0+8,0,Z},{x0+8,0,Z+z1}},edge,.8)
+   quad({{x0,h,Z},{x0,h,Z+z1},{x0,0,Z+z1},{x0,0,Z}},edge,.74)
+   local ex=8-s.x;local e0,zt=X+ex,Z+s.z
+   quad({{e0,h,zt},{e0+8,h,zt},{e0+8,h,zt+5},{e0,h,zt+5}},sub(ex,s.z,ex+8,s.z+5),1)
+   quad({{e0,h,zt+5},{e0+8,h,zt+5},{e0+8,0,zt+5},{e0,0,zt+5}},sub(ex,s.z+5,ex+8,s.z+8),.86)
+   quad({{e0+8,h,zt},{e0,h,zt},{e0,0,zt},{e0+8,0,zt}},sub(ex,s.z+5,ex+8,s.z+8),.66)
   elseif s.dir=='ew' then
    local z0,z1=Z+s.t0,Z+s.t1+1
    quad({{X,h,z0},{X+16,h,z0},{X+16,h,z1},{X,h,z1}},sub(0,s.t0,16,s.t1+1),1)
    quad({{X,h,z1},{X+16,h,z1},{X+16,0,z1},{X,0,z1}},sub(0,s.f0,16,s.f1+1),.86)
    quad({{X+16,h,z0},{X,h,z0},{X,0,z0},{X+16,0,z0}},sub(0,s.f0,16,s.f1+1),.66)
-   if c.pair=='general__lilycove' then
-    local edge=swatch(1,s.f0)
-    for _,dx in ipairs({-1,1})do
-     local n=cells[(c.cx+dx)..':'..c.cy]
-     if not n or n.mid~=c.mid or n.base~=c.base then
-      local x=dx<0 and X or X+16
-      quad({{x,h,z0},{x,h,z1},{x,0,z1},{x,0,z0}},edge,dx<0 and .74 or .8)
-     end
+   local edge=swatch(1,s.f0)
+   for _,dx in ipairs({-1,1})do
+    local n=cells[(c.cx+dx)..':'..c.cy]
+    if not n or n.mid~=c.mid or n.base~=c.base then
+     local x=dx<0 and X or X+16
+     quad({{x,h,z0},{x,h,z1},{x,0,z1},{x,0,z0}},edge,dx<0 and .74 or .8)
     end
    end
   else
    local x0,x1=X+s.t0,X+s.t1+1
    quad({{x0,h,Z},{x1,h,Z},{x1,h,Z+16},{x0,h,Z+16}},sub(s.t0,0,s.t1+1,16),1)
    local edge=swatch(s.t0,1)
-   if c.pair=='general__slateport' or c.pair=='general__lilycove' then
-    for _,dz in ipairs({-1,1})do
-     local n=cells[c.cx..':'..(c.cy+dz)]
-     if not n or n.mid~=c.mid or n.base~=c.base then
-      local z=dz<0 and Z or Z+16
-      quad({{x0,h,z},{x1,h,z},{x1,0,z},{x0,0,z}},edge,dz<0 and .66 or .86)
-     end
+   for _,dz in ipairs({-1,1})do
+    local n=cells[c.cx..':'..(c.cy+dz)]
+    if not n or n.mid~=c.mid or n.base~=c.base then
+     local z=dz<0 and Z or Z+16
+     quad({{x0,h,z},{x1,h,z},{x1,0,z},{x0,0,z}},edge,dz<0 and .66 or .86)
     end
    end
    quad({{x0,h,Z},{x0,h,Z+16},{x0,0,Z+16},{x0,0,Z}},edge,.74)
