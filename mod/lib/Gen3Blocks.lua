@@ -293,6 +293,31 @@ local function roundEnd(p,lx,ly,a)
  if not rock then return nil end
  for _,i in ipairs(HIGH[a.dir])do for _,j in ipairs(SIDE[rock][3])do if i==j then return i end end end
 end
+-- A run of arrows that shares ONE course over two or three tiles is still one wall in the art: every tile of the
+-- run stands at the top of the course. (Its parts made a shelf of half height in front of the corner.)
+local function courseTop(p,lx,ly,a)
+ local d=SIDE[a.dir]
+ if not d then return a.hi end
+ local lo,hi,n,up=a.lo,a.hi,1,1
+ for s=-1,1,2 do
+  local x,y=lx+d[1]*s,ly+d[2]*s
+  while true do
+   local b=p.arrows[x..':'..y]
+   if not b or b.dir~=a.dir or math.abs(s>0 and b.lo-hi or b.hi-lo)>.002 then break end
+   if s>0 then hi=b.hi;up=up+1 else lo=b.lo end
+   n=n+1
+   x,y=x+d[1]*s,y+d[2]*s
+  end
+ end
+ if n<=3 and lo%1==0 and hi<lo+1.002 then
+  if hi>lo+.998 then return hi end
+  -- its last part turns the corner: the tile above it stands at the top of the course
+  local k=(lx+d[1]*up)..':'..(ly+d[2]*up)
+  local b=p.arrows[k]
+  if (b and b.hi or p.cells[k] and not p.objects[k] and p[p.cells[k]][3])==lo+1 then return lo+1 end
+ end
+ return a.hi
+end
 function M.arrowRamps(cells,regions)
  local n,px=0,V.require('Gen3Elevation').PIN_PX
  for _,c in pairs(cells)do c.hmap=nil;if c.arrow then c.arrow=nil;c.ramp=nil end end
@@ -316,7 +341,9 @@ function M.arrowRamps(cells,regions)
       elseif HIGH[a.dir] then q={lo,lo,lo,lo};for _,i in ipairs(HIGH[a.dir])do q[i]=hi end
       elseif a.inner then local o=(APEX[a.dir]+1)%4+1;q={hi,hi,hi,hi};q[o]=lo;q.cone={apex=o,D=hi-lo,inv=true}
       else local ap=APEX[a.dir];q={lo,lo,lo,lo};q[ap]=hi;q.cone={apex=ap,D=hi-lo} end
-      if M.STEPS then c.base=hi;c.heightmapBase=hi;c.arrow=a else q.comp={c};c.ramp=q;c.arrow=a end
+      if M.STEPS then
+       if a.hi%1~=0 then hi=courseTop(p,lx,ly,a)*px+off end
+       c.base=hi;c.heightmapBase=hi;c.arrow=a else q.comp={c};c.ramp=q;c.arrow=a end
       n=n+1
      end
     end
