@@ -366,11 +366,16 @@ local function sideProfile(ts,mid)
  local slot=ts.midToSlot[mid];if not slot then cache[mid]=false;return end
  local ox,oy=slot%ts.cols*16,math.floor(slot/ts.cols)*16
  local x0,x1
+ local count={}
  for x=0,15 do
   local n=0
   for y=0,15 do if not isGreen(ts,ox,oy,x,y) then n=n+1 end end
+  count[x]=n
   if n>=12 then x0=x0 or x;x1=x+1 elseif n>4 and x0 and not x1 then cache[mid]=false;return end
  end
+ -- The slanted north end of a side ledge has the lip of the straight tiles and rises from the ground.
+ local tip=x0 and ((x0==8 and x1<15 and count[15]>=8) or (x0>0 and x1==7 and count[0]>=8))
+ if tip then x0,x1=x0==8 and 9 or 0,x0==8 and 16 or 7 end
  if not x0 or x1-x0>12 or x1-x0<2 then cache[mid]=false;return end
  local clean,rowMap,least,leastN={}, {},nil,99
  for y=0,15 do
@@ -382,7 +387,7 @@ local function sideProfile(ts,mid)
   local best;for d=0,15 do if clean[y-d] then best=y-d;break elseif clean[y+d] then best=y+d;break end end
   rowMap[y]=best or least
  end
- cache[mid]={x0=x0,x1=x1,rowMap=rowMap};return cache[mid]
+ cache[mid]={x0=x0,x1=x1,rowMap=rowMap,tip=tip};return cache[mid]
 end
 local function sideLedge(c,emit,uv)
  local east=c.behavior==0x38
@@ -395,31 +400,32 @@ local function sideLedge(c,emit,uv)
  local a,e=x+b.x0,x+b.x1
  if top>0 then
   -- R-40: turf ramps up to the lip; the face drops on the jump side.
-  local from,lip=east and x or x+16,east and e or a
+  local lip,from=east and e or a,east and x or x+16
+  local function high(v)return b.tip and math.max(.01,top*math.min(1,v/8)) or top end
+  local w0,w1=lip-x,from-x
   if east then
    if b.x1<16 then emit({{e,.01,z},{x+16,.01,z},{x+16,.01,z+16},{e,.01,z+16}},sub(uv,b.x1,0,16,16),1) end
-   emit({{from,.01,z},{lip,top,z},{lip,top,z+16},{from,.01,z+16}},sub(uv,0,0,b.x1,16),1)
-  else
-   if b.x0>0 then emit({{x,.01,z},{a,.01,z},{a,.01,z+16},{x,.01,z+16}},sub(uv,0,0,b.x0,16),1) end
-   emit({{lip,top,z},{from,.01,z},{from,.01,z+16},{lip,top,z+16}},sub(uv,b.x0,0,16,16),1)
+  elseif b.x0>0 then emit({{x,.01,z},{a,.01,z},{a,.01,z+16},{x,.01,z+16}},sub(uv,0,0,b.x0,16),1) end
+  for v=0,8,8 do
+   local z0,z1,h0,h1=z+v,z+v+8,high(v),high(v+8)
+   if east then emit({{from,.01,z0},{lip,h0,z0},{lip,h1,z1},{from,.01,z1}},sub(uv,w1,v,w0,v+8),1)
+   else emit({{lip,h0,z0},{from,.01,z0},{from,.01,z1},{lip,h1,z1}},sub(uv,w0,v,w1,v+8),1) end
   end
-  local function face(xx,y0,y1,shade,westward)
-   for r=0,15 do
-    local cs=sub(uv,b.x0,b.rowMap[r],b.x1,b.rowMap[r]+1)
-    local q={{cs[1][1],cs[1][2]},{cs[1][1],cs[4][2]},{cs[2][1],cs[3][2]},{cs[2][1],cs[2][2]}}
-    local zs,ze=z+r,z+r+1
-    if westward then emit({{xx,y1,zs},{xx,y1,ze},{xx,y0,ze},{xx,y0,zs}},{q[1],q[2],q[3],q[4]},shade)
-    else emit({{xx,y1,ze},{xx,y1,zs},{xx,y0,zs},{xx,y0,ze}},{q[2],q[1],q[4],q[3]},shade) end
-   end
+  for r=0,15 do
+   local cs=sub(uv,b.x0,b.rowMap[r],b.x1,b.rowMap[r]+1)
+   local q1,q2,q3,q4={cs[1][1],cs[1][2]},{cs[1][1],cs[4][2]},{cs[2][1],cs[3][2]},{cs[2][1],cs[2][2]}
+   local zs,ze,hs,he=z+r,z+r+1,high(r),high(r+1)
+   if east then emit({{lip,he,ze},{lip,hs,zs},{lip,0,zs},{lip,0,ze}},{q2,q1,q4,q3},.74)
+   else emit({{lip,hs,zs},{lip,he,ze},{lip,0,ze},{lip,0,zs}},{q1,q2,q3,q4},.7) end
   end
-  face(lip,0,top,east and .74 or .7,not east)
   local band=sub(uv,b.x0,0,b.x1,1)
+  local hn=high(0)
   if east then
    emit({{from,.01,z+16},{lip,top,z+16},{lip,0,z+16},{from,0,z+16}},band,.84)
-   emit({{lip,top,z},{from,.01,z},{from,0,z},{lip,0,z}},band,.62)
+   emit({{lip,hn,z},{from,.01,z},{from,0,z},{lip,0,z}},band,.62)
   else
    emit({{lip,top,z+16},{from,.01,z+16},{from,0,z+16},{lip,0,z+16}},band,.84)
-   emit({{from,.01,z},{lip,top,z},{lip,0,z},{from,0,z}},band,.62)
+   emit({{from,.01,z},{lip,hn,z},{lip,0,z},{from,0,z}},band,.62)
   end
   return true
  end
@@ -470,7 +476,45 @@ function M.ledgeFloor(c,emit,ground)
  end
  return true
 end
+-- The corner where a side ledge turns into a front ledge: the turf rises to both lips.
+local function cornerLedge(c,emit,uv)
+ local east=c.behavior==0x13E
+ if not (east or c.behavior==0x13F) then return false end
+ local drop=c.floor and c.floor.ledgeLow and c.base and c.base-c.floor.ledgeLow
+ local b,cols=sideProfile(c.ts,c.mid),profile(c.ts,c.mid)
+ if (drop and drop>.5) or not b or not cols then return false end
+ local x,z=c.cx*16,c.cy*16
+ local S,F=M.SIDE_H,M.LEDGE_H
+ local L=0;for u=0,15 do local p=cols[u];if p.l then L=math.max(L,p.l+1) end end
+ local function X(u)return x+(east and u or 16-u) end
+ local W=east and b.x1 or 16-b.x0 -- lip of the side, counted from the turf side
+ local function at(u,v)return {uv[1][1]+(uv[2][1]-uv[1][1])*(east and u or 16-u)/16,uv[1][2]+(uv[3][2]-uv[1][2])*v/16} end
+ local function put(p,t,sh)
+  if not east then p={p[2],p[1],p[4],p[3]};t={t[2],t[1],t[4],t[3]} end
+  emit(p,t,sh)
+ end
+ -- side slope with the rock band of the art, then the front slope with turf only
+ put({{X(0),.01,z},{X(W),S,z},{X(W),F,z+L},{X(W),F,z+L}},{at(0,0),at(W,0),at(W,L),at(W,L)},1)
+ put({{X(0),.01,z},{X(0),.01,z},{X(W),F,z+L},{X(0),F,z+L}},{at(0,0),at(0,0),at(7,6),at(0,6)},1)
+ if W<16 then put({{X(W),.01,z},{X(16),.01,z},{X(16),.01,z+16},{X(W),.01,z+16}},{at(W,0),at(16,0),at(16,0),at(W,0)},1) end
+ if L<16 then put({{X(0),.01,z+L},{X(W),.01,z+L},{X(W),.01,z+16},{X(0),.01,z+16}},{at(0,L),at(W,L),at(W,16),at(0,16)},1) end
+ local b0,b1=east and b.x0 or 16-b.x1,W
+ for r=0,L-1 do
+  local h0,h1=S+(F-S)*r/L,S+(F-S)*(r+1)/L
+  local m=b.rowMap[r]
+  put({{X(W),h1,z+r+1},{X(W),h0,z+r},{X(W),0,z+r},{X(W),0,z+r+1}},{at(b0,m+1),at(b0,m),at(b1,m),at(b1,m+1)},east and .74 or .7)
+ end
+ for k=0,W-1 do
+  local p=cols[east and k or 15-k]
+  if p.f then put({{X(k),F,z+L},{X(k+1),F,z+L},{X(k+1),0,z+L},{X(k),0,z+L}},{at(k,p.f),at(k+1,p.f),at(k+1,p.l+1),at(k,p.l+1)},1) end
+ end
+ local f=cols[east and 0 or 15];local v=f.f or b.rowMap[0]
+ put({{X(0),.01,z},{X(0),F,z+L},{X(0),0,z+L},{X(0),0,z}},{at(b0,v),at(b0+1,v),at(b0+1,v),at(b0,v)},.8)
+ put({{X(W),S,z},{X(0),.01,z},{X(0),0,z},{X(W),0,z}},{at(b1,0),at(b0,0),at(b0,1),at(b1,1)},.62)
+ return true
+end
 function M.ledge(c,emit,uv)
+ if cornerLedge(c,emit,uv) then return true end
  if c.shape and c.shape.side then
   if not sideLedge(c,emit,uv) then local x,z=c.cx*16,c.cy*16;emit({{x,.01,z},{x+16,.01,z},{x+16,.01,z+16},{x,.01,z+16}},uv,1) end
   return true
