@@ -34,7 +34,34 @@ end
 -- Brendan's/May's house 1F: the stair doorway sits in the wall's lowest row, but the wall itself stands one row back
 -- (at the kitchen's wall face); the wall-base tiles beside the doorway would stand up as slabs or lie as pale mats, so they become floor
 -- Their art is the wall one row lower: the tile above is the top half and the base tile the bottom half of the wall at the kitchen's face
+-- a 3x2 metal door between rock: it stands before the rock as a portal
+local DOOR={general__facility={{0x2C3,0x2C4,0x2C5},{0x2CB,0x2CC,0x2CD}}}
+local function portal(cells,c)
+ local art=DOOR[c.pair];if not art or c.mid~=art[2][2] then return end
+ local group={}
+ for r=0,1 do for d=-1,1 do
+  local q=cells[(c.cx+d)..':'..(c.cy-1+r)]
+  if not q or q.mid~=art[r+1][d+2] or q.prop then return end
+  group[#group+1]={q,r,d}
+ end end
+ local w,e,s=cells[(c.cx-2)..':'..c.cy],cells[(c.cx+2)..':'..c.cy],cells[c.cx..':'..(c.cy+1)]
+ if not (w and e and s and w.shape.kind=='cliff' and e.shape.kind=='cliff') then return end
+ for _,g in ipairs(group)do local q,r,d=g[1],g[2],g[3]
+  q.shape={kind='flat',groundMid=s.mid};q.column=nil
+  q.wallArt={top=32-r*16,low=16-r*16,front=(c.cy+1)*16,back=(c.cy-1)*16,side=d}
+ end
+end
+-- a stairwell in the floor going down east, with its banister one tile south
+local WELL={general__inside_ship={[0x20B]={0x20A,0x213,0x202}}}
+local function well(cells,c)
+ local r=WELL[c.pair];r=r and r[c.mid];if not r then return end
+ local w,s=cells[(c.cx-1)..':'..c.cy],cells[c.cx..':'..(c.cy+1)]
+ if w and s and w.mid==r[1] and s.mid==r[2] then
+  c.shape={kind='ladder',down=true,well=r[2]};s.shape={kind='flat',groundMid=r[3]}
+ end
+end
 function M.flatten(cells)
+ for _,c in pairs(cells)do portal(cells,c);well(cells,c) end
  for _,s in pairs(cells)do
   if s.pair=='building__brendans_mays_house' and M.wallKind(s)=='up' then
    local face=s.cy*16
@@ -192,6 +219,20 @@ function M.append(c,emit,uvFor)
    face({{ox,h,oz+z},{ox+16,h,oz+z},{ox+16,h,oz+z+4},{ox,h,oz+z+4}},uv,1)
   end
  elseif s.kind=='ladder' and s.hole then M.pit(c,tex,solid,box,face,ox,oz)
+ elseif s.kind=='ladder' and s.well then
+  local tread,riser,dark,rail,post=solid(c.mid,3.5,8.5),solid(c.mid,3.5,5),solid(c.mid,6,12.5),solid(c.mid,8,14),solid(s.well,1.5,1.5)
+  local b,z0,z1=ox+15.9,oz+1,oz+14
+  for i=0,3 do
+   local a,h=ox+i*4,-2*(i+1)
+   face({{a,h,z0},{a+4,h,z0},{a+4,h,z1},{a,h,z1}},tread,1-i*.1)
+   face({{a,h+2,z0},{a,h+2,z1},{a,h,z1},{a,h,z0}},riser,.8-i*.1)
+  end
+  face({{ox,-8,z0},{b,-8,z0},{b,0,z0},{ox,0,z0}},dark,.9)
+  face({{b,-8,z1},{ox,-8,z1},{ox,0,z1},{b,0,z1}},dark,.7)
+  face({{b,-8,z0},{b,-8,z1},{b,0,z1},{b,0,z0}},dark,.8)
+  box(0,0,0,16,.3,1,dark);box(0,0,14,16,.3,16,dark)
+  box(0,8,14,16,10,16,rail)
+  for x=1,11,5 do box(x,.3,14.5,x+2,8,15.5,post)end
  elseif s.kind=='ladder' and s.lean then
   -- its foot stands on the cave floor, its head rests against the rock behind it
   local rail,rung=solid(c.mid,4.5,4.5),solid(c.mid,6.5,1.5)
@@ -224,6 +265,7 @@ function M.append(c,emit,uvFor)
 end
 -- a stair doorway in the back wall: 'up', 'down' or nil
 function M.wallKind(c)
+ if c.wallArt then return end
  local t=M.WALL[c.pair or '']
  local k=t and t[c.mid]
  if k and (c.collision or 0)~=7 and (c.collision or 0)~=0xFF then return k end

@@ -653,7 +653,8 @@ local function build(req,cache,previous)
  for _,p in ipairs(props)do if p.recipe.noGround and p.recipe.down then
   cache.openings[#cache.openings+1]={p.cx*16,p.cy*16,(p.cx*16)+p.w,(p.cy*16)+p.d}
  end end
- for _,c in pairs(cells)do if c.stairs and c.stairs.owner==c and c.stairs.r.down then
+ for _,c in pairs(cells)do if c.shape and c.shape.well then cache.openings[#cache.openings+1]={c.cx*16,c.cy*16,c.cx*16+16,c.cy*16+16}
+ elseif c.stairs and c.stairs.owner==c and c.stairs.r.down then
   local s=c.stairs;cache.openings[#cache.openings+1]={s.cx*16,s.cy*16,(s.cx+s.width)*16,(s.cy+#s.r.rows)*16}
  end end
  Shapes.layout(cells);Shapes.ownFloor(cells);Budget.check()
@@ -1006,6 +1007,11 @@ local function build(req,cache,previous)
    if w.v0 then local v=t[1][2]+(t[4][2]-t[1][2])*w.v0;t={{t[1][1],v},{t[2][1],v},t[3],t[4]} end
    if ua>0 or ub<1 then local l,r=t[1][1]+(t[2][1]-t[1][1])*ua,t[1][1]+(t[2][1]-t[1][1])*ub;t={{l,t[1][2]},{r,t[2][2]},{r,t[3][2]},{l,t[4][2]}} end
    quad(b.v,b.i,{{x,w.top,w.front},{x+16,w.top,w.front},{x+16,w.low,w.front},{x,w.low,w.front}},t)
+   if w.back then -- a body behind the face: a cap, and a side at each end
+    local function px(f,g)local p={t[1][1]+(t[2][1]-t[1][1])*f,t[1][2]+(t[4][2]-t[1][2])*g};return {p,p,p,p}end
+    if w.top==32 then quad(b.v,b.i,{{x,32,w.back},{x+16,32,w.back},{x+16,32,w.front},{x,32,w.front}},px(.5,.12)) end
+    if w.side~=0 then local e=w.side<0 and x or x+16;quad(b.v,b.i,{{e,w.top,w.back},{e,w.top,w.front},{e,w.low,w.front},{e,w.low,w.back}},px(w.side<0 and .3 or .7,.6),.75) end
+   end
   end
   local flight=flightAxis(c,cells)
   if c.mass and c.mass.shore and Mass.usable(c.mass,cells) then
