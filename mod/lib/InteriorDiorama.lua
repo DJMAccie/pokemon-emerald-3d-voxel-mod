@@ -103,6 +103,19 @@ function M.profile(def)
  if cave then theme=(name:find('ICE') or name:find('SEAFOAM')) and 'ice' or 'cave' end
  if id:find('SECRET_BASE_SHRUB') or id:find('SECRET_BASE_TREE') then theme='bush' end
  local b={0,0,def.width*16,def.height*16}
+ if cave and def.midLayout.collAt then
+  -- A room without a wall on an edge (you can walk along the whole map edge): the dark shell stands one cell further out, or it cuts the player in two.
+  local W,H,L=def.width,def.height,def.midLayout
+  local function open(n,at)
+   local free=0
+   for i=0,n-1 do local k=L:collAt(at(i));if k and k~=7 and k~=255 then free=free+1 end end
+   return free*2>=n
+  end
+  if open(H,function(i)return 0,i end) then b[1]=b[1]-16 end
+  if open(W,function(i)return i,0 end) then b[2]=b[2]-16 end
+  if open(H,function(i)return W-1,i end) then b[3]=b[3]+16 end
+  if open(W,function(i)return i,H-1 end) then b[4]=b[4]+16 end
+ end
  local voidCells,roomTop
  if not cave then
   local x0,z0,x1,z1=def.width,def.height,0,0
