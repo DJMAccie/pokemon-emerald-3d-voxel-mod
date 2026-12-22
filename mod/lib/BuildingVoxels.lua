@@ -408,6 +408,13 @@ function model(name)
     end
    end
   end
+  -- The stripes of the roof slope run on: no pixel of the grey outline or of the band below the gable.
+  if loaded[name] and name=='pokemon_center' then
+   local q=m.quads
+   for i=1,#q,10 do
+    if q[i]==3 and q[i+3]>=36 then q[i+8]=q[i+8]>14 and 12 or q[i+8]==5 and 9 or q[i+8] end
+   end
+  end
   if loaded[name] then gymPanels(m);m.quads=V.require('BuildingRoof').build(m) end
   if loaded[name] and bays[name] then windowBays(m,bays[name]) end
  end
