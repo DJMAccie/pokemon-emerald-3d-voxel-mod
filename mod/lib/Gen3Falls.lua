@@ -4,6 +4,8 @@ local M={}
 local OUT=5 -- px the sheet hangs in front of the edge
 local LIP=8 -- px below the top where the curve ends
 function M.is(c) return c and c.shape and c.shape.kind=='water' and (c.behavior==0x13 or c.behavior==0x113) or false end
+-- The end pieces of the top row carry a corner of the rock bank: on the lip that corner was a loose brown point.
+local LIP_END={[0xBB]=0xB3,[0xBC]=0xB3}
 local function north(c,cells,n) return cells[c.cx..':'..(c.cy-n)] end
 -- The drawn rows of this fall, foot first.
 local function rows(c,cells)
@@ -39,7 +41,7 @@ function M.sheet(c,cells,x,z,lo,hi,quad,uvFor)
   elseif k==1 then mid=t[1]
   else mid=t[math.max(1,math.min(#t-1,2+(k-2)%math.max(1,#t-2)))] end
   if mid==0x0BB or mid==0x0BC then mid=0x0B3 end -- the lip without the shore corner
-  local uv=uvFor(c.ts,mid);if not uv then return false end
+  local uv=uvFor(c.ts,LIP_END[mid] or mid);if not uv then return false end
   local y0=lo+(k-1)*ch
   local parts=k==n and 8 or 1
   for p=0,parts-1 do
