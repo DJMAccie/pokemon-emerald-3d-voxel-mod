@@ -765,10 +765,21 @@ local function navelRock(c)
  if NAVEL_BASIN[m] then return 0x364,0x36C end
  if (m>=0x343 and m<=0x365) or m==0x3A0 or m==0x3A2 or m==0x3B8 or m==0x3BA then return 0x34C,0x35C end
 end
+-- The cave tileset draws the same rock in five colours: brown, orange, grey, the Cave of Origin's pink and ice.
+-- top = its floor (ice keeps its own), wall = its cliff seen from the front.
+local FAMILY={brown={top=0x201,wall=0x219},orange={top=0x201,wall=0x2E1},grey={top=0x201,wall=0x2F9},pink={top=0x31B,wall=0x329},ice={wall=0x389}}
+local function caveFamily(m)
+ if m>=0x2D0 and m<=0x2E4 or m==0x300 or m==0x301 or m==0x308 or m==0x309 or m==0x310 or m==0x311 then return FAMILY.orange end
+ if m>=0x2E5 and m<=0x316 or m==0x398 or m==0x399 then return FAMILY.grey end
+ if m>=0x317 and m<=0x34E then return FAMILY.pink end
+ if m==0x363 or m>=0x377 and m<=0x38F then return FAMILY.ice end
+ return FAMILY.brown
+end
 local function caveTop(c)
  local m=c.mid or 0
  if c.pair=='general__navel_rock' then return (navelRock(c)) end
- if c.pair=='general__cave' and m>=0x300 then return m<0x380 and m>=0x310 and 0x31B or nil end -- the Cave of Origin has its own floor; ice keeps its own
+ local fam=c.pair=='general__cave' and caveFamily(m)
+ if fam then return fam.top end
  return M.CAVE_TOP[c.pair or '']
 end
 local function massStats(mass)
@@ -819,6 +830,8 @@ local function rawFaceMid(c,cells)
  local mass=c.mass
  local st=mass and massStats(mass)
  if faceLike(c.ts,c.mid,st) then return c.mid end
+ local wall=c.pair=='general__cave' and caveFamily(c.mid).wall
+ if wall and not c.ts.midToSlot[wall] then wall=nil end
  do
   local seen={[c]=true};local ring={c}
   for _=1,M.FACE_REACH do
@@ -843,7 +856,7 @@ local function rawFaceMid(c,cells)
   end
   if mass and mass.blocksFace then return mass.blocksFace end
  end
- return c.mid
+ return wall or c.mid
 end
 local function faceMid(c,cells)
  local m=rawFaceMid(c,cells)
@@ -1661,7 +1674,7 @@ function M.append(c,cells,emit,uvFor)
   if c.pair=='general__cave' and c.mid==0x2FE and below and below.mid==0x306 then
    if T>f0+16.25 then face(emit,uvFor(c.ts,0x2F9) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0+16,T,e) end
    f0=T
-  elseif T>f0+31.75 and n and n.mid then
+  elseif T>f0+31.75 and n and n.mid and (faceLike(n.ts or c.ts,n.mid,c.mass and massStats(c.mass))) then
    face(emit,uvFor(n.ts or c.ts,n.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0+16,f0+32,e);f0=f0+32
   else f0=f0+16 end
   if T>f0+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,T,e) end
@@ -1695,7 +1708,7 @@ function M.append(c,cells,emit,uvFor)
      elseif i==2 then face(emit,fuv,M.SHADE[1],x,z,x,z+16,-1,0,T,h,nil,true)
      elseif i==3 then face(emit,fuv,M.SHADE[4],x+16,z+16,x,z+16,0,1,T,h,nil,true)
      elseif door then
-      face(emit,(not M.DOOR_RECESS and n.mid and uvFor(n.ts or c.ts,n.mid)) or fuv,M.SHADE[3],x,z,x+16,z,0,-1,T,math.min(h,T+16),nil,true)
+      face(emit,(not M.DOOR_RECESS and n.mid and faceLike(n.ts or c.ts,n.mid,c.mass and massStats(c.mass)) and uvFor(n.ts or c.ts,n.mid)) or M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z,x+16,z,0,-1,T,math.min(h,T+16),nil,true)
       if h>T+16.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z,x+16,z,0,-1,T+16,h,nil,true) end
      else face(emit,fuv,M.SHADE[3],x,z,x+16,z,0,-1,T,h,nil,true) end
     end
