@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Emerald server: a few invisible games that stay on; every agent sends its code and a list of places.
+"""Emerald server: ONE invisible game that stays on; every agent sends its code and a list of places.
 
-  tools/em_server.py start [n]     start n workers (default 3); they stay on until `stop`
+  tools/em_server.py start [n]     start the game (default 1); it stays on until `stop`
   tools/em_server.py stop [k]      stop all workers (or worker k)
   tools/em_server.py status        one line per worker, and who waits
   tools/em_server.py job --agent A --tree before|after|<abs src folder> [--mark PATTERN]   (jobs on stdin)
@@ -16,8 +16,9 @@ of that folder on top (lib/, data/, wilds/, models/).
 
 How it works: a worker is a game of tools/qa_power.sh with its own profile. A job locks a free worker, copies the files
 that differ into that profile and sends {swap=...}: the running game takes all mod code fresh from disk (no restart).
-Files with hooks or settings (KEEP_MODULES in the driver), mod/wilds and mod/models still need a restart of that worker;
-this happens by itself. The same code at the same place gives the stored picture, without a game.
+Files with hooks or settings (KEEP_MODULES in the driver), mod/wilds and mod/models get a fresh Lua state in the SAME process
+and window ({restart=true}): the app is never launched again. While the server is on, tools/qa_*tryp.sh and qa_live.sh refuse
+to start a second game (QA_OWN_GAME=1 overrules that). The same code at the same place gives the stored picture, without a game.
 """
 import fcntl, hashlib, json, os, shutil, subprocess, sys, time
 
@@ -30,8 +31,9 @@ PARTS = ('lib', 'data', 'wilds', 'models')
 FIRST_SLOT = 10          # profile pokemon-love2d-rseqa-p10, p11, ...
 LEASE, LEASE_MAX = 4, 60  # a worker waits 4 s for the next job of the same agent, at most 60 s when others wait
 CHUNK = 12               # pictures per turn
-MAX_RSS = 2600           # MB: restart a worker that grew past this
+MAX_RSS = 3000           # MB: a game that grew past this gets a fresh Lua state (same process)
 CACHE_MAX = 3000
+WARM = "{map='EM_LITTLEROOT_TOWN',x=10,y=10,level=7,yaw=0,wait=150}"  # the fade of the new game ends here
 
 
 def say(*a):
@@ -178,19 +180,34 @@ def boot(k, t):
         shutil.copy2(t[r][0], os.path.join(src, r))
     os.makedirs(src, exist_ok=True)
     env = dict(os.environ, QA_POWER_SLOT=str(FIRST_SLOT + k - 1), QA_SRC=src, EM_IDLE='0', QA_LIMIT='0', EM_TOUR='1',
-               EM_NODARK='1')
+               EM_NODARK='1', EM_SERVER='1')
     log = open(os.path.join(o, 'boot.log'), 'w')
     r = subprocess.run([POWER, 'start', o, ' '.join(over)], env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
                        start_new_session=True)
     log.close()
     if r.returncode != 0 or not running(k):
         raise RuntimeError('worker %d does not start: %s' % (k, read(os.path.join(o, 'boot.log'))[-600:]))
-    send(k, "{map='EM_LITTLEROOT_TOWN',x=10,y=10,level=7,yaw=0,wait=150}")  # the fade of the new game ends here
+    send(k, WARM)
     write(os.path.join(o, 'tree.json'), json.dumps({r: t[r][1] for r in t}))
     pid = read(os.path.join(o, 'game.pid')).strip()
     if pid:
         subprocess.Popen(['caffeinate', '-dimsu', '-w', pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def fresh(k):
+    """All code of the profile fresh from disk in the SAME process and window: no launch."""
+    o = wdir(k)
+    send(k, '{restart=true}')
+    t0 = time.time()
+    time.sleep(0.3)
+    while not running(k):
+        if not alive(read(os.path.join(o, 'live.pid')).strip()):
+            raise RuntimeError('the game stopped during a fresh start')
+        if time.time() - t0 > 240:
+            raise RuntimeError('no fresh start in 240 s')
+        time.sleep(0.05)
+    send(k, WARM)
 
 
 def sync(k, t):
@@ -222,8 +239,9 @@ def sync(k, t):
     if res[0] != 'ok':
         raise ValueError(res[0])
     if 'reload_action=hot' not in res:
-        boot(k, t)
-        return 'restart (%s)' % next((x[7:] for x in res if x.startswith('reason=')), '?')
+        fresh(k)
+        write(os.path.join(o, 'tree.json'), json.dumps({r: t[r][1] for r in t}))
+        return 'fresh state (%s)' % next((x[7:] for x in res if x.startswith('reason=')), '?')
     write(os.path.join(o, 'tree.json'), json.dumps({r: t[r][1] for r in t}))
     return 'swap %d files' % len(change + gone)
 
@@ -366,8 +384,9 @@ def run_jobs(agent, spec, jobs, mark=None):
             todo = todo[len(part):]
             log('w%d %s %s: %s %.1fs, %d jobs %.1fs' % (k, agent, os.path.basename(spec), how, t1 - t0, len(part), time.time() - t1))
             if rss(k) > MAX_RSS:
-                log('w%d is large (%d MB): restart at the next job' % (k, rss(k)))
-                subprocess.run([POWER, 'stop', wdir(k)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                mb = rss(k)
+                fresh(k)
+                log('w%d was large (%d MB): fresh state, now %d MB' % (k, mb, rss(k)))
         except ValueError as e:  # the code of the agent does not load
             log('w%d %s: %s' % (k, agent, str(e)[:200]))
             for i in todo:
@@ -397,7 +416,7 @@ def main(a):
     os.makedirs(S, exist_ok=True)
     cmd = a[0] if a else ''
     if cmd == 'start':
-        n = int(a[1]) if len(a) > 1 else 3
+        n = int(a[1]) if len(a) > 1 else 1
         t = tree('before', Hashes())
         for k in range(1, n + 1):
             os.makedirs(wdir(k), exist_ok=True)

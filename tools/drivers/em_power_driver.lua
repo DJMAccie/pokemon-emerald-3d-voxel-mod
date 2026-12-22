@@ -837,12 +837,16 @@ return function(game)
   return luaKB, rssKB
  end
 
- local doQuit = false
+ local doQuit, doRestart = false, false
  local runCmd
  runCmd = function(cmd)
   if type(cmd) ~= 'table' then error('command must return a table') end
   if cmd.quit then
    doQuit = true
+   return {}
+  end
+  if cmd.restart then -- all code fresh, also hooks, mod/wilds and mod/models: a new Lua state in the SAME process and window
+   doQuit, doRestart = true, true
    return {}
   end
   if cmd.status then
@@ -1146,6 +1150,11 @@ return function(game)
 
  if shotCanvas then shotCanvas:release(); shotCanvas = nil end
  os.remove(readyPath)
+ if doRestart then
+  print('[EM POWER] restart in the same process')
+  love.event.quit('restart')
+  return
+ end
  writeFileAtomic(exitPath, exitReason .. '\n')
  print('[EM POWER] exit ' .. exitReason)
  print('[EM QA] done')

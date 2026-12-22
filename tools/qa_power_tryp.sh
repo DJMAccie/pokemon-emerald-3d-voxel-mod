@@ -18,6 +18,10 @@
 #      even during the first frames before the Lua driver runs.
 #   6. Preserves existing $OUT/*.png when restarting (QA_POWER_KEEP_PNG=1).
 set -u
+# One game for all: while the Emerald server is on (tools/em_server.py) nothing else starts a game.
+if [ -z "${EM_SERVER:-}" ] && [ -z "${QA_OWN_GAME:-}" ] && ls "$(cd "$(dirname "$0")/.." && pwd)"/scratch/server/w*/worker >/dev/null 2>&1; then
+  echo "refused: the Emerald server is on. Use scratch/snapA/live.sh or tools/em_server.py job (no launch)." >&2; exit 3
+fi
 FILES=$1; OUT=$2; CASES=$3; LEVEL=${4:-4}; YAW=${5:-0}; WAIT=${6:-60}
 LOCK=/tmp/emerald-qa.lock
 PLOCK=/tmp/emerald-qa.power${QA_POWER_SLOT:+.$QA_POWER_SLOT}.lock  # one lock per QA_POWER_SLOT: more slots = more games

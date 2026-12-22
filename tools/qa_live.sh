@@ -16,6 +16,10 @@
 #   - shot auto-starts a live game if none is running for <outdir>.
 #   - reload restarts the game with the new files (in-process reload is unsafe).
 set -u
+# One game for all: while the Emerald server is on (tools/em_server.py) nothing else starts a game.
+if [ -z "${EM_SERVER:-}" ] && [ -z "${QA_OWN_GAME:-}" ] && ls "$(cd "$(dirname "$0")/.." && pwd)"/scratch/server/w*/worker >/dev/null 2>&1; then
+  echo "refused: the Emerald server is on. Use scratch/snapA/live.sh or tools/em_server.py job (no launch)." >&2; exit 3
+fi
 
 E="$(cd "$(dirname "$0")/.." && pwd)"
 DRIVER="$E/tools/drivers/em_live_driver.lua"
