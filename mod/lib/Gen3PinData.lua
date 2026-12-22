@@ -1,6 +1,8 @@
 -- Height pins for the current layout, including changes made by map scripts.
 local V=...
 local M={}
+local Budget=V.require and V.require('BuildBudget') or {}
+local tick,check=Budget.tick or function()end,Budget.check or function()end
 -- A map with a drawn height map: one pin per flat area, every floor cell set (cells), ramp arrows per cell (arrows).
 local HM
 local function heightmap(id,layout)
@@ -8,7 +10,7 @@ local function heightmap(id,layout)
  local src=HM[id];if not src then return nil end
  local W,hgt,order,arrows,falls,objects=src[1],{},{},{},{},{}
  local i=0
- for tok in src[3]:gmatch('%S+')do
+ for tok in src[3]:gmatch('%S+')do tick()
   local k=(i%W)..':'..math.floor(i/W);i=i+1
   local object=tok:match('^o(%-?[%d.]+)$')
   local n=tonumber(object or tok)
@@ -26,7 +28,7 @@ local function heightmap(id,layout)
  if layout then V.require('Gen3CliffLines').level(W,src[2],arrows,hgt,objects,layout) end
  -- A straight cliff cell between two cells of its own line that agree, with one edge like theirs and a lower rise, is a notch: it takes theirs.
  local function same(a,b,dir)return a and b and a.lo==b.lo and a.hi==b.hi and not (a.stairs or b.stairs) and a.dir:find(dir,1,true) and b.dir:find(dir,1,true) end
- for k,a in pairs(arrows)do if #a.dir==1 and not a.stairs then
+ for k,a in pairs(arrows)do tick() if #a.dir==1 and not a.stairs then
   local x,y=k:match('^(%d+):(%d+)$');local dx=(a.dir=='N' or a.dir=='S') and 1 or 0
   local p,q=arrows[(x-dx)..':'..(y-1+dx)],arrows[(x+dx)..':'..(y+1-dx)]
   if same(p,q,a.dir) and (a.lo==p.lo)~=(a.hi==p.hi) and a.hi-a.lo<p.hi-p.lo then a.lo,a.hi=p.lo,p.hi end
@@ -36,7 +38,7 @@ local function heightmap(id,layout)
  -- its own and for a ridge with a face on both sides.
  for _=1,2 do
  local peaks,seen={},{}
- for k,a in pairs(arrows)do if not seen[k] and not a.stairs then
+ for k,a in pairs(arrows)do tick() if not seen[k] and not a.stairs then
   local group,inside,sides,ways,top,n,cliff,same={k},{[k]=true},{},{},nil,0,0,0
   for _,q in ipairs(group)do
    seen[q]=true
@@ -75,7 +77,7 @@ local function heightmap(id,layout)
  end
  -- Where a south cliff jumps one row, the drawing gives half the height to each of the two corner cells: a notch with
  -- a floor in the face. The upper one is an inner corner, the lower one an outer corner, both of the full height.
- for k,u in pairs(arrows)do
+ for k,u in pairs(arrows)do tick()
   local x,y=k:match('^(%d+):(%d+)$');local l=arrows[x..':'..(y+1)]
   if l and u.dir=='N' and l.dir=='N' and not u.stairs and not l.stairs and u.lo==l.hi and u.hi-l.lo==1 and u.lo-l.lo==.5 then
    for d,side in pairs({[-1]='NE',[1]='NW'})do
@@ -87,7 +89,7 @@ local function heightmap(id,layout)
   end
  end
  local pins,cells={},{}
- for _,k in ipairs(order)do
+ for _,k in ipairs(order)do tick()
   if hgt[k] and not cells[k] then
    local h=hgt[k];local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
    pins[#pins+1]={x,y,h};local zi=#pins;cells[k]=zi
@@ -132,9 +134,9 @@ local function islandCorners(p,l)
    local q=corner[m] or (corner==NORTH and l.pair=='general__mossdeep' and MOSSDEEP[m])
    if q and fits(x,y,q,lo+1) then found[k]={dir=q[2],inner=false,lo=lo,hi=lo+1} end
   end
-  for k,zi in pairs(p.cells)do try(k,p[zi][3]) end
+  for k,zi in pairs(p.cells)do tick() try(k,p[zi][3]) end
   -- (a corner drawn as a part of one course is the whole round corner too)
-  for k,a in pairs(p.arrows)do if a.hi<1 then try(k,0) end end
+  for k,a in pairs(p.arrows)do tick() if a.hi<1 then try(k,0) end end
   for k,a in pairs(found)do p.arrows[k]=a;p.cells[k]=nil;p.objects[k]=nil end
  end
  pass(NORTH,function(x,y,q,hi)
@@ -151,14 +153,14 @@ local LEDGE={[0x06B]=true,[0x06D]=true,[0x07B]=true,[0x07D]=true,[0x074]=true,[0
 local function ledgeCorners(p,l)
  local function mid(x,y)local c=p.objects[x..':'..y] and l:cellAt(x,y);return c and c.mid end
  local rock,flat={},{}
- for k in pairs(p.objects)do
+ for k in pairs(p.objects)do tick()
   local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
   local m=mid(x,y)
   if m==0x06B and mid(x+1,y)==0x06D and mid(x,y+1)==0x07B and mid(x+1,y+1)==0x07D then
    for _,q in ipairs({k,(x+1)..':'..y,x..':'..(y+1),(x+1)..':'..(y+1)})do rock[q]=true end
   elseif LEDGE[m] or (m==0x07C and LEDGE[mid(x+1,y)]) then flat[k]=true end
  end
- for k in pairs(flat)do if not rock[k] then p.objects[k]=nil end end
+ for k in pairs(flat)do tick() if not rock[k] then p.objects[k]=nil end end
 end
 -- A one-wide ridge ends in a round nose: 0x07B and 0x07D together under its two flanks. The drawing holds some of
 -- those four one course too low or as a straight slope, so the end was a loose lump with a cut foot.
@@ -166,7 +168,7 @@ local function ridgeNoses(p,l)
  local function mid(x,y)local c=l:cellAt(x,y);return c and c.mid end
  local function top(x,y)local k=x..':'..y;local a=p.arrows[k];return a and a.hi or p.cells[k] and p[p.cells[k]][3] end
  local noses={}
- for k in pairs(p.arrows)do
+ for k in pairs(p.arrows)do tick()
   local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
   if mid(x,y)==0x07B and mid(x+1,y)==0x07D and p.arrows[(x+1)..':'..y] then
    local w,e=mid(x,y-1),mid(x+1,y-1)
@@ -177,7 +179,7 @@ local function ridgeNoses(p,l)
    end
   end
  end
- for _,n in ipairs(noses)do
+ for _,n in ipairs(noses)do tick()
   local x,y,hi=n[1],n[2],n[4]
   p.arrows[x..':'..y]={dir='NE',inner=false,lo=hi-1,hi=hi}
   p.arrows[(x+1)..':'..y]={dir='NW',inner=false,lo=hi-1,hi=hi}
@@ -201,7 +203,7 @@ M.BOULDERS={
 local AWAY={{0,-1,'N','S'},{1,-1,'N','S'},{-1,0,'W','E'},{-1,1,'W','E'},{2,0,'E','W'},{2,1,'E','W'},{0,2,'S','N'},{1,2,'S','N'}}
 local function boulders(p,l)
  local function mid(x,y)local c=l:cellAt(x,y);return c and c.mid end
- for y=0,p.h-2 do for x=0,p.w-2 do for _,b in ipairs(M.BOULDERS)do
+ for y=0,p.h-2 do tick() for x=0,p.w-2 do for _,b in ipairs(M.BOULDERS)do
   if mid(x,y)==b[1] and (not b.pair or b.pair==l.pair) and mid(x+1,y)==b[2] and mid(x,y+1)==b[3] and mid(x+1,y+1)==b[4]
    and not (p.objects[x..':'..y] and p.objects[(x+1)..':'..(y+1)]) then
    local count,floor,most,old={},nil,0,-9
@@ -229,13 +231,13 @@ end
 local function sunkTops(p)
  local up={}
  local function flank(x,y,dir)local a=p.arrows[x..':'..y];return a and not a.inner and not a.stairs and a.dir:find(dir,1,true) and a end
- for k,e in pairs(p.arrows)do if e.dir=='E' or e.dir=='NE' then
+ for k,e in pairs(p.arrows)do tick() if e.dir=='E' or e.dir=='NE' then
   local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x)+1,tonumber(y)
   local a,w=p.arrows[x..':'..y],flank(x+1,y,'W')
   local h=a and a.dir=='N' and not a.stairs and a.hi or not a and p.cells[x..':'..y] and p[p.cells[x..':'..y]][3]
   if flank(x-1,y,'E') and w and (e.dir=='E' or w.dir=='W') and w.lo==e.lo and w.hi==e.hi and h==e.lo and e.hi-e.lo==1 then up[#up+1]={x,y,a,e.hi} end
  end end
- for _,q in ipairs(up)do
+ for _,q in ipairs(up)do tick()
   local x,y,a,hi=q[1],q[2],q[3],q[4]
   if a then a.lo,a.hi=a.lo+1,a.hi+1 else p[#p+1]={x,y,hi};p.cells[x..':'..y]=#p end
  end
@@ -243,7 +245,7 @@ local function sunkTops(p)
 end
 -- The back rim of a sea rock, 0x17B between its corners, is as high as the top in front of it.
 local function seaRims(p,l,up)
- for _,q in ipairs(up)do
+ for _,q in ipairs(up)do tick()
   local x,y=q[1],q[2]-1
   local c=l:cellAt(x,y);local k=x..':'..y
   if c and c.mid==0x17B and p.cells[k] and p[p.cells[k]][3]==q[4]-1 then p[#p+1]={x,y,q[4]};p.cells[k]=#p end
@@ -254,11 +256,17 @@ function M.of(def,fallback)
  local t=swaps[id]
  local c=t and l and l.cellAt and l:cellAt(t.x,t.y)
  id=c and t[c.mid] or id
- if l and tonumber(def.mapType)==4 and not rawget(M.MAPS,id) then M.MAPS[id]=heightmap(id,l) end
- local p=M.MAPS[id]
+ -- A map no one has read yet is finished before others see it: this work may be spread over frames.
+ local p=rawget(M.MAPS,id) or heightmap(id,l and tonumber(def.mapType)==4 and l or nil)
  if p and not p.cornersDone and l and l.cellAt then
+  if (l.pair or ''):find('^general__') then
+   check();seaRims(p,l,sunkTops(p));check();islandCorners(p,l);check();ledgeCorners(p,l);check();ridgeNoses(p,l);check();boulders(p,l)
+  end
   p.cornersDone=true
-  if (l.pair or ''):find('^general__') then seaRims(p,l,sunkTops(p));islandCorners(p,l);ledgeCorners(p,l);ridgeNoses(p,l);boulders(p,l) end
+ end
+ if p then
+  local old=rawget(M.MAPS,id)
+  if old and old.cornersDone then p=old else M.MAPS[id]=p end
  end
  return p
 end

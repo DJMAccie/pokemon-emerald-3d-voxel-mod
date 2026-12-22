@@ -51,7 +51,7 @@ local function joined(rects,cells,x0,z0,x1,z1)
  for _,b in ipairs(rects)do if not on[b] then b[5]='sea' end end
 end
 -- quads {x0,z0,x1,z1,kind} in scene cells of all that lies outside x0..x1,z0..z1 (cells, last one included)
-function M.rects(cells,maps,id,x0,z0,x1,z1)
+function M.rects(cells,maps,id,x0,z0,x1,z1,covered)
  local G=V.require('Gen3FlyGround');local F=G.fill();if not F then return end
  local origins=G.origins(maps);local o=origins[id];if not o or o.overlay then return end
  x1,z1=x1+1,z1+1
@@ -61,13 +61,13 @@ function M.rects(cells,maps,id,x0,z0,x1,z1)
   if not e.overlay then
    local w,h=sizeOf(e);local x,z=e.ox-o.ox,e.oy-o.oy
    if x<X1 and z<Z1 and x+w>X0 and z+h>Z0 then
-    lands[#lands+1]={x,z,x+w,z+h,sea=e.def and tonumber(e.def.mapType)==M.OCEAN,def=e.def}
+    lands[#lands+1]={x,z,x+w,z+h,sea=e.def and tonumber(e.def.mapType)==M.OCEAN,def=e.def,own=covered and covered[mapId]}
    end
   end
  end
  local function kind(x,z)
   for _,l in ipairs(lands)do if x>=l[1] and z>=l[2] and x<l[3] and z<l[4] then
-   return (l.sea or Collision.isSurfable(Collision.behaviorOn(l.def,x-l[1],z-l[2]))) and 'sea' or 'wood'
+   return (l.sea or Collision.isSurfable(Collision.behaviorOn(l.def,x-l[1],z-l[2]))) and 'sea' or l.own and 'map' or 'wood'
   end end
   local _,mid=G.fillAt(F,o.ox+x,o.oy+z)
   return (mid==nil or mid==G.SEA_MID) and 'sea' or mid==0x071 and 'rock' or 'wood'
@@ -111,11 +111,13 @@ function M.rects(cells,maps,id,x0,z0,x1,z1)
  return out
 end
 -- {pair,height,sea and land as {v,i},fog}: fog = the rectangle the picture fades to, wider only on the sides where the sea runs on
-M.BANK=16 -- the far land stands this far above the sea
-function M.build(cells,maps,id,x0,z0,x1,z1,uvFor)
+M.BANK={wood=22,rock=16} -- the far land of the border stands this far above the sea
+M.CROWNS={up=20,inset=5,edge=2,near=12,far=72} -- a wood: a crown on every 2 x 2 cells along its edges and close to the window
+function M.build(cells,maps,id,x0,z0,x1,z1,uvFor,near)
  local s=rim(cells,x0,z0,x1,z1);if not s then return end
- local tile={sea=uvFor(s.pair,0x170),wood=uvFor(s.pair,0x001),rock=uvFor(s.pair,0x071)};if not tile.sea then return end
- local rects=M.rects(cells,maps,id,x0,z0,x1,z1);if not rects then return end
+ local tile={sea=uvFor(s.pair,0x170),wood=uvFor(s.pair,0x1D4) or uvFor(s.pair,0x001),rock=uvFor(s.pair,0x071)};if not tile.sea then return end
+ local list=near and near(s.base);local covered={};for _,m in ipairs(list or {})do covered[m.id]=true end
+ local rects=M.rects(cells,maps,id,x0,z0,x1,z1,covered);if not rects then return end
  local sea,land={v={},i={}},{v={},i={}};local y=s.base+.05
  local side={0,0,0,0} -- the cells of open sea along west, north, east and south
  local function quad(m,uv,light,...)
@@ -126,18 +128,33 @@ function M.build(cells,maps,id,x0,z0,x1,z1,uvFor)
  end
  for _,r in ipairs(rects)do
   local ax,az,bx,bz=r[1],r[2],r[3],r[4]
-  if r[5]=='sea' then
+  if r[5]=='sea' or r[5]=='map' then -- the land of a map stands on this sea as its own body (Gen3FarLand)
    quad(sea,tile.sea,1,{ax,y,az},{bx,y,az},{bx,y,bz},{ax,y,bz})
-   local dz=max(0,min(bz,z1+1)-max(az,z0));local dx=max(0,min(bx,x1+1)-max(ax,x0))
+   local open=r[5]=='sea' and 1 or 0
+   local dz=open*max(0,min(bz,z1+1)-max(az,z0));local dx=open*max(0,min(bx,x1+1)-max(ax,x0))
    if bx==x0 then side[1]=side[1]+dz end
    if bz==z0 then side[2]=side[2]+dx end
    if ax==x1+1 then side[3]=side[3]+dz end
    if az==z1+1 then side[4]=side[4]+dx end
   else
-   local uv=tile[r[5]] or tile.sea;local h,l=y+M.BANK,r[5]=='wood' and .8 or 1
+   local uv=tile[r[5]] or tile.sea;local h,l=y+(M.BANK[r[5]] or 16),r[5]=='wood' and .8 or 1
    quad(land,uv,l,{ax,h,az},{bx,h,az},{bx,h,bz},{ax,h,bz})
    for n,p in ipairs({{ax,bz,bx,bz},{bx,az,ax,az},{ax,az,ax,bz},{bx,bz,bx,az}})do
     quad(land,uv,l*(n<3 and .6 or .7),{p[1],h,p[2]},{p[3],h,p[4]},{p[3],y,p[4]},{p[1],y,p[2]})
+   end
+   if r[5]=='wood' then
+    local C=M.CROWNS;local n=C.inset/16
+    for cz=max(az,z0-C.far),min(bz,z1+1+C.far)-2,2 do for cx=max(ax,x0-C.far),min(bx,x1+1+C.far)-2,2 do
+     local edge=min(cx-ax,bx-cx-2,cz-az,bz-cz-2)<C.edge
+     if edge or max(x0-cx-2,cx-x1-1,z0-cz-2,cz-z1-1)<C.near then
+      local a,b,c,d=cx+n,cz+n,cx+2-n,cz+2-n
+      local e=(cx*7+cz*13+floor(cx/2)*floor(cz/2)*5)%11/10 -- no two trees alike: height and light
+      local t=h+C.up*(.55+.6*e);local g=.78+.5*((e*7+.3)%1)
+      quad(land,uv,1.15*g,{a,t,b},{c,t,b},{c,t,d},{a,t,d})
+      quad(land,uv,.95*g,{a,t,d},{c,t,d},{c,h,d},{a,h,d});quad(land,uv,.8*g,{c,t,b},{a,t,b},{a,h,b},{c,h,b})
+      quad(land,uv,.87*g,{a,t,b},{a,t,d},{a,h,d},{a,h,b});quad(land,uv,.9*g,{c,t,d},{c,t,b},{c,h,b},{c,h,d})
+     end
+    end end
    end
   end
  end
@@ -148,6 +165,6 @@ function M.build(cells,maps,id,x0,z0,x1,z1,uvFor)
  if side[2]>0 then fog[2]=fog[2]-far*16 end
  if side[3]>0 then fog[3]=fog[3]+far*16 end
  if side[4]>0 then fog[4]=fog[4]+far*16 end
- return {pair=s.pair,height=y,sea=sea,land=#land.i>0 and land or nil,fog=fog,quads=#rects}
+ return {pair=s.pair,height=y,sea=sea,land=#land.i>0 and land or nil,fog=fog,quads=#rects,maps=list}
 end
 return M

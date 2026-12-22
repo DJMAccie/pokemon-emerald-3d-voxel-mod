@@ -2359,7 +2359,8 @@ local function build(req,cache,previous)
   end
  end
  if not replay and not cam.battle and not req.budget and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and not openSky(def) then
-  local far=V.require('Gen3FarSea').build(cells,req.game.data.maps,def.id,x0,z0,x1,z1,function(pair,mid)return groups[pair] and uvFor(groups[pair],mid)end)
+  local far=V.require('Gen3FarSea').build(cells,req.game.data.maps,def.id,x0,z0,x1,z1,function(pair,mid)return groups[pair] and uvFor(groups[pair],mid)end,
+   function(base)return V.require('Gen3FarLand').near(req.game.data.maps,def.id,x0,z0,x1,z1,base)end)
   if far then for _,k in ipairs({'sea','land'})do far[k]=far[k] and R.newMesh(far[k].v,far[k].i)end end
   cache.farSea=far
  end
@@ -3204,6 +3205,10 @@ function M.draw(game,vw,vh,cam)
   Interior.draw(room)
   if built then terrain(R.draw)end
   if farTiles and far.land then R.draw(far.land,farTiles.image)end
+  if farTiles and far.maps and R.fog and R.fog.bounds then
+   if not stream.pending then V.require('Gen3FarLand').work(game,far.maps)end
+   V.require('Gen3FarLand').draw(far.maps,R.fog,fogBounds)
+  end
   if showHorizon then
    local w=V.companion and V.companion.atmosphereSnapshot and V.companion:atmosphereSnapshot()
    V.require('Gen3Horizon').draw(cache,fogBounds,background,cx,cz,w and w.haze and w.haze.density or 0)
@@ -3282,7 +3287,7 @@ function M.blowUp(small,width,height)
  love.graphics.pop()
  return bigCanvas
 end
-function M.invalidate()M.lastFieldCanvas=nil;Legends.release();Boundary.clear();V.require('Gen3Horizon').release();stream:clear();cache={}end
+function M.invalidate()M.lastFieldCanvas=nil;Legends.release();Boundary.clear();V.require('Gen3Horizon').release();V.require('Gen3FarLand').release();stream:clear();cache={}end
 function M.release()
  M.lastFieldCanvas=nil
  -- The debug radius override must not outlive the scene that set it.
@@ -3296,7 +3301,7 @@ function M.release()
  Landmarks.release()
  Legends.release()
  Roof.release();Outdoor.release()
- R.invalidate();Shadow.invalidate();V.require('GlassMask').invalidate();V.require('Gen3Lamp').invalidate();V.require('Gen3Horizon').release()
+ R.invalidate();Shadow.invalidate();V.require('GlassMask').invalidate();V.require('Gen3Lamp').invalidate();V.require('Gen3Horizon').release();V.require('Gen3FarLand').release()
  V.require('Gen3SceneOptions').release()
 end
 return M

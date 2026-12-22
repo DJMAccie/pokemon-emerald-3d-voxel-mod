@@ -53,6 +53,7 @@ local SHADER = [[
   varying vec2 vWorldXZ;
   varying float vHorizonPeak;
   uniform vec4 fogBounds;     // FULL: actual loaded rectangle with scenery margin
+  uniform vec4 farHole;       // far land: the streamed rectangle, where the real cells stand
   uniform float horizonMode;  // 0 off, 1 foreground with horizon, 2 distant horizon
 #ifdef VERTEX
 ]] .. V.require("CanopyBillboard").shader .. [[
@@ -338,6 +339,8 @@ local SHADER = [[
       || vFoliageRay.x > interiorBounds.z-0.03 || vFoliageRay.z > interiorBounds.w-0.03)) discard;
 #ifndef UNLIT_ONLY
     if (lightOn > 0.5) {
+      if (farHole.z > farHole.x && (smoothstep(.58,.92,vFog) > foliageThreshold(sc) || (vWorldXZ.x > farHole.x && vWorldXZ.x < farHole.z
+        && vWorldXZ.y > farHole.y && vWorldXZ.y < farHole.w))) discard;
       if (horizonMode > 1.5) {
         if (vWorldXZ.x > fogBounds.x+24.0 && vWorldXZ.x < fogBounds.z-24.0
           && vWorldXZ.y > fogBounds.y+24.0 && vWorldXZ.y < fogBounds.w-24.0) discard;
@@ -1034,6 +1037,7 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
   local fogMode = fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0
   pcall(sh.send, sh, "fogColor", (fog and fog.color) or { 0, 0, 0 })
   pcall(sh.send, sh, "fogBounds", (fog and fog.bounds) or {0,0,0,0})
+  pcall(sh.send, sh, "farHole", (fog and fog.hole) or {0,0,0,0})
   pcall(sh.send, sh, "fogOrigin", (fog and fog.origin) or {0,0,0})
   pcall(sh.send, sh, "fogInfo", fog and
         { fog.density or 0, fog.start or 0, fog.heightK or 0, fogMode }
@@ -1278,6 +1282,7 @@ function Voxel3D.setFog(fog)
   local fogMode = fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0
   pcall(sh.send, sh, "fogColor", (fog and fog.color) or { 0, 0, 0 })
   pcall(sh.send, sh, "fogBounds", (fog and fog.bounds) or {0,0,0,0})
+  pcall(sh.send, sh, "farHole", (fog and fog.hole) or {0,0,0,0})
   pcall(sh.send, sh, "fogOrigin", (fog and fog.origin) or {0,0,0})
   pcall(sh.send, sh, "fogInfo", fog and
         { fog.density or 0, fog.start or 0, fog.heightK or 0, fogMode }

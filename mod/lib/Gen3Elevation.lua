@@ -116,7 +116,9 @@ function M.field(def)
  local behaviors=require('src.core.game3.scripting.interaction_scripts').behaviors[l.pair]or{}
  local spec=Pairs.resolve(l.pair,require('src.import.gba.versions').TILESET_PAIRS)
  local shapes=V.require('Gen3TileShape')
+ Budget.check()
  local drawn=M.PINS_ON and not M.PIN_SKIP[def.id] and PinData and PinData.of(def)
+ Budget.check()
  if drawn and drawn.cells then
   assert(l.width>=drawn.w and l.width<=drawn.w+1 and l.height>=drawn.h and l.height<=drawn.h+1,'Height-map dimensions disagree with '..def.id)
   local f={width=l.width,height=l.height,cells={},groups={},flights={},conflicts={},classes={},signature=signature}
@@ -168,7 +170,7 @@ function M.field(def)
   -- Cave south-exit light mats sit at the floor height of the warp tile just north of them, not on the border wall top.
   local sExit=M.SOUTH_EXIT[l.pair]
   if sExit then
-   for y=1,l.height-1 do for x=0,l.width-1 do
+   for y=1,l.height-1 do Budget.tick() for x=0,l.width-1 do
     local raw=l:cellAt(x,y)
     if sExit[raw.mid] then
      local c=f.cells[Levels.key(x,y)];local n=f.cells[Levels.key(x,y-1)];local nRaw=l:cellAt(x,y-1)
@@ -182,7 +184,7 @@ function M.field(def)
   local peak=spec.secondary=='fallarbor' and 0x253 or spec.secondary=='lavaridge' and 0x26B
   if peak then
    local right=peak==0x26B and 2 or 1
-   for y=0,l.height-2 do for x=0,l.width-2 do
+   for y=0,l.height-2 do Budget.tick() for x=0,l.width-2 do
     if l:cellAt(x,y).mid==peak and l:cellAt(x+1,y).mid==peak+right and l:cellAt(x,y+1).mid==peak+8 and l:cellAt(x+1,y+1).mid==peak+8+right then
      local a=drawn.arrows[x..':'..y]
      if a then for j=y,y+1 do for i=x,x+1 do
@@ -192,20 +194,20 @@ function M.field(def)
     end
    end end
   end
-  for _,c in pairs(f.cells)do
+  for _,c in pairs(f.cells)do Budget.tick()
    if c.ledgeLow and c.dir and dirs[c.dir] then
     local up=f.cells[Levels.key(c.x+dirs[c.dir][1],c.y+dirs[c.dir][2])]
     if up and up.height<c.height then c.height,c.pin,c.ledgeLow=up.height,up.height,nil end
    end
   end
   -- A jump ledge drawn as a plain number drops to the lower land on its jump side.
-  for _,c in pairs(f.cells)do
+  for _,c in pairs(f.cells)do Budget.tick()
    local j=c.kind=='ledge' and not c.dir and not c.ledgeLow and M.JUMP[c.behavior]
    local n=j and f.cells[Levels.key(c.x+j[1],c.y+j[2])]
    if n and n.height<c.height then c.ledgeLow,c.dir=n.height,j[3] end
   end
   local bend={}
-  for _,c in pairs(f.cells)do
+  for _,c in pairs(f.cells)do Budget.tick()
    if c.kind=='ledge' and not c.dir and not c.ledgeLow and not M.JUMP[c.behavior] then
     local s=f.cells[Levels.key(c.x,c.y+1)]
     for _,d in ipairs({1,-1})do local e=f.cells[Levels.key(c.x+d,c.y)]
@@ -216,7 +218,7 @@ function M.field(def)
   for c,low in pairs(bend)do c.ledgeLow,c.dir=low,'N' end
   -- A shared stair foot meets the highest lip of the jump ledge. Keep the ledge toes at their drawn heights.
   if spec.primary=='general' and spec.secondary=='lavaridge' then
-   for _,c in pairs(f.cells)do
+   for _,c in pairs(f.cells)do Budget.tick()
     if c.step and c.dir=='N' and l:cellAt(c.x,c.y).mid==0x2AF then
      local lip=f.cells[Levels.key(c.x,c.y+1)]
      if lip and lip.ledgeLow and lip.dir=='N' and lip.height==c.low then
@@ -234,7 +236,7 @@ function M.field(def)
   end
   -- A coastal cap marked as water takes the height of the adjoining centre cap.
   if spec.primary=='general' then
-   for y=0,l.height-1 do for x=1,l.width-2 do
+   for y=0,l.height-1 do Budget.tick() for x=1,l.width-2 do
     local mid=l:cellAt(x,y).mid
     if mid==0x15E or mid==0x15F then
      local c=f.cells[Levels.key(x,y)]
