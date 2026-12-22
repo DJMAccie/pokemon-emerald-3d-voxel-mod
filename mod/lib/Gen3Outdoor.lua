@@ -337,6 +337,7 @@ local ledgeSplit=setmetatable({},{__mode='k'})
 local function isGreen(ts,ox,oy,x,y)
  local r,g,b,a=pixel(ts,ox+x,oy+y)
  return a<=.5 or (g>r*1.1 and g>b*1.05) or (r==g and g>.65 and g>b*1.15) -- pale ash grass
+  or (r>.7 and ts.pair=='general__lavaridge') -- pink floor of the red mountain
 end
 local function profile(ts,mid)
  local cache=ledgeSplit[ts];if not cache then cache={};ledgeSplit[ts]=cache end

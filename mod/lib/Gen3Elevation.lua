@@ -106,6 +106,7 @@ M.MARKER_CELLS=4
 local blocked={{[0x30]=true,[0x34]=true,[0x36]=true},{[0x31]=true,[0x35]=true,[0x37]=true},
  {[0x33]=true,[0x36]=true,[0x37]=true},{[0x32]=true,[0x34]=true,[0x35]=true}}
 local opposite={2,1,4,3}
+M.JUMP={[0x38]={1,0,'W'},[0x39]={-1,0,'E'},[0x3B]={0,1,'N'}} -- jump behaviour: step to the landing, rising side
 function M.field(def)
  local l=def and def.midLayout;if not l then return end
  local keys={};for k in pairs(l.overrides or {})do keys[#keys+1]=k end;table.sort(keys)
@@ -196,6 +197,12 @@ function M.field(def)
     local up=f.cells[Levels.key(c.x+dirs[c.dir][1],c.y+dirs[c.dir][2])]
     if up and up.height<c.height then c.height,c.pin,c.ledgeLow=up.height,up.height,nil end
    end
+  end
+  -- A jump ledge drawn as a plain number drops to the lower land on its jump side.
+  for _,c in pairs(f.cells)do
+   local j=c.kind=='ledge' and not c.dir and not c.ledgeLow and M.JUMP[c.behavior]
+   local n=j and f.cells[Levels.key(c.x+j[1],c.y+j[2])]
+   if n and n.height<c.height then c.ledgeLow,c.dir=n.height,j[3] end
   end
   -- A shared stair foot meets the highest lip of the jump ledge. Keep the ledge toes at their drawn heights.
   if spec.primary=='general' and spec.secondary=='lavaridge' then
