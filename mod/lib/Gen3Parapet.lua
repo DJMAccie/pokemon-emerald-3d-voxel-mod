@@ -17,6 +17,8 @@ M.SPEC={
  [0x243]={bars={{0,16}},capL=true,capR=true},
  [0x246]={bars={{0,10}},posts={{10,15,2,16,10,15}}},
  [0x247]={bars={{6,16}},posts={{1,6,2,16,1,6}}},
+ [0x24E]={posts={{10,15,0,16,10,15}}},
+ [0x256]={bars={{15,16}},posts={{10,15,0,6,10,15}},endFace=true}, -- the bar goes on at its foot
  -- Mirrored returns on the east and west terrace edges.
  [0x255]={bars={{0,2}},posts={{2,7,2,16,2,7}},turn=true},
  [0x25F]={posts={{2,7,0,16,2,7}}},
