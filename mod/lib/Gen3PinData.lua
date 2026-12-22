@@ -126,13 +126,15 @@ local function islandCorners(p,l)
  local function top(x,y)local k=x..':'..y;local a=p.arrows[k];return a and a.hi or p.cells[k] and p[p.cells[k]][3] or 0 end
  local function pass(corner,fits)
   local found={}
-  for k,zi in pairs(p.cells)do
+  local function try(k,lo)
    local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
    local m=mid(x,y)
    local q=corner[m] or (corner==NORTH and l.pair=='general__mossdeep' and MOSSDEEP[m])
-   local lo=p[zi][3]
    if q and fits(x,y,q,lo+1) then found[k]={dir=q[2],inner=false,lo=lo,hi=lo+1} end
   end
+  for k,zi in pairs(p.cells)do try(k,p[zi][3]) end
+  -- (a corner drawn as a part of one course is the whole round corner too)
+  for k,a in pairs(p.arrows)do if a.hi<1 then try(k,0) end end
   for k,a in pairs(found)do p.arrows[k]=a;p.cells[k]=nil;p.objects[k]=nil end
  end
  pass(NORTH,function(x,y,q,hi)
@@ -158,6 +160,32 @@ local function ledgeCorners(p,l)
  end
  for k in pairs(flat)do if not rock[k] then p.objects[k]=nil end end
 end
+-- A one-wide ridge ends in a round nose: 0x07B and 0x07D together under its two flanks. The drawing holds some of
+-- those four one course too low or as a straight slope, so the end was a loose lump with a cut foot.
+local function ridgeNoses(p,l)
+ local function mid(x,y)local c=l:cellAt(x,y);return c and c.mid end
+ local function top(x,y)local k=x..':'..y;local a=p.arrows[k];return a and a.hi or p.cells[k] and p[p.cells[k]][3] end
+ local noses={}
+ for k in pairs(p.arrows)do
+  local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
+  if mid(x,y)==0x07B and mid(x+1,y)==0x07D and p.arrows[(x+1)..':'..y] then
+   local w,e=mid(x,y-1),mid(x+1,y-1)
+   local a,b=p.arrows[x..':'..(y-1)],p.arrows[(x+1)..':'..(y-1)]
+   if (w==0x073 or w==0x089) and e==0x075 and a and b and (a.dir=='E' or a.dir=='SE' or a.dir=='NE') and b.dir=='W' then
+    local hi=math.max(a.hi,b.hi)
+    if hi%1==0 and a.hi>=hi-1 and a.hi%1==0 and b.hi%1==0 and top(x,y+1)==hi-1 and top(x+1,y+1)==hi-1 then noses[#noses+1]={x,y,w,hi} end
+   end
+  end
+ end
+ for _,n in ipairs(noses)do
+  local x,y,hi=n[1],n[2],n[4]
+  p.arrows[x..':'..y]={dir='NE',inner=false,lo=hi-1,hi=hi}
+  p.arrows[(x+1)..':'..y]={dir='NW',inner=false,lo=hi-1,hi=hi}
+  p.arrows[(x+1)..':'..(y-1)]={dir='W',inner=false,lo=hi-1,hi=hi}
+  if n[3]==0x073 then p.arrows[x..':'..(y-1)]={dir='E',inner=false,lo=hi-1,hi=hi} end
+ end
+ return noses
+end
 function M.of(def,fallback)
  local id,l=def.id or fallback,def.midLayout
  local t=swaps[id]
@@ -167,7 +195,7 @@ function M.of(def,fallback)
  local p=M.MAPS[id]
  if p and not p.cornersDone and l and l.cellAt then
   p.cornersDone=true
-  if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l) end
+  if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l);ridgeNoses(p,l) end
  end
  return p
 end
