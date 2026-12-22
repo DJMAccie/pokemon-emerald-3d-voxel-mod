@@ -258,6 +258,18 @@ local function tone(ts,mid)
  t[mid]={green/math.max(n,1),blue/math.max(n,1)}
  return t[mid][1],t[mid][2]
 end
+-- The green share of an object's own pixels, without the ground round it: a grass corner with a rock rim is no tree.
+local function leafInk(ts,o)
+ local green,n=0,0
+ for c,mask in pairs(o.masks)do
+  local ox,oy=origin(ts,c.mid)
+  for i in pairs(mask)do
+   local r,g,b=pixel(ts,ox+i%16,oy+math.floor(i/16));n=n+1
+   if g>r*1.1 and g>b*1.05 then green=green+1 end
+  end
+ end
+ return green/math.max(n,1)
+end
 local function flood(set,start,same)
  local list,stack={}, {start};local seen={[start]=true}
  while #stack>0 do
@@ -400,6 +412,7 @@ function M.prepare(cells,outdoor)
     local mask,n=M.cut(ts,c.mid,o.grounds,nil,byColour);o.masks[c]=mask;ink=ink+(n or 0)
    end
    if ink<M.MIN_INK*256*#list then return end
+   if opts.leaf and leafInk(ts,o)<M.GROVE then return end
    o.grove=opts.grove
    o.ink=ink/(256*#list)
   end
@@ -524,7 +537,7 @@ function M.prepare(cells,outdoor)
   if small and not built and not sea and start.ts and start.ts.imageData then
    local f=0
    for _,c in ipairs(list)do f=f+tone(c.ts,c.mid) end
-   if f/#list>=M.GROVE then built=build(list,nil,{grove=true}) end
+   if f/#list>=M.GROVE then built=build(list,nil,{grove=true,leaf=true}) end
   end
   if not built then
    for _,c in ipairs(list)do if c.shape.seaRock then
