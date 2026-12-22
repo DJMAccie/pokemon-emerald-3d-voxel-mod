@@ -77,10 +77,25 @@ function M.secretRock(c)return c.primary=='secret_base' and c.collision==7 and S
 -- The boulder (a round bush in the tree and shrub bases): one low dome on the floor, its picture laid over it as seen from the front.
 local SECRET_MOUND={[0x20E]=true,[0x214]=true}
 function M.secretMound(c)return c.primary=='secret_base' and SECRET_MOUND[c.mid] and c.ts and c.ts.midToSlot[c.mid] and not c.prop and true or false end
+-- The boulder can be walked on, and the owner of the base stands on it: centre and floor of each one in the scene.
+function M.mounds(cells)
+ local list
+ for _,c in pairs(cells)do
+  if c.primary=='secret_base' and M.secretMound(c) then list=list or {};list[#list+1]={c.cx*16+8,c.cy*16+8} end
+ end
+ return list
+end
+-- How far (0..1) an actor with its middle at x,z has climbed a boulder.
+function M.climb(list,x,z)
+ local t=0
+ for _,m in ipairs(list)do t=math.max(t,1-math.sqrt((x-m[1])^2+(z-m[2])^2)/14) end
+ return t*t*(3-2*t)
+end
+M.MOUND=8
 function M.mound(c,emit,uvFor)
  local uv=uvFor(c.ts,c.mid);if not uv then return end
  local x,z,T=c.cx*16+8,c.cy*16+8.5,c.base or 0
- local rings={{0,8},{.4,7.4},{.72,5.7},{.92,3.2},{1,0}} -- share of the radius, height
+ local rings={{0,M.MOUND},{.4,7.4},{.72,5.7},{.92,3.2},{1,0}} -- share of the radius, height
  local N=16
  local function point(k,i)
   local a=i/N*2*math.pi;local s,q=rings[k][1],rings[k][1]*.9+.1*(1-rings[k][2]/8)

@@ -580,7 +580,7 @@ local function build(req,cache,previous)
  if firstArea then sig=sig..';first' end
  if previous and previous.signature==sig then return previous end
  Budget.check();Reef.join(cells)
- cache.signature=sig;cache.parts={};cache.cells=cells
+ cache.signature=sig;cache.parts={};cache.cells=cells;cache.mounds=V.require('Gen3Blocks').mounds(cells)
  local treeGroups={}
  mark('cells')
  if CROWN.edges then
@@ -2704,6 +2704,10 @@ local function standing(x,z,deep,elevation)
  local setBack=(M.sceneDef and Decks.MAPS[M.sceneDef.id or '']) and floor or 0
  local contact=cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]
  if contact and contact.prop then floor=contact.prop.groundHeight or floor end
+ if cache.mounds then -- on a boulder: up to its top, a sprite with its feet over the middle
+  local Blocks=V.require('Gen3Blocks');local up=Blocks.climb(cache.mounds,x+8,z+8)
+  floor=floor+Blocks.MOUND*up;setBack=setBack-(deep-8)*up
+ end
  return floor+Furniture.flightHeight(cache.cells,x+8,z+8),setBack
 end
 local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
