@@ -1002,7 +1002,9 @@ function M.ground(mass,cells,cell)
  return mass.groundMid or nil,mass.groundWater
 end
 
-function M.usable(mass,cells)
+local DOOR={[0x60]=true,[0x69]=true,[0x6E]=true,[0x6F]=true,[0x8D]=true}
+function M.usable(mass,cells,cell)
+ if cell and DOOR[cell.behavior or -1] then return true end -- append draws a cave threshold flat, also in low rock
  if V.require('Gen3Rock').handles(mass,cells) then return true end
  local cols=build(mass,cells)
  if cols and mass.boulder and #mass.domes>0 then return true end -- a boulder is its dome: it has no wall columns to be tall enough
@@ -1175,7 +1177,6 @@ local function emitMass(mass,emit,uvOf,cell)
  return true
 end
 -- a doorway in rock is never rock: its own dark tile flat on the ground, so the player walks into it
-local DOOR={[0x60]=true,[0x69]=true,[0x6E]=true,[0x6F]=true,[0x8D]=true}
 local function door(emit,uvFor,c)
  local g=uvFor(c.ts,c.mid)
  if not g then return end

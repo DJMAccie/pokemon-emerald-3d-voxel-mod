@@ -994,7 +994,7 @@ local function build(req,cache,previous)
   -- already shows that picture, so the rock is drawn with its bottom layer only.
   local underRoof=c.bldModel and (c.mass or shape.kind=='cliff' or shape.kind=='rock') and #b.v
   local column=c.column
-  if c.mass and not c.blocks and not c.blocksSkip and not c.stageHidden and Mass.usable(c.mass,cells) then
+  if c.mass and not c.blocks and not c.blocksSkip and not c.stageHidden and Mass.usable(c.mass,cells,c) then
    local first=#b.v+1
    Mass.append(c.mass,cells,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor,c)
    if c.mass.boulder and #b.v>=first then b.roundV[#b.roundV+1]={c.cx,c.cy,first,#b.v} end -- a round rock, see Gen3CamClear
@@ -1551,7 +1551,7 @@ local function build(req,cache,previous)
    end
   elseif shape.kind=='cliff' then
    M.cliffCount=M.cliffCount+1
-   if c.mass and Mass.usable(c.mass,cells) then
+   if c.mass and Mass.usable(c.mass,cells,c) then
     local g,wet=Mass.ground(c.mass,cells,c)
     local seaUnder,level=false,false
     g=g or shape.ground
@@ -1650,7 +1650,7 @@ local function build(req,cache,previous)
      if n and n.shape and n.shape.kind=='water' and n.ts==ts then wmid,wbase=n.mid,n.base or 0;break end end
     if wmid then plane(b.wv,b.wi,x,z,uvFor(ts,wmid) or uv,wbase+.05) end
    end
-   if c.mass and Mass.usable(c.mass,cells) then
+   if c.mass and Mass.usable(c.mass,cells,c) then
    else
     Terrain.append(cells,c,function(v,t,shade)quad(b.v,b.i,v,t,shade)end,uvFor)
    end
