@@ -766,6 +766,13 @@ function M.grassTop(ts,mid)
  end
  return v
 end
+-- The north edge of a walkable rock top shows the sand or water behind it. Where that lies lower, the top is plain rock to its rim.
+M.RIM={[0x081]=0x071,[0x173]=0x071,[0x17B]=0x071,[0x191]=0x071}
+function M.rimTop(c,cells)
+ local m=c.primary=='general' and M.RIM[c.mid]
+ local n=m and cells[key(c.cx,c.cy-1)]
+ return n and (n.base or 0)<(c.base or 0)-4 and m or nil
+end
 -- Terrain beside the rock belongs on the floor, not repeated down its wall.
 M.BLUE_COL=.6
 M.CROP_MAX=6

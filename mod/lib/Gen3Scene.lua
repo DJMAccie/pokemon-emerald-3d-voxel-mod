@@ -1981,7 +1981,7 @@ local function build(req,cache,previous)
    elseif not flight then
     local drop=V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
     if drop then b.skipOver[#b.skipOver+1]=#b.v end
-    plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or (shape.exitRock and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor,true)) or uv,drop or nil) end
+    plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uvFor(ts,V.require('Gen3Blocks').rimTop(c,cells)) or (shape.exitRock and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor,true)) or uv,drop or nil) end
    if c.floorDetail and not c.stageHidden then Reef.appendDetail(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end) end
    if shape.underWater then plane(b.wv,b.wi,x,z,uvFor(ts,shape.underWater) or uv,.05+(c.riverLevel or 0)-(c.base or 0)) end
   end
