@@ -718,8 +718,10 @@ M.PANEL={general__cave={[0x232]=true,[0x234]=true,[0x235]=true,[0x237]=true}}
 for dry,t in pairs(DRY)do for _,m in ipairs(t)do M.DRY_FACE[m]=dry end end
 for m,dry in pairs({[0x31F]=0x322,[0x34D]=0x322,[0x326]=0x320,[0x348]=0x320,[0x34E]=0x320})do M.DRY_FACE[m]=dry end -- wall tiles with crystals: the stones come from Gen3Crystal
 for m,dry in pairs({[0x31F]=0x322,[0x34D]=0x322,[0x326]=0x320,[0x348]=0x320,[0x34E]=0x320})do M.DRY_FACE[m]=dry end -- wall tiles with crystals: the stones come from Gen3Crystal
+local MAT={[0x28B]=true,[0x28C]=true,[0x284]=true} -- a light mat on top of a high wall is not the picture of that wall
 local function rawFaceMid(c,cells)
  local Rock=V.require('Gen3Rock')
+ if MAT[c.mid] and c.pair=='general__cave' then return 0x219 end
  local forced=Rock.FACE_TILE[Rock.mapId or '']
  if forced and c.ts.midToSlot[forced] then return forced end
  local _,own=navelRock(c)
