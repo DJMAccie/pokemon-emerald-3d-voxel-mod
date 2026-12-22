@@ -1443,6 +1443,10 @@ local function build(req,cache,previous)
   elseif c.primary=='secret_base' and V.require('Gen3Blocks').secretMound(c) then
    plane(b.v,b.i,x,z,uvFor(ts,0x20A) or uv,c.base or 0)
    V.require('Gen3Blocks').mound(c,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)
+  elseif c.primary=='secret_base' and V.require('Gen3Blocks').secretPit(c) then
+   V.require('Gen3Blocks').pit(c,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)
+  elseif c.primary=='secret_base' and V.require('Gen3Blocks').secretPit(c) then
+   V.require('Gen3Blocks').pit(c,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)
   elseif (shape.kind=='caveWall' or shape.kind=='rock') and c.blocks then
    M.cliffCount=M.cliffCount+1
    V.require('Gen3Blocks').append(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor)

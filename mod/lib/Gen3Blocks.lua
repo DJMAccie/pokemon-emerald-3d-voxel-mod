@@ -112,6 +112,41 @@ function M.mound(c,emit,uvFor)
   emit({a,d,e,b},{ta,td,te,tb},({1,.98,.94,.88})[k])
  end end
 end
+-- The pit of two cells in some bases: the dark pixels of its own picture lie PIT units deep, the ragged floor edge stays up.
+M.PIT=10
+local SECRET_PIT={[0x222]=true,[0x223]=true}
+function M.secretPit(c)return c.primary=='secret_base' and SECRET_PIT[c.mid] and c.ts and c.ts.imageData and c.ts.midToSlot[c.mid] and true or false end
+local function pitDark(c,px,py) -- outside this cell: only the other half of the pit is dark
+ local ts,slot=c.ts,c.ts.midToSlot[c.mid]
+ if px<0 or px>15 then return false end
+ if py<0 or py>15 then return (c.mid==0x222 and py>15) or (c.mid==0x223 and py<0) end
+ local r,g,b=ts.imageData:getPixel(slot%ts.cols*16+px,math.floor(slot/ts.cols)*16+py)
+ return math.max(r,g,b)<.42 and math.max(r,g,b)-math.min(r,g,b)<.06
+end
+function M.pit(c,emit,uvFor)
+ local uv=uvFor(c.ts,c.mid);if not uv then return end
+ local x,z,T=c.cx*16,c.cy*16,c.base or 0;local B=T-M.PIT
+ local function at(u,v)return {uv[1][1]+(uv[2][1]-uv[1][1])*u/16,uv[1][2]+(uv[3][2]-uv[1][2])*v/16} end
+ for py=0,15 do
+  local a=0
+  while a<16 do
+   local dark=pitDark(c,a,py);local e=a+1
+   while e<16 and pitDark(c,e,py)==dark do e=e+1 end
+   local y=dark and B or T
+   emit({{x+a,y,z+py},{x+e,y,z+py},{x+e,y,z+py+1},{x+a,y,z+py+1}},{at(a,py),at(e,py),at(e,py+1),at(a,py+1)},dark and .7 or 1)
+   if dark then
+    local function side(ax,az,bx,bz,shade)local t=at(a+.5,py+.5);emit({{ax,B,az},{bx,B,bz},{bx,T,bz},{ax,T,az}},{t,t,t,t},shade) end
+    if not pitDark(c,a-1,py) then side(x+a,z+py+1,x+a,z+py,.95) end
+    if not pitDark(c,e,py) then side(x+e,z+py,x+e,z+py+1,.95) end
+    for k=a,e-1 do
+     if not pitDark(c,k,py-1) then side(x+k,z+py,x+k+1,z+py,1.1) end
+     if not pitDark(c,k,py+1) then side(x+k+1,z+py+1,x+k,z+py+1,.85) end
+    end
+   end
+   a=e
+  end
+ end
+end
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)
