@@ -79,6 +79,10 @@ function M.prepare(cells,regions,def)
   if coast then
    c.mid=0x075;s={kind='cliff',cap=0x071,side=0x075};c.shape=s
   end
+  -- The arch above a door in the red cliff can be walkable in the map data; it is rock all the same.
+  if c.mid==0x256 and c.pair=='general__lavaridge' and s and s.kind=='flat' and c.floor then
+   s={kind='cliff',cap=0x271,side=0x274};c.shape=s;c.collision=7
+  end
   local face=cave and s and s.kind=='flat' and c.collision==7 and c.floor and c.floor.cls=='FACE'
    and not (c.prop or c.stairs or c.object or c.objectTop or c.civic or c.bldModel or c.column or c.noFurniture)
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
@@ -832,6 +836,11 @@ local function shoreArt(c,mid)
  return c.primary=='general' and ((mid>=0x172 and mid<=0x17E) or mid==0x182 or mid==0x184
   or (c.pair=='general__mossdeep' and (mid==0x202 or mid==0x203 or mid>=0x33B and mid<=0x33E)))
 end
+-- The red cliff of general__lavaridge: every tile that draws it, with a glint, a grey rim or a piece of lava beside it.
+local RED_CLIFF={}
+for m=0x268,0x27C do RED_CLIFF[m]=true end
+for _,m in ipairs({0x213,0x215,0x21B,0x21D,0x289,0x306,0x307,0x30A,0x30B,0x30C,0x30E,0x30F,0x312,0x313,0x31E,0x323,0x32A,0x32B,0x32C,
+ 0x32D,0x331,0x332,0x334,0x33A,0x33B,0x33C,0x346,0x347,0x34D})do RED_CLIFF[m]=true end
 function M.ledgeFaceUV(c,cells,uvFor,lid)
  local slot=lid and 'lidCleanUV' or 'ledgeUV'
  if c[slot]~=nil then return c[slot] or nil end
@@ -867,7 +876,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
  if not lid and (best==0x072 or best==0x073) and c.primary=='general' then best,ts=0x0A9,c.ts end -- the side of a cliff seen from above makes stripes on a wall
  if best==0x1A0 and c.pair=='general__fallarbor' then best,ts=lid and 0x071 or 0x0A9,c.ts end
  -- Volcanic edge tiles have a red corner that repeats down the face of every terrace.
- if best and c.pair=='general__lavaridge' and ((best>=0x268 and best<=0x27F) or best==0x30E or best==0x316) then
+ if best and c.pair=='general__lavaridge' and (RED_CLIFF[best] or (best>=0x27D and best<=0x27F) or best==0x316) then
   local m=lid and 0x271 or 0x27A
   if c.ts and c.ts.midToSlot[m] then best,ts=m,c.ts end
  end
@@ -1141,9 +1150,7 @@ local function cliffArt(c)
    and ((m>=0x2A8 and m<=0x2BA) or (m>=0x338 and m<=0x33A) or (m>=0x340 and m<=0x34F)) then
   return 0x2B1,0x349
  end
- if c.pair=='general__lavaridge' and
-   ((c.shape.kind=='caveWall' and (m==0x27B or m==0x27C or m==0x30A or m==0x30B or m==0x312 or m==0x313))
-    or (c.shape.kind=='cliff' and (m==0x30C or m==0x30E or m==0x30F))) then return 0x271,0x27A,0x30F end
+ if c.pair=='general__lavaridge' and RED_CLIFF[m] then return 0x271,0x27A,0x30F end
  if c.shape.kind~='cliff' then return end
  if c.pair=='general__dewford' and m==0x220 then return 0x071,0x0A9,0x07C end
  if c.pair=='general__fallarbor' and (m==0x2C2 or m==0x2C3) then return 0x269,0x269 end
@@ -1152,7 +1159,6 @@ local function cliffArt(c)
     or m>=0x263 and m<=0x265 or m==0x233 or m==0x234) then
   return 0x241,0x264,0x265
  end
- if c.pair=='general__lavaridge' and m>=0x268 and m<=0x27B then return 0x271,0x27A,0x30F end
  if c.pair=='general__fallarbor' and (m==0x201 or m==0x202 or m==0x203 or m==0x209 or m==0x20B or m==0x211 or m==0x213) then return 0x071,0x0A9,0x07C end
  if m>=0x068 and m<=0x06D or m>=0x070 and m<=0x07D or m>=0x080 and m<=0x082
    or m>=0x088 and m<=0x08C or m>=0x090 and m<=0x094 or m==0x09B or m==0x09C

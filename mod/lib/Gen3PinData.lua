@@ -3,7 +3,7 @@ local V=...
 local M={}
 -- A map with a drawn height map: one pin per flat area, every floor cell set (cells), ramp arrows per cell (arrows).
 local HM
-local function heightmap(id)
+local function heightmap(id,layout)
  HM=HM or V.data('gen3_heightmaps')
  local src=HM[id];if not src then return nil end
  local W,hgt,order,arrows,falls,objects=src[1],{},{},{},{},{}
@@ -23,6 +23,14 @@ local function heightmap(id)
   end
  end
  assert(i==W*src[2],'Height-map size mismatch in '..id)
+ if layout then V.require('Gen3CliffLines').level(W,src[2],arrows,hgt,objects,layout) end
+ -- A straight cliff cell between two cells of its own line that agree, with one edge like theirs and a lower rise, is a notch: it takes theirs.
+ local function same(a,b,dir)return a and b and a.lo==b.lo and a.hi==b.hi and not (a.stairs or b.stairs) and a.dir:find(dir,1,true) and b.dir:find(dir,1,true) end
+ for k,a in pairs(arrows)do if #a.dir==1 and not a.stairs then
+  local x,y=k:match('^(%d+):(%d+)$');local dx=(a.dir=='N' or a.dir=='S') and 1 or 0
+  local p,q=arrows[(x-dx)..':'..(y-1+dx)],arrows[(x+dx)..':'..(y+1-dx)]
+  if same(p,q,a.dir) and (a.lo==p.lo)~=(a.hi==p.hi) and a.hi-a.lo<p.hi-p.lo then a.lo,a.hi=p.lo,p.hi end
+ end end
  -- Cells of a cliff above all the land round them (a lone pillar, the corner rocks of a wall) are drawn a storey
  -- too high when the cliff goes on beside them one storey lower: their top comes down to the highest neighbour. Not so for a rock on
  -- its own and for a ridge with a face on both sides.
@@ -67,7 +75,7 @@ local function heightmap(id)
  end
  local pins,cells={},{}
  for _,k in ipairs(order)do
-  if not cells[k] then
+  if hgt[k] and not cells[k] then
    local h=hgt[k];local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
    pins[#pins+1]={x,y,h};local zi=#pins;cells[k]=zi
    local stack={{x,y}}
@@ -141,7 +149,9 @@ function M.of(def,fallback)
  local id,l=def.id or fallback,def.midLayout
  local t=swaps[id]
  local c=t and l and l.cellAt and l:cellAt(t.x,t.y)
- local p=M.MAPS[c and t[c.mid] or id]
+ id=c and t[c.mid] or id
+ if l and tonumber(def.mapType)==4 and not rawget(M.MAPS,id) then M.MAPS[id]=heightmap(id,l) end
+ local p=M.MAPS[id]
  if p and not p.cornersDone and l and l.cellAt then
   p.cornersDone=true
   if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l) end

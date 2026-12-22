@@ -183,8 +183,8 @@ for name,gen in pairs(auto.outdoor or {})do
   for _,mid in ipairs(gen[k] or {})do if not claimed(t,mid) then t[k][mid]=true end end
  end
 end
--- A red ledge's right turn is rock even when no neighbouring cliff shares its palette.
-if S.lavaridge then S.lavaridge.cliff[0x2EB]=true end
+-- A red ledge's right turn, and the red bank with a sparkle, are rock even when no neighbouring cliff shares their palette.
+if S.lavaridge then for _,m in ipairs({0x2EB})do S.lavaridge.cliff[m]=true end end
 G.rock=G.rock or {}
 for _,k in ipairs({'roof','wall','cliff'})do
  for _,mid in ipairs((auto.general or {})[k] or {})do
@@ -348,6 +348,7 @@ function M.of(primary,secondary,mid,behavior,collision)
   if mid==0x318 then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
   if mid==0x319 then return {kind='water',river=true,groundMid=0x0A1,reviewedSurface=true} end
  end
+ if secondary=='lavaridge' and (mid==0x214 or mid==0x3A3) then return {kind='flat',groundMid=0x3A4,reviewedSurface=true} end -- a strip of the lava below is on their edge
  if secondary=='dewford' then
   if mid==0x208 then return {kind='flat',groundMid=0x124,reviewedSurface=true} end
   if mid==0x210 then return {kind='sign',gymSign=true,height=12,ground=0x124} end

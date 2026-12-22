@@ -266,6 +266,8 @@ local function underwater(def)
 end
 local lavaMemo=setmetatable({},{__mode='k'})
 local function isLava(c)
+ local cliff=V.require('Gen3CliffLines').TILES[c.pair or '']
+ if cliff and cliff[c.mid] then return false end -- a corner of the shore: mostly lava, but it is rock
  local ts=c.ts
  if not (ts and ts.imageData and ts.midToSlot and ts.midToSlot[c.mid]) then return false end
  local m=lavaMemo[ts];if not m then m={};lavaMemo[ts]=m end

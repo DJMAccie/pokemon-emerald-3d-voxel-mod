@@ -145,7 +145,7 @@ function M.field(def)
    local c={x=x,y=y,height=h,pin=h,anchor=true,kind=shape.kind,layer=raw.elev,behavior=behaviors[raw.mid],
     floor=zi~=nil and raw.coll~=7,lathe=type(byMap)=='table' and type(byMap[raw.mid])=='table' and byMap[raw.mid].kind=='lathe',cls=cls,waterfall=fall~=nil,object=drawn.objects[k],zone=zi,step=a and a.stairs or false,dir=a and a.dir}
    -- The cave arch supplies the rise. The walkable threshold lies at its foot.
-   if a and a.dir=='N' and shape.kind=='flat' and raw.coll==0x72 and y>0 and l:cellAt(x,y-1).coll==7 then
+   if a and a.dir=='N' and shape.kind=='flat' and raw.coll==0x72 and y>0 and (l:cellAt(x,y-1).coll==7 or (spec.secondary=='lavaridge' and l:cellAt(x,y-1).mid==0x256)) then
     if (spec.secondary=='cave' and (raw.mid==0x306 or raw.mid==0x233 or raw.mid==0x214))
      or (spec.secondary=='pacifidlog' and raw.mid==0x291)
      or (spec.secondary=='lavaridge' and raw.mid==0x25E)
