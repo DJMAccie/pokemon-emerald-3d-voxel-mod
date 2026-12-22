@@ -96,14 +96,18 @@ function M.append(c,emit,emitOver,uvFor,cells)
    return {p(l,t),p(r,t),p(r,b),p(l,b)}
   end
   local wx,wz=c.cx*16,c.cy*16
-  local z0,z1,H=wz+1,wz+15,8
+  -- 2B4 over 2BC is one box two cells long: its bed runs on over both, the drawn front is at the south end.
+  local head,tail=c.mid==0x2B4,c.mid==0x2BC
+  local z0,z1,H=wz+(tail and 0 or 1),wz+(head and 16 or 15),8
+  local rows=head and 16 or 9
+  local step=(z1-z0)/rows
   -- Top flowerbed mapped across the wooden trough depth, with petals raised one pixel.
-  emit({{wx,H,z0},{wx+16,H,z0},{wx+16,H,z1},{wx,H,z1}},sub(0,0,16,9),1)
+  emit({{wx,H,z0},{wx+16,H,z0},{wx+16,H,z1},{wx,H,z1}},sub(0,0,16,rows),1)
   local slot=c.ts.midToSlot[c.mid]
   if slot and c.ts.imageData then
    local ox,oy=slot%c.ts.cols*16,math.floor(slot/c.ts.cols)*16
-   for ly=1,7 do
-    local pz0,pz1=z0+ly*14/9,z0+(ly+1)*14/9
+   for ly=tail and 0 or 1,head and 15 or 7 do
+    local pz0,pz1=z0+ly*step,z0+(ly+1)*step
     for lx=1,14 do
      local r,gg,b,a=c.ts.imageData:getPixel(ox+lx,oy+ly)
      if a>.5 and ((gg>r*1.1 and gg>b*1.05 and gg>.55) or (r>gg*1.3 and r>.6)) then
@@ -118,9 +122,10 @@ function M.append(c,emit,emitOver,uvFor,cells)
     end
    end
   end
+  if head then uv=uvFor(c.ts,0x2BC) or uv end
   local panel=sub(0,9,16,16)
-  emit({{wx,H,z1},{wx+16,H,z1},{wx+16,0,z1},{wx,0,z1}},panel,.86)
-  emit({{wx+16,H,z0},{wx,H,z0},{wx,0,z0},{wx+16,0,z0}},panel,.62)
+  if not head then emit({{wx,H,z1},{wx+16,H,z1},{wx+16,0,z1},{wx,0,z1}},panel,.86) end
+  if not tail then emit({{wx+16,H,z0},{wx,H,z0},{wx,0,z0},{wx+16,0,z0}},panel,.62) end
   local side=sub(0,9,6,16)
   local l=cells[(c.cx-1)..':'..c.cy]
   if not (l and l.shape and l.shape.woodPlanter) then

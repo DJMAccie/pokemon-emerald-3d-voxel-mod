@@ -332,7 +332,7 @@ function M.of(primary,secondary,mid,behavior,collision)
  end
  if secondary=='slateport' and (mid==0x045 or mid==0x047) then return {kind='fence',ground=0x001,reviewedSurface=true} end
  if mid>=0x005 and mid<=0x007 then return {kind='extrude',ground=0x001,smallPlanter=true,reviewedSurface=true} end
- if secondary=='mauville' and mid==0x2B3 then return {kind='extrude',ground=0x204,smallPlanter=true,woodPlanter=true,reviewedSurface=true} end
+ if secondary=='mauville' and (mid==0x2B3 or mid==0x2B4 or mid==0x2BC) then return {kind='extrude',ground=0x204,smallPlanter=true,woodPlanter=true,reviewedSurface=true} end
  if (secondary=='battle_frontier_outside_east' or secondary=='battle_frontier_outside_west')
    and mid>=0x37D and mid<=0x37F then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
  local stoneSet=stones[mid<0x200 and primary or secondary]
