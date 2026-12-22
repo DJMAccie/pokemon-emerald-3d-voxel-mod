@@ -1249,6 +1249,7 @@ local function cliffArt(c)
  local m=c.mid
  local mud=BESIDE_MUD[c.pair];if mud and mud[2][m] then m=mud[1] end
  if c.pair=='general__mossdeep' and m==0x345 then return 0x071,0x0A9 end
+ if c.pair=='general__sootopolis' and (m==0x2DE or m==0x2DF) and c.shape.kind=='cliff' then return 0x071,0x0A9,0x07C end -- the brown bank above a tree
  if c.pair=='general__sootopolis' and (c.shape.kind=='cliff' or c.shape.kind=='rock') and m>=0x2CD and m<=0x2FD then
   return 0x2D9,0x2E1
  end
