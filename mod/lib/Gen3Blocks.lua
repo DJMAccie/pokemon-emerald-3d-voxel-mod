@@ -325,8 +325,8 @@ function M.looseStones(cells)
  end end
 end
 -- One low, asymmetric stone spanning the four object pins. Its art lies over it once, as seen from
--- above: the crown takes the middle of the four tiles, the front belly the dark lower tiles and the back
--- the lit peak. Each quarter of the stone reads one tile. (A wrap round the belly showed the peak four
+-- above: the crown takes the middle of the four tiles, the belly the dark lower tiles on all sides (the lit
+-- peak of the upper tiles made a pale stripe down the back). (A wrap round the belly showed the peak four
 -- times and drew a star on the crown.)
 local profile={{0,13},{2,14.4},{5,15},{9,14},{13,12.4},{16,10.5},{18.5,7.5},{20,4},{21,0}}
 do local len=0 -- [3] = distance from the crown along the surface, 0..1
@@ -353,18 +353,18 @@ function M.stone(c,emit,uvFor)
  for i=0,15 do
   local quarter=math.floor(i/4) -- 0 south-east, 1 south-west, 2 north-west, 3 north-east
   local east,south=quarter==0 or quarter==3,quarter<2
-  local tile=uvFor(c.ts,mid+(east and (mid==0x26B and 2 or 1) or 0)+(south and 8 or 0))
-  local function tex(j,t)
+  local function tex(j,t,south)
+   local tile=uvFor(c.ts,mid+(east and (mid==0x26B and 2 or 1) or 0)+(south and 8 or 0))
    local a=j*math.pi/8
    local u=math.cos(a)*t[3]*REACH_X+(east and 0 or 16)
-   local v=math.sin(a)*t[3]*(south and REACH_FRONT or REACH_BACK)+(south and 0 or 16)
+   local v=south and math.abs(math.sin(a))*t[3]*REACH_FRONT or 16+math.sin(a)*t[3]*REACH_BACK
    u,v=math.max(.05,math.min(15.95,u)),math.max(.05,math.min(15.95,v))
    return {tile[1][1]+u*(tile[2][1]-tile[1][1])/16,tile[1][2]+v*(tile[3][2]-tile[1][2])/16}
   end
   for k=1,#profile-1 do
-   local a,b=profile[k],profile[k+1]
+   local a,b,low=profile[k],profile[k+1],south or k<6
    emit({point(i,a),point(i+1,a),point(i+1,b),point(i,b)},
-    {tex(i,a),tex(i+1,a),tex(i+1,b),tex(i,b)},.72+k*.052)
+    {tex(i,a,low),tex(i+1,a,low),tex(i+1,b,low),tex(i,b,low)},.72+k*.052)
   end
  end
 end
