@@ -17,6 +17,8 @@ local BattleClear=V.require('Gen3BattleClear')
 local camArm={}
 local camRise={}
 local camTilt={}
+local camCut={}
+local camLimit={}
 local Distance=V.require('RenderDistance')
 local DebugWalk=V.require('DebugWalk')
 local Boundary=V.require('Gen3Boundary')
@@ -336,9 +338,10 @@ end
 M.NEAR=14
 M.RISE_TARGET=4 -- overworld: the camera rises until it sees this point of the player (units over the feet)
 M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the ground
-M.RISE_UP,M.RISE_DOWN=240,60 -- overworld: rise speed up / down (units per second)
+M.RISE_UP=240 -- overworld: the fastest the camera rises or comes down (units per second)
+M.TILT_SPEED=math.rad(72) -- cave levels 2-5: the fastest the tilt changes
 -- A test shot shows where the camera ends up: the next frame takes the rise and the arm at once.
-function M.camSettle()camRise.y=nil;camTilt.y=nil;camArm.arm=nil end
+function M.camSettle()camRise.y=nil;camTilt.y=nil;camArm.arm=nil;camLimit.rise=nil end
 M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, so a closer player stays in frame
 M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
 local CROWN={edges=.45,own={[0x026]=true,[0x027]=true}} -- own: the general tileset's secret-base tree (Routes 110-121) stands as its own tree, never a forest crown edge
@@ -2938,6 +2941,15 @@ function M.draw(game,vw,vh,cam)
  local S=V.require('VoxelState')
  S.level=cam.level;S.angle=math.rad(S.ANGLES_DEG[cam.level+1] or 35)
  R.canopyFacing=cam.battle or cam.level>=6
+ -- The camera glides (Gen3CamClear.glide). It also asks for the pose one tile ahead of a walking player,
+ -- so it starts to move before the rock or roof hides them.
+ local Clear=V.require('Gen3CamClear')
+ local cut=Clear.cut(camCut,def.id or def,cam.level,cx,cz,cam.yaw or 0)
+ local aheadX,aheadZ=0,0
+ if Player.moving and not (flying or cam.battle or cam.replay) then
+  local mx,mz=(Player.targetX or Player.cellX)*16-(Player.px or 0),(Player.targetY or Player.cellY)*16-(Player.py or 0)
+  if math.abs(mx)>.01 then aheadX=mx>0 and 16 or -16 elseif math.abs(mz)>.01 then aheadZ=mz>0 and 16 or -16 end
+ end
  if cam.level>=6 then
   local dist=cam.level==6 and 0 or 75
   local dx,dz=math.sin(cam.yaw),-math.cos(cam.yaw)
@@ -2959,32 +2971,38 @@ function M.draw(game,vw,vh,cam)
   local walking=dist>0 and not cam.battle and not cam.replay and (not flying or mounting)
   local tz=mounting and cz or cz-camBack+8 -- the player's feet
   local rise=0
-  if dist>0 and not cam.battle and not cam.replay and cache.solid then
-   local Clear=V.require('Gen3CamClear')
+  local focusDistance=cam.level==6 and 24 or 70
+  local fy=ey-focusDistance*math.tan(cam.pitch)
+  -- A raised eye or a shorter arm tilts down so the player's feet keep the screen height the normal
+  -- camera gives them; a shorter arm a little more (a closer sprite is taller).
+  local function lookAngle(rise,dist)
+   local function feet(d)local ex,ez=cx-dx*d,cz-dz*d;return math.max(1,math.sqrt((cx-ex)^2+(tz-ez)^2))end
+   if rise<=.01 and dist>=75 then return math.atan((ey-fy)/(focusDistance+dist))end
+   return math.min(1.3,math.atan((ey-fy)/(focusDistance+75))+math.atan((ey+rise-ground)/feet(dist))
+     -math.atan(math.max(1,ey-ground)/feet(75))+math.rad(M.SHORT_ARM_LIFT_DEG)*math.max(0,math.min(1,(75-dist)/35))
+     +math.rad(M.RISE_LIFT_DEG)*math.min(1,rise/90))
+  end
+  if dist>0 and not cam.battle and not cam.replay and cache.solid and cache.solid.n>0 then
    if walking then
     -- A roof, wall or crown between the lens and the player: the camera rises and looks down more
     -- steeply until it sees over it (no cut-outs). Only a top the capped eye cannot clear pulls the arm in.
     local need=Clear.rise(cache.solid,cx-dx*dist,cz-dz*dist,cx,ground+M.RISE_TARGET,tz,ey,ground+M.RISE_CAP)
     need=Legends.eyeHeight(cx-dx*dist,cz-dz*dist,cx,ground+18,tz,need,ground+M.RISE_CAP)
+    if aheadX~=0 or aheadZ~=0 then
+     local ax,az=cx+aheadX,tz+aheadZ
+     need=math.max(need,Clear.rise(cache.solid,ax-dx*dist,cz+aheadZ-dz*dist,ax,ground+M.RISE_TARGET,az,ey,ground+M.RISE_CAP))
+    end
     M.camNeed=need-ey
-    rise=Clear.lift(camRise,need-ey,love.timer.getDelta(),M.RISE_UP,M.RISE_DOWN,cache)
-    dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey+rise,dist),love.timer.getDelta(),90,cache)
+    rise=Clear.glide(camRise,need-ey,love.timer.getDelta(),cut,M.RISE_UP)
+    dist=Clear.ease(camArm,Clear.arm(cache.solid,cx,cz,dx,dz,ey+math.max(rise,need-ey),dist),love.timer.getDelta(),90,cut)
+    rise,dist=Clear.limit(camLimit,rise,dist,love.timer.getDelta(),cut,lookAngle)
    else
-    camRise.y=nil
-    dist=Clear.ease(camArm,dist,love.timer.getDelta(),90,cache) -- in the air: grow back smoothly
+    camRise.y=nil;camLimit.rise=nil
+    dist=Clear.ease(camArm,dist,love.timer.getDelta(),90,cut) -- in the air: grow back smoothly
    end
   end
-  local focusDistance=cam.level==6 and 24 or 70
-  local fx,fy,fz=cx+dx*focusDistance,ey-focusDistance*math.tan(cam.pitch),cz+dz*focusDistance
-  if walking and (rise>.01 or dist<75) then
-   -- A raised eye or a shorter arm tilts down so the player's feet keep the screen height the normal
-   -- camera gives them; a shorter arm a little more (a closer sprite is taller).
-   local function feet(d)local ex,ez=cx-dx*d,cz-dz*d;return math.max(1,math.sqrt((cx-ex)^2+(tz-ez)^2))end
-   local look=math.atan((ey-fy)/(focusDistance+75))+math.atan((ey+rise-ground)/feet(dist))
-     -math.atan(math.max(1,ey-ground)/feet(75))+math.rad(M.SHORT_ARM_LIFT_DEG)*math.max(0,math.min(1,(75-dist)/35))
-     +math.rad(M.RISE_LIFT_DEG)*math.min(1,rise/90)
-   fy=ey+rise-(focusDistance+dist)*math.tan(math.min(1.3,look))
-  end
+  local fx,fz=cx+dx*focusDistance,cz+dz*focusDistance
+  if walking and (rise>.01 or dist<75) then fy=ey+rise-(focusDistance+dist)*math.tan(lookAngle(rise,dist))end
   R.camera={eye={cx-dx*dist,ey+rise,cz-dz*dist},focus={fx,fy,fz},fov=math.rad(62)}
   if cam.battle then
    local bc={dist=80,height=24,look=36,lookY=-8,fov=38,pitchUnits=40}
@@ -2995,10 +3013,13 @@ function M.draw(game,vw,vh,cam)
   end
  else
   if indoor and tonumber(def.mapType)==4 and cache.solid and not(flying or cam.battle or cam.replay)then
-   local Clear=V.require('Gen3CamClear')
    local feet=M.groundAt(cx,cz+8-.001,Player.elevation)
    local want=Clear.tilt(cache.solid,cx,cz,feet,S.angle,math.rad(25),200)
-   S.angle=S.angle-Clear.lift(camTilt,S.angle-want,love.timer.getDelta(),2,.5,cache)
+   if aheadX~=0 or aheadZ~=0 then
+    local ax,az=cx+aheadX,cz+aheadZ
+    want=math.min(want,Clear.tilt(cache.solid,ax,az,M.groundAt(ax,az+8-.001,Player.elevation),S.angle,math.rad(25),200))
+   end
+   S.angle=S.angle-Clear.glide(camTilt,S.angle-want,love.timer.getDelta(),cut,M.TILT_SPEED)
   end
   R.camera=Interior.camera(Interior.forMap(def,3),S.angle,vw/vh)
   if R.camera then cx,cz=R.camera.focus[1],R.camera.focus[3]end

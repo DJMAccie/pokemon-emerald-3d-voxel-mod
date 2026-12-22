@@ -86,10 +86,47 @@ eq(C.tilt(wall,8,60,0,1.3,.4,200),1.3,'a wall to the north does not count')
 local tilted=C.tilt(wall,8,8,0,1.3,.1,200)
 assert(math.abs(tilted-math.atan(26/50))<.06,'looks over the wall ('..tilted..')')
 eq(C.tilt(wall,8,8,0,1.3,.8,200),.8,'never steeper than the limit')
--- lift: up fast, down slowly, a new key resets
-local ls={}
-eq(C.lift(ls,0,.016,240,60,'a'),0,'first value')
-assert(math.abs(C.lift(ls,50,.1,240,60,'a')-24)<1e-9,'rises 24 in .1 s')
-assert(math.abs(C.lift(ls,0,.1,240,60,'a')-18)<1e-9,'drops 6 in .1 s')
-eq(C.lift(ls,30,.016,240,60,'b'),30,'a new scene starts at the wanted rise')
+-- glide: soft start, no overshoot, ends on the wanted value, a new key sets it at once
+local gs={}
+eq(C.glide(gs,0,1/60,1),0,'first value')
+local last,first=0,nil
+for _=1,150 do
+ local y=C.glide(gs,100,1/60,1)
+ first=first or y
+ assert(y>=last and y<=100,'no overshoot, no step back: '..y);last=y
+end
+assert(first<5,'starts softly: '..first)
+eq(last,100,'ends on the wanted value')
+-- to and fro: a short drop of the wanted value does not move the camera
+for _=1,6 do
+ for _=1,16 do eq(C.glide(gs,0,1/60,1),100,'held')end
+ for _=1,16 do eq(C.glide(gs,100,1/60,1),100,'held')end
+end
+for _=1,58 do C.glide(gs,0,1/60,1)end
+eq(gs.y,100,'still up just before HOLD ends')
+for _=1,240 do
+ local y=C.glide(gs,0,1/60,1)
+ assert(y>=0 and y<=last,'comes down without overshoot: '..y);last=y
+end
+eq(last,0,'down at last')
+eq(C.glide(gs,30,1/60,2),30,'a new key sets the pose at once')
+-- cut: walking keeps the number; a warp, a new map, a new level or a jump of the yaw changes it
+local cs={}
+local n=C.cut(cs,'A',7,0,0,0)
+eq(C.cut(cs,'A',7,2,0,.1),n,'walking and turning')
+assert(C.cut(cs,'A',7,100,0,.1)~=n,'warp');n=cs.n
+assert(C.cut(cs,'B',7,100,0,.1)~=n,'new map');n=cs.n
+assert(C.cut(cs,'B',4,100,0,.1)~=n,'new level');n=cs.n
+assert(C.cut(cs,'B',4,100,0,2)~=n,'yaw jump')
+-- limit: the look turns at most PITCH_STEP per frame of 1/60 s
+local ms={}
+local function pitch(r,a)return math.atan((40+r)/(70+a))end
+local r,a=C.limit(ms,0,75,1/60,1,pitch);eq(r,0,'first');eq(a,75,'first arm')
+local p=pitch(r,a)
+for _=1,200 do
+ r,a=C.limit(ms,150,10,1/60,1,pitch)
+ assert(pitch(r,a)-p<=C.PITCH_STEP+1e-9,'step too big');p=pitch(r,a)
+end
+assert(math.abs(r-150)<.1 and math.abs(a-10)<.1,'gets there: '..r..' '..a)
+r=C.limit(ms,0,75,1/60,2,pitch);eq(r,0,'a new key sets the pose at once')
 print('gen3_camclear_test ok')

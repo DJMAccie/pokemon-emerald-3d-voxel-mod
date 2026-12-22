@@ -176,12 +176,67 @@ function M.tilt(g,x,z,feet,angle,least,reach)
  end
  return math.max(math.min(angle,least),math.atan(1/slope))
 end
--- The rise above the normal eye: goes up fast (`up` per second), comes down slowly (`down`).
-function M.lift(state,want,dt,up,down,key)
- if state.key~=key or not state.y then state.key=key;state.y=want;return want end
- if want>state.y then state.y=math.min(want,state.y+up*(dt or 0))
- else state.y=math.max(want,state.y-down*(dt or 0))end
- return state.y
+-- The field camera glides to the pose it wants; it never steps there. The rise (or the cave tilt) follows
+-- a critically damped spring, so it starts softly and never overshoots. It goes up in about half a second.
+-- It comes down only after the higher pose was not asked for during M.HOLD seconds, and more slowly, so a
+-- step to and fro does not swing the view. A new `key` (see M.cut) sets the pose at once.
+M.UP_TIME,M.DOWN_TIME,M.HOLD=.2,.45,1
+function M.glide(state,want,dt,key,maxSpeed)
+ if state.key~=key or not state.y then
+  state.key,state.y,state.v,state.goal,state.wait=key,want,0,want,M.HOLD
+  return want
+ end
+ dt=math.min(dt or 0,.05)
+ if want>=state.goal then state.goal,state.wait=want,M.HOLD
+ else
+  state.wait=state.wait-dt
+  if state.wait<=0 then state.goal=want end
+ end
+ local goal,y,v=state.goal,state.y,state.v or 0
+ if dt<=0 then return y end
+ local smooth=goal>y and M.UP_TIME or M.DOWN_TIME
+ local w=2/smooth
+ local x=w*dt
+ local decay=1/(1+x+.48*x*x+.235*x*x*x)
+ local change=y-goal
+ if maxSpeed then change=math.max(-maxSpeed*smooth,math.min(maxSpeed*smooth,change))end
+ local base=y-change
+ local t=(v+w*change)*dt
+ v=(v-w*t)*decay
+ local out=base+(change+t)*decay
+ if (goal>y)==(out>goal) or math.abs(goal-out)<1e-3 then out,v=goal,0 end
+ state.y,state.v=out,v
+ return out
+end
+-- One number that changes when the view cuts: another map, another camera level, a warp (the player
+-- moved more than M.CUT_STEP at once) or a jump of the yaw. Then every glide starts at its wanted pose.
+M.CUT_STEP,M.CUT_YAW=24,.5
+function M.cut(state,map,level,x,z,yaw)
+ if state.map~=map or state.level~=level or math.abs(x-state.x)+math.abs(z-state.z)>M.CUT_STEP
+   or math.abs((yaw-state.yaw+math.pi)%(2*math.pi)-math.pi)>M.CUT_YAW then
+  state.n=(state.n or 0)+1
+ end
+ state.map,state.level,state.x,state.z,state.yaw=map,level,x,z,yaw
+ return state.n
+end
+-- The last word on the picture: no frame of 1/60 s turns the look more than M.PITCH_STEP. `pitch(rise,arm)`
+-- gives the look angle; a bigger step is cut to the part of the way that keeps the limit.
+M.PITCH_STEP=math.rad(1.2)
+function M.limit(state,rise,arm,dt,key,pitch)
+ if state.key==key and state.rise then
+  local r0,a0=state.rise,state.arm
+  local from,most=pitch(r0,a0),M.PITCH_STEP*math.min(3,60*(dt or 0))
+  if math.abs(pitch(rise,arm)-from)>most then
+   local lo,hi=0,1
+   for _=1,12 do
+    local m=(lo+hi)/2
+    if math.abs(pitch(r0+(rise-r0)*m,a0+(arm-a0)*m)-from)>most then hi=m else lo=m end
+   end
+   rise,arm=r0+(rise-r0)*lo,a0+(arm-a0)*lo
+  end
+ end
+ state.key,state.rise,state.arm=key,rise,arm
+ return rise,arm
 end
 -- Shorter arm applies at once (never inside a wall); longer grows back at `rate`.
 function M.ease(state,want,dt,rate,key)
