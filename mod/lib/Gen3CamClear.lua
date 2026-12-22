@@ -112,6 +112,7 @@ end
 M.NEAR_SKIP=6
 M.SLACK=8
 M.LOW=10 -- a top this far over the target (a ledge, a rail, a low fence) still leaves the head in view
+M.STEP_TOP=20 -- behind a rock or rail of one course only the head has to show, or every ledge gives a bird's-eye view
 M.HEAD=14 -- over a crown only the head has to show, or the camera bobs all through a forest
 -- Over a round rock only the head has to show too, and the eye goes at most this far up: right behind a
 -- tall rock the player stays hidden even from straight above, so a bird's-eye view gains nothing.
@@ -150,7 +151,8 @@ function M.rise(g,ex,ez,tx,ty,tz,ey,cap)
   local u=t/L
   local x,z=tx+vx*u,tz+vz*u
   local top,crown=M.topAt(g,x,z),crownAt(g,x,z)
-  if top>ty+M.LOW then need=math.max(need,ty+(top+M.SLACK-ty)/u)end
+  if top>ty+M.STEP_TOP then need=math.max(need,ty+(top+M.SLACK-ty)/u)
+  elseif top>ty+M.HEAD then need=math.max(need,ty+M.HEAD+(top-ty-M.HEAD)/u)end
   if crown>ty+M.HEAD then need=math.max(need,ty+M.HEAD+(crown-ty-M.HEAD)/u)end
   local round=roundAt(g,x,z)
   if round>ty+M.HEAD then need=math.max(need,math.min(ty+M.HEAD+(round-ty-M.HEAD)/u,ey+M.ROUND_RISE))end
