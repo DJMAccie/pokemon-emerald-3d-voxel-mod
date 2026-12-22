@@ -225,6 +225,30 @@ local function boulders(p,l)
   end
  end end end
 end
+-- The top of a rock between its two flanks is as high as they are. The drawing left some at the foot: a rock with a pit.
+local function sunkTops(p)
+ local up={}
+ local function flank(x,y,dir)local a=p.arrows[x..':'..y];return a and not a.inner and not a.stairs and a.dir:find(dir,1,true) and a end
+ for k,e in pairs(p.arrows)do if e.dir=='E' or e.dir=='NE' then
+  local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x)+1,tonumber(y)
+  local a,w=p.arrows[x..':'..y],flank(x+1,y,'W')
+  local h=a and a.dir=='N' and not a.stairs and a.hi or not a and p.cells[x..':'..y] and p[p.cells[x..':'..y]][3]
+  if flank(x-1,y,'E') and w and (e.dir=='E' or w.dir=='W') and w.lo==e.lo and w.hi==e.hi and h==e.lo and e.hi-e.lo==1 then up[#up+1]={x,y,a,e.hi} end
+ end end
+ for _,q in ipairs(up)do
+  local x,y,a,hi=q[1],q[2],q[3],q[4]
+  if a then a.lo,a.hi=a.lo+1,a.hi+1 else p[#p+1]={x,y,hi};p.cells[x..':'..y]=#p end
+ end
+ return up
+end
+-- The back rim of a sea rock, 0x17B between its corners, is as high as the top in front of it.
+local function seaRims(p,l,up)
+ for _,q in ipairs(up)do
+  local x,y=q[1],q[2]-1
+  local c=l:cellAt(x,y);local k=x..':'..y
+  if c and c.mid==0x17B and p.cells[k] and p[p.cells[k]][3]==q[4]-1 then p[#p+1]={x,y,q[4]};p.cells[k]=#p end
+ end
+end
 function M.of(def,fallback)
  local id,l=def.id or fallback,def.midLayout
  local t=swaps[id]
@@ -234,7 +258,7 @@ function M.of(def,fallback)
  local p=M.MAPS[id]
  if p and not p.cornersDone and l and l.cellAt then
   p.cornersDone=true
-  if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l);ridgeNoses(p,l);boulders(p,l) end
+  if (l.pair or ''):find('^general__') then seaRims(p,l,sunkTops(p));islandCorners(p,l);ledgeCorners(p,l);ridgeNoses(p,l);boulders(p,l) end
  end
  return p
 end
