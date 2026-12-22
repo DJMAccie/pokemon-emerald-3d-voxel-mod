@@ -34,9 +34,21 @@ return function(mod,Actors,Presentation,busy)
   for id in pairs(F.rows)do Actors.rows[id]=nil end
   F.rows={};F.trail={};F.last=nil
  end
+ -- The player walked from map `from` to the next one: the trail and the followers go along.
+ function F.cross(from)
+  for _,e in ipairs(Map.world or{})do if e.id==from and F.last then
+   for _,c in ipairs(F.trail)do c.x,c.y=c.x+e.ox,c.y+e.oy end
+   F.last={x=F.last.x+e.ox,y=F.last.y+e.oy}
+   for id,row in pairs(F.rows)do
+    row.map,row.px,row.py,row.cellX,row.cellY=Map.current,row.px+e.ox*16,row.py+e.oy*16,row.cellX+e.ox,row.cellY+e.oy;Actors.rows[id]=row
+   end
+   return
+  end end
+  F.reset()
+ end
  local function safe(c)
-  return c and Collision.isWalkable(c.x,c.y)and not Collision.isWater(c.x,c.y)
-   and not Collision.warpAt(c.x,c.y)and not Objects.blocks(c.x,c.y)
+  return c and(not Collision.inBounds(c.x,c.y)or Collision.isWalkable(c.x,c.y)and not Collision.isWater(c.x,c.y)
+   and not Collision.warpAt(c.x,c.y)and not Objects.blocks(c.x,c.y))
  end
  function F.update(game,dt)
   local at={x=Player.cellX,y=Player.cellY}

@@ -194,12 +194,17 @@ local function storage()
  local ok,at=pcall(function()return mod.storage:context(mod.game)end)
  return ok and type(at)=='table'and('mod_storage/%s/%s/emerald_3d_voxel_mod'):format(at.gameVersion,at.playthroughId)or''
 end
-local function ask(def)
+local function ask(def,first)
  local s=sets[def.name]
  if type(s)=='table'then s.used=frame;return s end
  if s=='busy'or s and clock<s or not start()then return end
  sets[def.name]='busy';waiting=waiting+1
- channel('jobs'):push({name=def.name,nat=def.nat,variant=def.variant,clip=def.clip,base=storage()})
+ local job={name=def.name,nat=def.nat,variant=def.variant,clip=def.clip,base=storage()}
+ channel('jobs'):performAtomic(function(jobs)
+  local rest={}
+  if first then for i=1,jobs:getCount()do rest[i]=jobs:pop()end end
+  jobs:push(job);for _,j in ipairs(rest)do jobs:push(j)end
+ end)
 end
 -- One new model per frame at most, and room for it.
 local function receive()
@@ -244,6 +249,8 @@ function M.begin(outdoors)
   if def then ask(def)end
  end
 end
+-- Make this model before all others: its actor comes soon (Gen3SurfMount, Gen3FlyOver).
+function M.warm(def)if M.on and def then ask(def,true)end end
 -- Is this actor a model now? While the scene collects: the set of its species.
 function M.has(gid,who,draw)
  if draw==M.collect then
@@ -255,11 +262,18 @@ function M.has(gid,who,draw)
  return s and s.frame==frame and s.gid==gid and(draw==Shadow.draw and s.cast or draw~=Shadow.draw and s.drawn)or nil
 end
 function M.collect()end -- only the name of a pass, as Shadow.draw and R.draw are
--- x, floor, z: the middle of the tile; lift: how far the engine raises the actor.
-function M.add(def,gid,who,x,floor,z,lift,facing)
- local set,k=sets[def.name],def.scale
+-- Which two key poses this body is between; answers the height of its back.
+local function beat(s,set)
+ local at=((clock+s.off)/set.time%1)*set.rows
+ local a=math.floor(at);local b=(a+1)%set.rows;a=a%set.rows
+ s.beat={a,b,at%1,clock%64}
+ return set.backs[a+1]+(set.backs[b+1]-set.backs[a+1])*(at%1)
+end
+-- x, floor, z: the middle of the tile; lift: how far the engine raises the actor; size: 1 = as large as the species is.
+function M.add(def,gid,who,x,floor,z,lift,facing,size)
+ local set,k=sets[def.name],def.scale*(size or 1)
  local s=states[who]
- local want=YAW[facing]or 0
+ local want=who.heading or YAW[facing]or 0
  if not s then s={turn=want,walk=0,off=love.math.random()*64,x=x,z=z};states[who]=s end
  local dx,dz=x-s.x,z-s.z
  local step=math.sqrt(dx*dx+dz*dz)
@@ -280,9 +294,7 @@ function M.add(def,gid,who,x,floor,z,lift,facing)
  local rise=lift+hop+float-(deep or 0)+(def.raise or 0)
  s.model=Mat.mul(Mat.mul(Mat.translate(x,floor+rise,z),Mat.rotateY(s.turn)),Mat.mul(Mat.mul(Mat.rotateZ(lean),Mat.rotateX(def.dive or 0)),
   Mat.mul(Mat.scale(k,k,k),Mat.translate(-(box.minX+box.maxX)/2,-feet,-(box.minZ+box.maxZ)/2))))
- local at=((clock+s.off)/set.time%1)*set.rows
- local a=math.floor(at)
- s.beat={a%set.rows,(a+1)%set.rows,at-a,clock%64}
+ s.back=rise+(beat(s,set)-feet)*k
  s.place={k,def.cut and floor+def.cut or -1e6,swims and floor or -1e6,0}
  s.set,s.gid,s.frame,s.cast,s.drawn=set,gid,frame,false,false
  s.ground,s.lift,s.height,s.width=floor,rise,high,wide
@@ -291,6 +303,27 @@ function M.add(def,gid,who,x,floor,z,lift,facing)
  s.large=s.height>LARGE or s.width>LARGE
  M.list[#M.list+1]=s
 end
+-- How high above the floor the back of this body is now; nil when it is not a model.
+function M.seat(who)local s=states[who];return s and s.frame==frame and s.back or nil end
+-- The Pokemon that flies with the player on its back (Gen3FlyOver): `wide` = its longest side. Answers how far its back
+-- is above y; the back stays there, the body beats its wings round it.
+function M.fly(def,who,x,y,z,turn,pitch,wide)
+ local set=M.on and ask(def);if not (set and set.name)then return end
+ local s=states[who]or{off=0};states[who]=s
+ local box=set.box
+ local k=wide/math.max(box.maxX-box.minX,box.maxZ-box.minZ)
+ local back,mean=beat(s,set),0
+ for _,b in ipairs(set.backs)do mean=mean+b/set.rows end
+ s.back=(mean-set.rest)*k
+ s.model=Mat.mul(Mat.mul(Mat.translate(x,y+s.back,z),Mat.rotateY(turn)),Mat.mul(Mat.rotateX((def.dive or 0)-pitch),
+  Mat.mul(Mat.scale(k,k,k),Mat.translate(-(box.minX+box.maxX)/2,-back,-(box.minZ+box.maxZ)/2))))
+ s.place={k,-1e6,-1e6,0}
+ s.set,s.frame,s.cast,s.drawn,s.air,s.water=set,frame,false,false,true,true
+ s.x,s.z,s.ground,s.lift,s.height,s.width,s.reach=x,z,y,0,(box.maxY-box.minY)*k,wide,wide+8
+ M.list[#M.list+1]=s
+ return s.back
+end
+function M.drawn(who)local s=states[who];return s and s.frame==frame and s.drawn end
 local function send(name,...)if shader:hasUniform(name)then shader:send(name,...)end end
 local function view(camera,caster,mirror)
  local look=Mat.lookAt(R.eye,R.focus,{0,1,0})
@@ -337,7 +370,7 @@ function M.drawShadows()
  if #M.list==0 then return end
  local ok=pass(function()
   view(Shadow.clipVP,true)
-  for _,s in ipairs(M.list)do body(s,Shadow.snug(s.model))end
+  for _,s in ipairs(M.list)do if not s.air then body(s,Shadow.snug(s.model))end end
  end)
  for _,s in ipairs(M.list)do s.cast=ok end
 end

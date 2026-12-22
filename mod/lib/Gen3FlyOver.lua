@@ -14,6 +14,7 @@ local M={
  YAW_FOLLOW=true,
  MOUNT_W=104,
  SCALE_REF=1.2,
+ SIT=3, -- units the feet of the player sink into the back of a 3D model
  BEAT_CYCLE=.42,
  BOB=1.2,
  SQUASH=.05,
@@ -140,6 +141,7 @@ local modelMounts=setmetatable({},{__mode='k'})
 local function modelSprite(species,nat,shiny)
  local ex=V.mod and V.mod.exports;local Sheets=ex and ex.sheets
  if not (Sheets and HEIGHT[nat]) then return nil end
+ local def=Sheets.model(nat,shiny,true);V.require('Gen3FieldModels').warm(def)
  local sheet,busy=Sheets.get(nat,shiny,nil,true)
  if busy then return nil,true end
  local img=sheet and sheet.hd
@@ -171,7 +173,7 @@ local function modelSprite(species,nat,shiny)
   span,seat[r]=math.max(span,wide),middle
  end
  data:release()
- local m={nat=nat,shiny=shiny,spr={image=img,quads=quads,width=side,height=side,frameCount=16,groundPadding=0},
+ local m={nat=nat,shiny=shiny,def=sheet and def,spr={image=img,quads=quads,width=side,height=side,frameCount=16,groundPadding=0},
   sheet={fw=32,frames=4,glide={1,1,1,1},seat=seat,height=HEIGHT[nat],span=span,mirror='right'}}
  modelMounts[img]=m
  return m
@@ -753,6 +755,14 @@ local function shadow()
  shadowMesh=V.require('Gen3Scene').fastMesh(v,{1,2,3,1,3,4})
  return shadowMesh,shadowImages
 end
+local function mountWidth(sheet)return M.MOUNT_W*Path.mountScale(sheet.height)/M.SCALE_REF end
+-- The mount as a 3D model, before the scene draws.
+function M.collect(Bodies)
+ local s=S;local m=s and s.mount;if not (m and m.def and s.pose and s.pose.monVisible)then return end
+ local p=s.pose.mon
+ local back=Bodies.fly(m.def,s,p[1],p[2]+(s.bob or 0),p[3],math.pi-s.yaw,s.pitch or 0,mountWidth(m.sheet))
+ if back then s.seat=back-M.SIT end
+end
 function M.drawRider(draw,cam)
  local s=S;if not (s and s.pose) then return end
  local Scene=V.require('Gen3Scene');local Sprites=eng('src.core.game3.ow_sprites');local Player=eng('src.core.game3.player')
@@ -769,7 +779,7 @@ function M.drawRider(draw,cam)
  local p=s.pose.mon
  local bob=s.bob or 0
  local width=M.MOUNT_W
- if sheet then width=M.MOUNT_W*Path.mountScale(sheet.height)/M.SCALE_REF end
+ if sheet then width=mountWidth(sheet)end
  local ground=Scene.groundAt(p[1],p[3]-.001) or 0
  local up=p[2]-ground
  if up<200 and s.pose.monVisible then
@@ -779,7 +789,7 @@ function M.drawRider(draw,cam)
   if mesh then draw(mesh,imgs[level],Mat.mul(Mat.translate(p[1],ground+.35,p[3]-2),Mat.scale(ss,1,ss)))end
  end
  local playerPull=10
- if m and s.pose.monVisible then
+ if m and s.pose.monVisible and not V.require('Gen3FieldModels').drawn(s)then
   local spr=m.spr
   local frame,mirror=0,false
   if sheet then frame,mirror=M.ROWS[facing]*sheet.frames+(s.col or 0),sheet.mirror==facing
@@ -964,7 +974,7 @@ function M.install(Integration)
  Field.flyTo=function(section,mon,info)
   armed=nil
   local ok,plan=pcall(M.plan,Field._game,section,mon,info)
-  if ok then armed=plan else note('plan failed: %s',tostring(plan))end
+  if ok then armed=plan;pcall(mountSprite,Field._game,mon)else note('plan failed: %s',tostring(plan))end
   return flyTo(section,mon,info)
  end
  Fx.startFlyOut=function(onFlownOff)

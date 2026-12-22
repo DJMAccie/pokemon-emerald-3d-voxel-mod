@@ -148,6 +148,29 @@ function M.bake(bytes,clip)
  local function put(row,x,a,b,c,d)local i=(row*width+x)*4;pose[i],pose[i+1],pose[i+2],pose[i+3]=a or 0,b or 0,c or 0,d or 0 end
  local bounds
  local lows,middles,quads={},{},{}
+ -- How high the back of the body is: straight down on its middle third, without a fin or a spike.
+ local function back(row)
+  local hits,x={},(bounds.minX+bounds.maxX)/2
+  for i=6,12 do
+   local z,top=bounds.minZ+(bounds.maxZ-bounds.minZ)*i/18
+   for _,entry in ipairs(parts)do
+    local idx=entry.part and entry.part.prim.idx or{}
+    for t=1,#idx,3 do
+     local a,b,c=(row*width+entry.first+idx[t]-1)*4,(row*width+entry.first+idx[t+1]-1)*4,(row*width+entry.first+idx[t+2]-1)*4
+     local ax,az,bx,bz,cx,cz=pose[a]-x,pose[a+2]-z,pose[b]-x,pose[b+2]-z,pose[c]-x,pose[c+2]-z
+     local d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz)
+     if d~=0 then
+      local u,v=((cz-bz)*cx+(bx-cx)*cz)/d,((az-cz)*cx+(cx-ax)*cz)/d
+      if u>=0 and v>=0 and u+v<=1 then top=max(top or -math.huge,u*pose[a+1]+v*pose[b+1]+(1-u-v)*pose[c+1])end
+     end
+    end
+   end
+   hits[#hits+1]=top
+  end
+  table.sort(hits)
+  return hits[math.ceil(#hits*.35)]or bounds.minY+(bounds.maxY-bounds.minY)*.6
+ end
+ local backs={}
  for row=0,rows-1 do
   if fx then
    local last=floor(list[row+1]);local before=row>0 and floor(list[row])or-1
@@ -203,7 +226,7 @@ function M.bake(bytes,clip)
     kept[#kept+1]={row,at,look or false}
    end
   end
-  middles[row+1]=sum/max(1,n)
+  middles[row+1]=sum/max(1,n);backs[row+1]=back(row)
  end
  used[0]=nil
  local paint,aw,ah,rect=atlas(model,used)
@@ -259,6 +282,6 @@ function M.bake(bytes,clip)
  end
  local order=ffi.new('uint16_t[?]',#index);for i,v in ipairs(index)do order[i-1]=v end
  return {pose=pose,width=width,rows=rows,time=time,paint=paint,paintWidth=aw,paintHeight=ah,mesh=mesh,vertices=vertices,
-  index=order,indices=#index,bounds=bounds,lows=lows,middles=middles,parts=solid}
+  index=order,indices=#index,bounds=bounds,lows=lows,middles=middles,backs=backs,parts=solid}
 end
 return M

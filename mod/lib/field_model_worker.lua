@@ -38,7 +38,7 @@ while true do
   table.sort(under)
   -- rest: the ground for a body whose tail or claw goes deeper for a moment
   local rest=math.max(low,middle+under[math.ceil(#under/2)])
-  return {name=job.name,rows=b.rows,time=b.time,low=low,rest=rest,top=top,mean=sum/#b.lows,box=b.bounds,vertices=b.vertices,
+  return {name=job.name,rows=b.rows,time=b.time,low=low,rest=rest,top=top,mean=sum/#b.lows,box=b.bounds,backs=b.backs,vertices=b.vertices,
    pose=picture(b.width,b.rows,'rgba32f',b.pose,b.width*b.rows*16),paint=picture(b.paintWidth,b.paintHeight,'rgba8',b.paint,b.paintWidth*b.paintHeight*4),
    mesh=data(b.mesh,b.vertices*20),index=data(b.index,b.indices*2),bytes=b.width*b.rows*16+b.paintWidth*b.paintHeight*4+b.vertices*20+b.indices*2}
  end)

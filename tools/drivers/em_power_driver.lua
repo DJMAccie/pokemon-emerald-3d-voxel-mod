@@ -10,6 +10,7 @@
 --   {reload={files={...}, src='...', profile='...'}}
 --     -- hot-reloads safe lib/data modules in place and rebuilds the scene;
 --     -- returns reload_action=restart for unsafe modules
+--   {play='<abs lua>', out='<abs folder>', args='...'}: the file returns function(game, env); see em_server.py
 --   {swap={files={...}, profile='...'}}
 --     -- all mod/lib code fresh from disk in the running game (tools/em_server.py)
 --   {batch={cmd1, cmd2, ...}} -- runs multiple commands in one IPC round trip
@@ -289,6 +290,16 @@ return function(game)
  end
 
  -- ===== 4. BOOT GAME =====
+ do -- the unpacked model packs of an earlier run (59 MB, copy-on-write): the 3D Pokemon are there at once
+  local packs = tostring(os.getenv('POKEPORT_DRIVER')):gsub('tools/drivers/[^/]*$', 'scratch/server/packs')
+  local probe = io.open(packs .. '/emerald_3d_voxel_mod/ready')
+  if probe then
+   probe:close()
+   require('src.core.SaveData').newPlaythroughId = function() return 'emserver' end
+   local to = love.filesystem.getSaveDirectory() .. '/mod_storage/emerald/emserver'
+   os.execute(('[ -d "%s" ] || { mkdir -p "%s" && cp -Rc "%s/." "%s/"; }'):format(to, to, packs, to))
+  end
+ end
  game:_handleBootAction({
   action = 'new_game',
   name = 'MAY',
@@ -891,6 +902,21 @@ return function(game)
   end
   if cmd.swap then
    return doSwap(cmd.swap)
+  end
+  if cmd.play then -- {play='<abs lua file>', out='<abs folder>', args='...'}: a script that plays (Surf, Fly, a walk)
+   local run = assert(loadfile(cmd.play))()
+   os.execute('mkdir -p ' .. shQuote(cmd.out))
+   local lines = {}
+   run(game, {
+    U = U, -- its wait() steps the game without drawing; step(n) also draws every frame (models load while they are drawn)
+    step = function(n) for _ = 1, n do U.wait(1); renderFrame() end end,
+    args = cmd.args or '', camera = C, lib = V and V.require, exports = game.mods.exports.emerald_3d_voxel_mod,
+    say = function(...) lines[#lines + 1] = '[PLAY] ' .. string.format(...) end,
+    shot = function(name) captureToFile(cmd.out .. '/' .. name .. '.png') end,
+    build = function(map) return buildSceneSync(map, 300, 0) end,
+   })
+   state.map = nil
+   return lines
   end
   if cmd.batch then
    local out = {}

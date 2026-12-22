@@ -109,7 +109,7 @@ local mod = {
     if path == "wilds/lib/gen3/presentation.lua" then
       return "return function() return {sprite=function(s) return 100+s end,apply=function() end,ready=function() return true end,flies=function() return false end} end"
     end
-    if path == "wilds/lib/gen3/followers.lua" then return "return function() return {rows={},reset=function() end,update=function() end,leader=function() end} end" end
+    if path == "wilds/lib/gen3/followers.lua" then return "return function() return {rows={},reset=function() end,cross=function() end,update=function() end,leader=function() end} end" end
     if path == "wilds/lib/gen3/flyers.lua" then return "return function() return {reset=function() end,update=function() end} end" end
     if path == "wilds/lib/gen3/catching.lua" then return "return function() return {resetInput=function() end,update=function() end,beginCatch=function() end} end" end
     if path == "wilds/lib/gen3/identity.lua" then return "return function() return {assign=function(r) r.personality=1;r.shiny=false;return r end,begin=function() return true end} end" end

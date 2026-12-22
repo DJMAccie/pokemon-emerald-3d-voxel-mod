@@ -90,8 +90,10 @@ local function sprite(who)
  return m
 end
 
+local function warm(who)local m=sprite(who);if m then V.require('Gen3FieldModels').warm(V.mod.exports.fieldModel(m.gid))end end
+
 -- What the world draws under the player: sprite id, x and z (a cell corner in pixels, like the player), lift, scale,
--- how much higher the player sits and the pull to the camera. nil = no Pokemon to show.
+-- how much higher the player sits, the pull to the camera and how far back the player sits. nil = no Pokemon to show.
 -- `view`: where the Pokemon looks as the camera sees it ('down' = to the camera).
 function M.pose(view)
  local P=eng('src.core.game3.player')
@@ -100,7 +102,7 @@ function M.pose(view)
   local now=love.timer.getTime()
   if not warmAt or now>=warmAt then
    warmAt=now+M.WARM
-   local who=rider();if who then sprite(who)end
+   local who=rider();if who then warm(who)end
   end
   return nil
  end
@@ -116,8 +118,9 @@ function M.pose(view)
  local now=love.timer.getTime()
  if not shownAt then shownAt=P.surfing and now or now-M.EASE end
  share=share*math.min(1,(now-shownAt)/M.EASE)
- local seat=m.seat+((view=='down' or view=='up') and m.deep or 0)
- return m.gid,x,z,-bob,m.scale,seat*share,(view=='down' and m.neck) and M.PULL_FRONT or M.PULL_BACK
+ local back=V.require('Gen3FieldModels').seat(M) -- a 3D model: on its back, in the middle of its tile, never under the water
+ local seat=back and math.max(1,back+bob-M.SIT)or m.seat+((view=='down' or view=='up') and m.deep or 0)
+ return m.gid,x,z,-bob,m.scale,seat*share,(view=='down' and m.neck) and M.PULL_FRONT or M.PULL_BACK,back and -8*share
 end
 function M.state()return chosen end -- QA drivers read the choice
 function M.choose(mon)remember(mon)end
@@ -131,7 +134,7 @@ function M.install()
   wrappedExecute=function(payload,...)
    if type(payload)=='table' and payload.action=='surf' and usable(payload.mon)then
     pending=payload.mon
-    sprite({species=tonumber(pending.species),shiny=shinyOf(pending)}) -- ask for the sprite now: the Pokemon shows itself first
+    warm({species=tonumber(pending.species),shiny=shinyOf(pending)}) -- ask for the sprite and the model now: the Pokemon shows itself first
    end
    return execute(payload,...)
   end

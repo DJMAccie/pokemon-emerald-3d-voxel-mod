@@ -9,6 +9,10 @@
 Job lines (stdin), one per picture or cell dump:
   shot MAP x y level yaw hour <abs png>
   range MAP x y level yaw x0,y0,x1,y1
+  play <abs lua file> <abs out folder> [args]   a script that plays: Surf, Fly, a walk; for anything a still cannot show
+     the file returns function(game, env); env: U (tests/drivers/util.lua: wait, hold, tap), args, camera, lib (= V.require),
+     exports, say(fmt, ...), shot(name), build(map), step(n) = n frames with drawing (U.wait does not draw). Afterwards the game gets a fresh Lua state. At most 10 minutes.
+     Examples: tools/drivers/play_surf.lua, tools/drivers/play_fly.lua
 Answer: one line per job, in the same order: `<png> <seconds>s fallback=<n>` or the [OBJ]/[RMP] rows, or `error ...`.
 
 Trees: before = the installed mod (QA profile), after = mod/ of the work tree, a folder = the installed mod with the files
@@ -328,6 +332,8 @@ def log(line):
 
 
 def body(j):
+    if j[0] == 'play':
+        return '{play=%s,out=%s,args=%s}' % (lua(j[1]), lua(j[2]), lua(' '.join(j[3:])))
     m, x, y, level, yaw = j[1:6]
     b = 'map=%s,x=%d,y=%d,level=%d,yaw=%.5f' % (lua(m), int(x), int(y), int(level), float(yaw))
     if j[0] == 'shot':
@@ -368,7 +374,11 @@ def run_jobs(agent, spec, jobs, mark=None):
                 at = os.path.getsize(rl) if mark and os.path.exists(rl) else 0
                 if j[0] == 'shot':
                     os.makedirs(os.path.dirname(j[7]), exist_ok=True)
-                r = send(k, body(j))
+                r = send(k, body(j), 600 if j[0] == 'play' else 240)
+                if j[0] == 'play':  # it leaves the player, the party and the camera changed
+                    out[i] = '\n'.join(x for x in r if x.startswith('[PLAY]') or x == r[0] != 'ok')
+                    fresh(k)
+                    continue
                 sec = next((x[8:] for x in r if x.startswith('seconds=')), '?')
                 fb = next((x[9:] for x in r if x.startswith('fallback=')), '0')
                 if r[0] != 'ok':

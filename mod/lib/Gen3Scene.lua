@@ -2736,7 +2736,7 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  local body=Bodies.has(gid,opts.who,draw)
  if draw==Bodies.collect and body then
   local floor,setBack=standing(x,z,8,opts.elevation)
-  Bodies.add(body,gid,opts.who,x+8,floor,z+8+setBack+(opts.depthOffset or 0),opts.lift or 0,facing)
+  Bodies.add(body,gid,opts.who,x+8,floor,z+8+setBack+(opts.depthOffset or 0),opts.lift or 0,facing,opts.scale)
  end
  if body or draw==Bodies.collect then return end
  local spr=Sprites.getDraw(gid);if not spr then return end
@@ -2872,14 +2872,14 @@ end
 local function playerActors(game,cam,draw,again)
   -- the player's own Pokemon carries them over the water (Gen3SurfMount)
   local Surf=V.require('Gen3SurfMount')
-  local mount,mx,mz,bob,scale,seat,pull=Surf.pose(V.require('Gen3Integration').worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
+  local mount,mx,mz,bob,scale,seat,pull,back=Surf.pose(V.require('Gen3Integration').worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
   if mount then
    actor(mount,mx,mz,Player.facing,Player.walkPhase(),Player.drawFlip(),
-    {mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull,again=again},cam,draw)
+    {who=Surf,mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull,again=again},cam,draw)
   end
   actor(Sprites.playerGraphicsId(game),(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0,
    Player.facing,Player.walkPhase(),Player.drawFlip(),
-   {again=again,fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,lift=(mount and seat or 0)-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
+   {again=again,fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,depthOffset=back,lift=(mount and seat or 0)-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
 end
 local function actors(game,cam,draw)
  if cam.replay then
@@ -3154,6 +3154,7 @@ function M.draw(game,vw,vh,cam)
  R.viewProjection(cx,cz,vw,vh)
  Bodies.begin(background.outdoors)
  if built and not (plate or cam.battle or cam.replay)then actors(game,cam,Bodies.collect)end
+ if flying then Fly.collect(Bodies)end
  savedCanvas=love.graphics.getCanvas();love.graphics.push('all');saved=true
  if not plate and built and Shadow.begin(cx,cz,vw,vh) then
   local room=not cam.battle and Interior.forMap(def,3) or nil

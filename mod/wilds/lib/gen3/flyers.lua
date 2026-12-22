@@ -142,6 +142,7 @@ return function(mod,Actors,Presentation,get)
   local horiz=row.facing=='left'or row.facing=='right'
   if horiz and ay>ax*1.3 or not horiz and ax>ay*1.3 then horiz=not horiz end
   row.facing=horiz and(vx>0 and'right'or'left')or(vy>0 and'down'or'up')
+  row.heading=math.atan2(vx,vy) -- a 3D model turns all the way (lib/Gen3FieldModels)
   row.px,row.py=f.x,f.y;row.cellX,row.cellY=math.floor((f.x+8)/16),math.floor((f.y+8)/16)
   row.raiseY=-(f.alt+3*math.sin(F.clock*1.7+f.bp))
   row.moving=f.flap;if f.flap then row.animClock=(row.animClock or 0)+dt*60 end
