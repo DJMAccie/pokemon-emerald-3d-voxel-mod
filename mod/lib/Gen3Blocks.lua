@@ -716,6 +716,8 @@ M.DRY_FACE={[0x215]=0x219,[0x307]=0x2F9,[0x235]=0x219,[0x237]=0x2F9}
 -- A stone with braille on it is read from the south: that one face wears its own tile, unmirrored. Every other face, and the rock beside it, is plain rock.
 M.PANEL={general__cave={[0x232]=true,[0x234]=true,[0x235]=true,[0x237]=true}}
 for dry,t in pairs(DRY)do for _,m in ipairs(t)do M.DRY_FACE[m]=dry end end
+for m,dry in pairs({[0x31F]=0x322,[0x34D]=0x322,[0x326]=0x320,[0x348]=0x320,[0x34E]=0x320})do M.DRY_FACE[m]=dry end -- wall tiles with crystals: the stones come from Gen3Crystal
+for m,dry in pairs({[0x31F]=0x322,[0x34D]=0x322,[0x326]=0x320,[0x348]=0x320,[0x34E]=0x320})do M.DRY_FACE[m]=dry end -- wall tiles with crystals: the stones come from Gen3Crystal
 local function rawFaceMid(c,cells)
  local Rock=V.require('Gen3Rock')
  local forced=Rock.FACE_TILE[Rock.mapId or '']
@@ -1577,6 +1579,8 @@ function M.append(c,cells,emit,uvFor)
    end
   end
  end
+ V.require('Gen3Crystal').append(c,drops,emit,uvFor)
+ V.require('Gen3Crystal').append(c,drops,emit,uvFor)
  if par then Parapet.append(c,cells,emit,uvFor,T) end
  return true
 end
