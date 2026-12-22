@@ -251,6 +251,16 @@ local function floor(c,emit,uvFor)
  emit({{X,y,Z},{X+16,y,Z},{X+16,y,Z+16},{X,y,Z+16}},uv)
 end
 
+-- The ladder is a model of its own: its two tiles are plain grass on the ground, no flight of steps.
+function M.prepare(cells)
+ for _,c in pairs(cells)do if c.pair=='general__fortree' and c.mid==M.RAIL_FOOT and (c.base or 0)==0 then
+  local n1,n2=cells[c.cx..':'..(c.cy-1)],cells[c.cx..':'..(c.cy-2)]
+  if n1 and n1.mid==M.RUNG and n2 and n2.mid==M.RAIL_TOP then
+   c.treeLadder=true
+   for _,n in ipairs({n1,n2})do n.mid=M.RAIL_FOOT;n.shape=c.shape;n.base=0;n.floorHigh=nil end
+  end
+ end end
+end
 -- own: the city is the map itself. Seen from the next route only its decks, bridges and ladders are built here.
 function M.append(c,cells,emit,uvFor,own)
  if not c.ts or not (own or isDeck(c) or c.mid==M.RAIL_FOOT) then return end
@@ -277,10 +287,7 @@ function M.append(c,cells,emit,uvFor,own)
   if n and n.shape and n.shape.palmCrown then palmTrunk(c,emit,uvFor)end
   return
  end
- if c.mid==M.RAIL_FOOT and (c.base or 0)==0 then
-  local n1=cells[c.cx..':'..(c.cy-1)];local n2=cells[c.cx..':'..(c.cy-2)]
-  if n1 and n1.mid==M.RUNG and n2 and n2.mid==M.RAIL_TOP then ladder(c,cells,emit,uvFor)end
- end
+ if c.treeLadder then ladder(c,cells,emit,uvFor)end
 end
 
 return M
