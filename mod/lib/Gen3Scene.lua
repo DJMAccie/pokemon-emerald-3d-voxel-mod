@@ -2377,6 +2377,9 @@ local function pinTilesets()
  local now=love.timer.getTime()
  local function hold(scene)for pair in pairs(scene and scene.tilesets or {})do pins[pair]=now end end
  hold(stream.active)
+ -- The engine animates only the tilesets of its small 2D view: the sea of a neighbour map stood still beside a moving one.
+ local anim=package.loaded['src.core.game3.tileset_anim'];local moving=anim and anim._visible
+ if moving then for pair in pairs(stream.active and stream.active.tilesets or {})do if anim._pairs[pair] then moving[pair]=true end end end
  hold(stream.pending and stream.pending.value)
  hold(stream.warming and stream.warming.value)
 end
