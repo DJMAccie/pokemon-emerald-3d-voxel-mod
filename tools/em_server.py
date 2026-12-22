@@ -15,12 +15,11 @@ Trees: before = the installed mod (QA profile), after = mod/ of the work tree, a
 of that folder on top (lib/, data/, wilds/, models/).
 
 How it works: a worker is a game of tools/qa_power.sh with its own profile. A job locks a free worker, copies the files
-that differ into that profile and sends {swap=...}: the running game takes all mod code fresh from disk (no restart).
-Files with hooks or settings (KEEP_MODULES in the driver), mod/wilds and mod/models get a fresh Lua state in the SAME process
-and window ({restart=true}): the app is never launched again. While the server is on, tools/qa_*tryp.sh and qa_live.sh refuse
+that differ into that profile and sends {restart=...}: a fresh Lua state in the SAME process and window (4 s), so the app is
+never launched again. ({swap=...} in the driver takes 0.4 s but big trees keep a wrong picture after it: not used.) While the server is on, tools/qa_*tryp.sh and qa_live.sh refuse
 to start a second game (QA_OWN_GAME=1 overrules that). The same code at the same place gives the stored picture, without a game.
 """
-import fcntl, hashlib, json, os, shutil, subprocess, sys, time
+import fcntl, hashlib, json, os, re, shutil, subprocess, sys, time
 
 E = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S = os.path.join(E, 'scratch', 'server')
@@ -195,10 +194,15 @@ def boot(k, t):
                          stdin=subprocess.DEVNULL, start_new_session=True)
 
 
-def fresh(k):
+def fresh(k, files=()):
     """All code of the profile fresh from disk in the SAME process and window: no launch."""
     o = wdir(k)
-    send(k, '{restart=true}')
+    root = os.path.dirname(os.path.dirname(profile(k)))
+    rl = os.path.join(o, 'run.log')
+    at = os.path.getsize(rl) if os.path.exists(rl) else 0
+    r = send(k, '{restart={files={%s},profile=%s}}' % (','.join(lua(x) for x in files), lua(root)))
+    if r[0] != 'ok':
+        raise ValueError(r[0])
     t0 = time.time()
     time.sleep(0.3)
     while not running(k):
@@ -207,7 +211,14 @@ def fresh(k):
         if time.time() - t0 > 240:
             raise RuntimeError('no fresh start in 240 s')
         time.sleep(0.05)
+    r = send(k, '{status=true}')
     send(k, WARM)
+    with open(rl, errors='replace') as f:
+        f.seek(at)
+        new = f.readlines()
+    bad = [l.strip() for l in new if 'scene fallback:' in l]
+    if bad or 'modules_count=0' in r:  # the mod did not load: say why, and never give a flat picture
+        raise ValueError('error the mod does not load: ' + ' | '.join(bad[:2] or [l.strip() for l in new if re.search('error|failed', l, re.I)][:4]))
 
 
 def sync(k, t):
@@ -234,16 +245,9 @@ def sync(k, t):
             os.remove(os.path.join(prof, r))
         except OSError:
             pass
-    root = os.path.dirname(os.path.dirname(prof))
-    res = send(k, '{swap={files={%s},profile=%s}}' % (','.join(lua(r) for r in change + gone), lua(root)))
-    if res[0] != 'ok':
-        raise ValueError(res[0])
-    if 'reload_action=hot' not in res:
-        fresh(k)
-        write(os.path.join(o, 'tree.json'), json.dumps({r: t[r][1] for r in t}))
-        return 'fresh state (%s)' % next((x[7:] for x in res if x.startswith('reason=')), '?')
+    fresh(k, change)
     write(os.path.join(o, 'tree.json'), json.dumps({r: t[r][1] for r in t}))
-    return 'swap %d files' % len(change + gone)
+    return 'fresh state, %d files' % len(change + gone)
 
 
 # ---- a fair turn on a worker ----

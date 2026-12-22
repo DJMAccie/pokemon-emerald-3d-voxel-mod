@@ -846,6 +846,17 @@ return function(game)
    return {}
   end
   if cmd.restart then -- all code fresh, also hooks, mod/wilds and mod/models: a new Lua state in the SAME process and window
+   if type(cmd.restart) == 'table' then -- {files={...}, profile=...}: code with a syntax error never stops the game
+    for _, rel in ipairs(cmd.restart.files or {}) do
+     local path = cmd.restart.profile .. '/mods/emerald_3d_voxel_mod/' .. rel
+     local f = io.open(path, 'rb')
+     if f then
+      f:close()
+      local chunk, err = loadfile(path)
+      if not chunk then error('compile error in ' .. rel .. ': ' .. tostring(err), 0) end
+     end
+    end
+   end
    doQuit, doRestart = true, true
    return {}
   end
