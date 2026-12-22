@@ -1199,11 +1199,16 @@ local function cliffArt(c)
   return 0x071,0x0A9,0x07C
  end
 end
+local SEABED={[0x220]=true,[0x221]=true,[0x222]=true,[0x223]=true,[0x229]=true,[0x230]=true,[0x231]=true,[0x238]=true,[0x239]=true,
+ [0x260]=true,[0x261]=true,[0x27C]=true,[0x27D]=true,[0x27E]=true,[0x284]=true,[0x285]=true,[0x286]=true,[0x28D]=true,[0x28E]=true}
+for m=0x206,0x21F do if m~=0x213 and m~=0x216 then SEABED[m]=true end end
 local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
- -- Deep-water corners carry a diagonal of the trench. Keep it off the flat ledge above the trench.
- if c.pair=='general__underwater' and c.shape.kind=='caveWall' and (c.mid==0x229 or c.mid==0x260 or c.mid==0x261) then
-  return uvFor(c.ts,0x213) or lid,uvFor(c.ts,0x21E) or faceUV
+ -- Every seabed ledge is pale sand on top and ribbed rock on its sides. Its rim tiles carry the end triangle of
+ -- a terrace, a band of rock or a diagonal of the trench, which must not repeat on the flat top.
+ if c.pair=='general__underwater' and c.shape.kind=='caveWall' and SEABED[c.mid] and not c.doorArch then
+  local wall=uvFor(c.ts,0x21E) or faceUV
+  return c.ramp and c.ramp.slope and wall or uvFor(c.ts,0x213) or lid,wall
  end
  -- Seafloor Cavern shares its tileset with the town. Its dark side rocks resemble openings.
  if c.pair=='general__pacifidlog' and not c.doorArch then
