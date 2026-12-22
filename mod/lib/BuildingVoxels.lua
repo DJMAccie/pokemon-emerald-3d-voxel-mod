@@ -162,7 +162,7 @@ end
 local bays={
  b023_mauvillecity_house2={32,16,24},b065_mossdeepcity_gamecorner={40,16,28},
  b106_verdanturftown_wandashouse={16,16,24},b107_verdanturftown_friendshipratershouse={32,16,24},
- b108_verdanturftown_house={32,16,24}}
+ b108_verdanturftown_house={32,16,24},b134_route121_safarizoneentrance={4,20,32}}
 local function windowBays(m,p)
  local q,out=m.quads,{}
  local start,span,top=unpack(p)
