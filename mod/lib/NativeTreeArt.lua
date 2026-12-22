@@ -344,7 +344,10 @@ function M.gen3(c)
  end
  local ground=background(16,16,function(x,y)return pixel(c.shape.ground or 1,x,y)end)
  if art then
-  for gy=0,15 do for gx=0,15 do local r,g,b=pixel(c.shape.ground or 1,gx,gy);ground[key(r,g,b)]=true end end
+  -- Ground 0 is a blank tile. The grass 0x001 counts then too: its pale dots stood as loose cubes on the crowns.
+  for _,mid in ipairs(c.shape.ground==0 and {0,1} or {c.shape.ground or 1})do
+   for gy=0,15 do for gx=0,15 do local r,g,b=pixel(mid,gx,gy);ground[key(r,g,b)]=true end end
+  end
  end
  local tipRows=art and c.shape.artTipRows or 0
  local groundColours
