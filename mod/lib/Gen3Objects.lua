@@ -434,6 +434,8 @@ function M.prepare(cells,outdoor)
    frontier=row
   end
   o.top=top
+  o.board=x0==x1 and #o.tops>0 and not o.grove or nil -- one cell wide and taller than its foot: a sign or a post
+  if o.board then M.fillHoles(o) end
   for _,c in ipairs(list)do c.object=o end
   if seaLevel then o.seaLevel=seaLevel end
   local owner=list[1]
@@ -634,6 +636,26 @@ M.CLUSTER_CELLS=30 -- trunk cells of a tree cluster built as one object
 M.CLUSTER_SPAN=6 -- widest/tallest such cluster, in cells
 M.TOP_ROWS=4
 M.TREE_GREEN=.4
+-- Art inside a sign's outline belongs to the sign, also where a pixel equals a neighbouring floor.
+function M.fillHoles(o)
+ local w,h=16,(o.y1-o.top+1)*16
+ local at={}
+ for _,l in ipairs({o.cells,o.tops})do for _,c in ipairs(l)do at[c.cy-o.top]=c end end
+ local seen,stack={}, {}
+ local function open(x,y)
+  if x<0 or y<0 or x>=w or y>=h or seen[y*w+x] then return end
+  local c=at[math.floor(y/16)];local m=c and o.masks[c]
+  if not (m and m[y%16*16+x]) then seen[y*w+x]=true;stack[#stack+1]={x,y} end
+ end
+ for y=0,h-1 do open(0,y);open(w-1,y)end
+ for x=0,w-1 do open(x,0);open(x,h-1)end
+ while #stack>0 do local p=table.remove(stack);open(p[1]+1,p[2]);open(p[1]-1,p[2]);open(p[1],p[2]+1);open(p[1],p[2]-1)end
+ for dy,c in pairs(at)do local m=o.masks[c];if m then
+  local full={};for k in pairs(m)do full[k]=true end -- the mask itself is shared by every cell with this art
+  for k=0,255 do if not seen[dy*256+k] then full[k]=true end end
+  o.masks[c]=full
+ end end
+end
 local function treeLike(o,member)
  if o.treeLike~=nil then return o.treeLike end
  o.treeLike=false
@@ -866,7 +888,8 @@ function M.append(o,emit,emitLeaf)
  end
  -- sprite stack (ROCKS & PLANTS > SPRITE STACK): the same hull as slices in the tree atlas, drawn in the leaf batch
  local stackQuads
- if emitLeaf and V.require('NativeTreeArt').stacked() then
+ -- a sign is a solid board: slices with gaps show a saw edge on it
+ if not o.board and emitLeaf and V.require('NativeTreeArt').stacked() then
   stackQuads=function(depth,place)
    local quads=V.require('NativeTreeArt').stackHull(w,h,sample,1,0,depth)
    if not quads then return end
@@ -897,7 +920,7 @@ function M.append(o,emit,emitLeaf)
   if n and n>0 then return n end
  end
  local depth=((rows==1 and cols>=2 and (o.ink or 1)<.6) or o.line) and 3 or math.min(w,rows*16)*.8
- if cols==1 and #o.tops>0 and not o.grove then depth=4 end
+ if o.board then depth=4 end
  local cx=(o.x0+o.x1+1)*8
  local cz=(o.y0+o.y1+1)*8
  -- Ground horizontal standing objects (e.g. 0x03E fences whose ink ends mid-tile) so they rest at y=0 instead of floating.
