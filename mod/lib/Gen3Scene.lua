@@ -816,7 +816,7 @@ local function build(req,cache,previous)
      and c.cx>=0 and c.cy>=0 and c.cx<def.midLayout.width and c.cy<def.midLayout.height and c.ts and c.ts.midToSlot[c.mid] then
     c.shape={kind='caveWall',height=28,ground=c.shape.ground,cap=c.mid,side=c.mid,fromBlocked=tonumber(def.mapType)~=9}
    end
-   if c.collision==7 and (k=='caveWall' or k=='cliff' or k=='flat' or k=='rock') and not c.prop then
+   if c.collision==7 and (k=='caveWall' or k=='cliff' or k=='flat' or k=='rock') and not c.prop and not V.require('Gen3Blocks').secretRock(c) then
     for dx=-1,1 do
      local m=cells[(c.cx+dx)..':'..(c.cy-1)]
      -- A wall higher than the notch stays closed rock, with the mat on top.

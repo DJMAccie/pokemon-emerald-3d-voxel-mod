@@ -70,6 +70,10 @@ function M.drawnEdge(c,def,x,y)
  local p=PinData and PinData.of(def);local a=p and p.arrows and p.arrows[x..':'..y]
  return a and not a.stairs and #a.dir==1 and {kind='cliff',height=32,ground=1,cap=c.mid,side=c.mid,rim=rim} or nil
 end
+-- Secret bases: the rim round the room and the rock behind it are one wall, also beside the exit. Same ids in all six tilesets.
+local SECRET_ROCK={}
+for _,m in ipairs({0x201,0x202,0x203,0x205,0x207,0x209,0x20B,0x20D,0x20F,0x210,0x211,0x212,0x213})do SECRET_ROCK[m]=true end
+function M.secretRock(c)return c.primary=='secret_base' and c.collision==7 and SECRET_ROCK[c.mid] or false end
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)
@@ -98,6 +102,7 @@ function M.prepare(cells,regions,def)
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
   end
+  if cave and s and s.kind=='flat' and M.secretRock(c) and not c.prop then face=true end
   if s and (s.kind=='cliff' or s.kind=='caveWall' or s.kind=='rock' or face) and (coast or s.rim or c.collision==nil or c.collision==7) and not s.stones and not s.stoneMask and not s.seaRock and not s.sea and not (c.floor and c.floor.object and not ledgeEnd(c,cells)) and not c.looseStone and c.ts and c.ts.midToSlot[c.mid] then
    local mine=c.boundary and true or false
    if not mine then
