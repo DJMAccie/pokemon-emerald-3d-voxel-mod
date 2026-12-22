@@ -164,7 +164,8 @@ function M.claim(cells)
    for _,o in ipairs(n.over)do
     if c.mid==o then
      local south=cells[c.cx..':'..(c.cy+1)]
-     if south and south.shape and south.shape.kind=='tree' then c.treeOwned=true end
+     -- With its trunk past the edge of the map the crown has no tree to sit on.
+     if south and south.shape and (south.shape.kind=='tree' or south.boundary) then c.treeOwned=true end
     end
    end
   end

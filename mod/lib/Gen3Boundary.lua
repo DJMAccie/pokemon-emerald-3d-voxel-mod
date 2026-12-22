@@ -50,6 +50,17 @@ local function crownTile(secondary,mid)
  local g=V.require('Gen3TreeStamps').GENERAL[secondary]
  if g then for _,o in ipairs(g.over)do if o==mid then return true end end end
 end
+-- A river that runs level to the edge of a lone map runs on past it: the tile two steps back in its own row or column
+local function river(L,def,lx,ly)
+ local outX,outY=lx<0 or lx>=L.width,ly<0 or ly>=L.height
+ if outX==outY then return end
+ local n=outX and L.width or L.height;local v=outX and lx or ly
+ local edge,into=v<0 and 0 or n-1,v<0 and 1 or -1
+ local function at(i)if outX then return L:midAt(edge+into*i,ly)end return L:midAt(lx,edge+into*i)end
+ if n<4 or at(0)~=at(2) or at(1)~=at(3) then return end
+ if not Collision.isSurfable(Collision.behaviorOn(def,outX and edge or lx,outX and ly or edge))then return end
+ return at((v<0 and -v or v-n+1)%2)
+end
 M.SKY={EM_SKY_PILLAR_TOP=true,EM_NAVEL_ROCK_TOP=true}
 M.SEA={EM_SOOTOPOLIS_CITY=0x279,EM_MT_PYRE_EXTERIOR=0x0A1,EM_MT_PYRE_SUMMIT=0x0A1}
 function M.resolve(rs,x,y)
@@ -70,6 +81,13 @@ function M.resolve(rs,x,y)
   if atlas and origin and not origin.overlay then
    local p,m=ground.fillAt(atlas,origin.ox+lx,origin.oy+ly)
    pair,mid=p or pair,m or ground.SEA_MID
+   -- The fill can cut a tree in two: the half beside the sea is sea.
+   if mid>=0x1D4 and mid<=0x1DF then
+    local d=mid%2==1 and -1 or 1
+    local _,_,_,map=Select.owner(rs,x+d,y)
+    local _,o=ground.fillAt(atlas,origin.ox+lx+d,origin.oy+ly)
+    if not map and (o==nil or o==ground.SEA_MID) then pair,mid=L.pair,ground.SEA_MID end
+   end
   end
   mid=M.SEA[id] or mid
   if mid and mid~=0 then
@@ -79,6 +97,10 @@ function M.resolve(rs,x,y)
    local biome=shape.kind=='tree' and 'forest' or shape.kind=='cliff' and 'mountain'
     or shape.kind=='water' and 'water' or 'ground'
    if M.SEA[id] then return mid,L.pair,{kind='water',reviewedSurface=true},'water' end
+   if biome=='forest' and not (atlas and origin) then
+    local run=river(L,owner.def,lx,ly)
+    if run then return run,L.pair,{kind='water',reviewedSurface=true,river=true},'water' end
+   end
    return mid,pair,shape,biome
   end
  end

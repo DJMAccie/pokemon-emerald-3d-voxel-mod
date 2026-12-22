@@ -297,6 +297,7 @@ local function releaseGeometry(cache)
  end
  for _,batch in ipairs(cache.treeInstances or {})do batch:release()end
  if cache.leaves then cache.leaves:release() end
+ if cache.farSea and cache.farSea.mesh then cache.farSea.mesh:release() end
  V.require('Gen3Lamp').release(cache)
 end
 local stream=SceneStream.new(releaseGeometry,3)
@@ -364,14 +365,21 @@ local function directNeighbours()
  for _,n in pairs(Map.neighbors or {})do if n.map then ids[n.map]=true end end
  return ids
 end
-local function debugRegions(def)
- local ids=directNeighbours()
- local world={}
- for _,e in ipairs(Map.world or {})do if ids[e.id]then world[#world+1]=e end end
- return Boundary.regions(def,world)
+-- The tour streams the direct neighbours. A map one step further that lies in the same picture is a region too: without one its cells have no floor field and stand flat at 0.
+local function tourWorld(def,world,ids)
+ local near,far={}, {}
+ for _,e in ipairs(world or {})do if e.def.midLayout then local t=ids[e.id] and near or far;t[#t+1]=e end end
+ local L=def.midLayout
+ local direct={{x=0,y=0,w=L.width,h=L.height}}
+ for _,e in ipairs(near)do local n=e.def.midLayout;direct[#direct+1]={x=e.ox,y=e.oy,w=n.width,h=n.height}end
+ local x0,z0,x1,z1=BoundarySelect.bounds(direct,M.DEBUG_PAD)
+ for _,e in ipairs(far)do local n=e.def.midLayout
+  if e.ox<=x1 and e.oy<=z1 and e.ox+n.width>x0 and e.oy+n.height>z0 then near[#near+1]=e end
+ end
+ return near,direct
 end
-local function tourBounds(regions,bx,bz)
- local x0,z0,x1,z1=BoundarySelect.bounds(regions,M.DEBUG_PAD)
+local function tourBounds(direct,bx,bz)
+ local x0,z0,x1,z1=BoundarySelect.bounds(direct,M.DEBUG_PAD)
  local reach=M.DEBUG_REACH
  if x1-x0>reach*2+6 or z1-z0>reach*2+6 then
   return math.max(x0,bx-reach),math.max(z0,bz-reach),math.min(x1,bx+reach+6),math.min(z1,bz+reach+6)
@@ -394,17 +402,18 @@ local function request(game,cam,near)
    Map.refreshWorld(game,radius*2+12,radius*2+12,Map.current)
   end
  end
- local regions
+ local regions,direct
  if replay then
   regions={{def=def,x=0,y=0,w=def.midLayout.width,h=def.midLayout.height}}
  elseif debugWalk then
-  regions=debugRegions(def)
+  local world;world,direct=tourWorld(def,Map.world,directNeighbours())
+  regions=Boundary.regions(def,world)
  else
   regions=Boundary.regions(def,Map.world)
  end
  if not replay then Boundary.setWorld(game.data.maps) end
  local x0,z0,x1,z1=bx-radius,bz-radius,bx+radius+6,bz+radius+6
- if debugWalk then x0,z0,x1,z1=tourBounds(regions,bx,bz)
+ if debugWalk then x0,z0,x1,z1=tourBounds(direct,bx,bz)
  elseif not budget then x0,z0,x1,z1=BoundarySelect.bounds(regions,16)end
  if near and not debugWalk and not replay and near<radius then
   radius=near;budget=near*16
@@ -438,7 +447,7 @@ end
 local RAIL_EDGE={[0x316]=true,[0x31E]=true,[0x321]=true,[0x315]=true,[0x320]=true,[0x322]=true}
 local RAIL_POSTS={[0x315]=true,[0x316]=true,[0x31E]=true}
 local RAIL_ROCK={[0x312]=true,[0x314]=true}
-local OPEN_SKY={EM_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP=true,EM_TRAINER_HILL_ROOF=true,EM_BIRTH_ISLAND_HARBOR=true,EM_NAVEL_ROCK_HARBOR=true,
+M.OPEN_SKY={EM_LILYCOVE_CITY_DEPARTMENT_STORE_ROOFTOP=true,EM_TRAINER_HILL_ROOF=true,EM_BIRTH_ISLAND_HARBOR=true,EM_NAVEL_ROCK_HARBOR=true,
  EM_FARAWAY_ISLAND_INTERIOR=true,EM_NAVEL_ROCK_TOP=true}
 -- A map of type "indoor" or "cave" with only open sea (0x170) around it (ship deck, far islands) lies outdoors: the sea runs on under an open sky
 local function seaAround(def)
@@ -447,8 +456,7 @@ local function seaAround(def)
  for _,m in ipairs(b)do if m~=0x170 then return false end end
  return true
 end
-local function openSky(def)return def.id and OPEN_SKY[def.id] or seaAround(def) end
-M.OPEN_SKY=OPEN_SKY
+local function openSky(def)return def.id and M.OPEN_SKY[def.id] or seaAround(def) end
 local QUARTER={[0x175]={1,0x176,1,0x17D},[0x176]={-1,0x175,1,0x17E},[0x17D]={1,0x17E,-1,0x175,0x33B},[0x17E]={-1,0x17D,-1,0x176,0x33D}}
 local firstArea=false
 function M.firstArea()return firstArea end
@@ -468,7 +476,7 @@ local function build(req,cache,previous)
  local cells,groups,signature={}, {}, {replay and replay.scene.map or Map.current,x0,z0,x1,z1}
  cache.tilesets=groups
  M.fillCounts={forest=0,water=0,mountain=0,ground=0}
- local fillVoid=Pairs.outdoor(def) or seaAround(def)
+ local fillVoid=Pairs.outdoor(def) or seaAround(def) or tonumber(def.mapType)==5 -- the sea floor runs on past its map too
  for cy=z0,z1 do for cx=x0,x1 do
   Budget.tick()
   local mid,pair,isVoid
@@ -516,7 +524,10 @@ local function build(req,cache,previous)
         local market=V.require('Gen3Market').shape(lx,ly,mid)
         if market then c.shape=market;c.noFurniture=true end
        end
-       if type(o)=='table' and o.kind=='lathe' and o.lathe and (region.x~=0 or region.y~=0) then c.shape=shiftedLathe(o,region.x,region.y) end
+       if type(o)=='function' then o=o(lx,ly,collision) end
+       if not o and rs and rs.at then o=rs.at(lx,ly,mid,collision) end
+       if type(o)=='table' and o.kind=='lathe' and o.lathe and (region.x~=0 or region.y~=0) then c.shape=shiftedLathe(o,region.x,region.y)
+       elseif type(o)=='table' and (o.kind=='extrude' and (collision or 0)~=0 or o.kind=='fence') then c.shape=o;c.noFurniture=o.noFurniture end -- planters, curbs and fences of the neighbour map stand too
        break
       end
      end
@@ -538,6 +549,7 @@ local function build(req,cache,previous)
      c.shape={kind='water',reef=true,level=0}
     elseif not c.boundary and regionId and (pale or quarter or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
      or (pair=='general__rustboro' and (mid==0x175 or mid==0x17A))
+     or (c.primary=='general' and mid==0x177)
      or (c.primary=='general' and (mid==0x172 or mid==0x174))
      or (pair=='general__cave' and collision==7 and (mid==0x170 or mid==0x285 or mid==0x286 or mid==0x27D or mid==0x27E) and Pairs.outdoor(regionDef))
      or (pair=='general__mossdeep' and (mid==0x202 or mid==0x203))
@@ -700,6 +712,20 @@ local function build(req,cache,previous)
  end
  -- PLATEAU RULE: on hand-drawn maps Gen3Blocks builds the rock; hill/rock/mass builders skip it.
  M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def);Budget.check()
+ -- The still water 0x0A1 that runs on past the map edge is one sheet with the sea outside, also where the drawing gives it the height of the rock beside it.
+ do
+  local sheet={}
+  for _,c in pairs(cells)do if c.boundary and c.mid==0x0A1 and c.primary=='general' then sheet[#sheet+1]=c end end
+  while #sheet>0 do
+   local c=table.remove(sheet)
+   for _,d in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
+    local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
+    if n and n.mid==0x0A1 and n.primary=='general' and not n.boundary and (n.base or 0)>(c.base or 0) then
+     n.base=c.base;n.heightmapBase=n.hmap and c.base or n.heightmapBase;n.floorHigh=nil;n.heightmapHigh=nil;sheet[#sheet+1]=n
+    end
+   end
+  end
+ end
  for _,c in pairs(cells)do if c.shape and c.shape.level and c.base~=c.shape.level then c.base=c.shape.level;c.floorHigh=nil end end
  if def and SEA_LEVEL_MAPS[def.id] then
   local w,h=def.midLayout.width,def.midLayout.height
@@ -2311,6 +2337,11 @@ local function build(req,cache,previous)
    local mesh=assert(R.newMesh(g.v,g.i));part.waters[#part.waters+1]={mesh=mesh,height=h};Budget.check()
   end
  end
+ if not replay and not cam.battle and not req.budget and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and not M.OPEN_SKY[def.id] then
+  local far=V.require('Gen3FarSea').build(cells,req.game.data.maps,def.id,x0,z0,x1,z1,function(pair,mid)return groups[pair] and uvFor(groups[pair],mid)end)
+  if far then far.mesh=R.newMesh(far.v,far.i);far.v,far.i=nil,nil;end
+  cache.farSea=far
+ end
  mark('geometry')
  cache.treeInstances={}
  CamClear.addTrees(cache.solid,treeGroups,Budget.check)
@@ -2341,10 +2372,12 @@ local function aheadRequest(game,cam,entry,reach)
    local d=maps[conn.map];if d then list[#list+1]={dir=conn.dir,map=conn.map,mapId=conn.map,def=d,offset=conn.offset};ids[conn.map]=true end
   end
   local regions={{def=def,x=0,y=0,w=def.midLayout.width,h=def.midLayout.height}}
-  for _,e in ipairs(world)do
-   if e.def.midLayout and (not tour or ids[e.id])then regions[#regions+1]={def=e.def,x=e.ox,y=e.oy,w=e.def.midLayout.width,h=e.def.midLayout.height}end
+  local seen,direct=world
+  if tour then seen,direct=tourWorld(def,world,ids)end
+  for _,e in ipairs(seen)do
+   if e.def.midLayout then regions[#regions+1]={def=e.def,x=e.ox,y=e.oy,w=e.def.midLayout.width,h=e.def.midLayout.height}end
   end
-  m={world=world,list=list,regions=regions};memo[entry.id]=m
+  m={world=world,list=list,regions=regions,direct=direct};memo[entry.id]=m
  end
  -- where the player will stand on the other side: the nearest cell of that map
  local rw,rh=def.midLayout.width,def.midLayout.height
@@ -2354,7 +2387,7 @@ local function aheadRequest(game,cam,entry,reach)
  local radius,budget,x0,z0,x1,z1=M.NEAR,M.NEAR*16
  if tour then
   radius,budget=64,nil
-  x0,z0,x1,z1=tourBounds(m.regions,math.floor(px/96)*6,math.floor(pz/96)*6)
+  x0,z0,x1,z1=tourBounds(m.direct,math.floor(px/96)*6,math.floor(pz/96)*6)
  else
   local bx,bz=math.floor(px/96)*6,math.floor(pz/96)*6
   local north=(cam.level or 0)<6 and M.NEAR_NORTH or 0
@@ -3108,7 +3141,10 @@ function M.draw(game,vw,vh,cam)
  local showHorizon=built and not indoor and not cam.battle and not cam.replay and not flying and not R.debugView
   and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not openSky(def) and not atmosFog and fogBounds~=nil
   and cache.horizon and #cache.horizon>0
- R.fog=not indoor and fogBounds and Distance.haze(background,M.fadeExtent,{cx,0,cz},fogBounds) or nil
+ local far=not plate and built and not cam.battle and not flying and cache.farSea
+ local farTiles=far and far.mesh and Tiles._pairs[far.pair]
+ -- where the sea runs on past the streamed cells, the picture fades at the far sea's own rectangle
+ R.fog=not indoor and fogBounds and Distance.haze(background,M.fadeExtent,{cx,0,cz},farTiles and far.fog or fogBounds) or nil
  if showHorizon and R.fog and R.fog.bounds then R.fog.horizonActive=true end
  R.fog=atmosFog or R.fog
  if flying then R.fog=Fly.fog(background,R.fog,cx,cz)end
@@ -3132,6 +3168,9 @@ function M.draw(game,vw,vh,cam)
   if flying then Fly.drawGround(R.draw)end
  end
  local water=not plate and built and waterMeshes()or {}
+ if farTiles then
+  water[#water+1]={far.mesh,farTiles.image,nil,far.height}
+ end
  if cam.battle then
   for _,d in ipairs(water)do R.draw(d[1],d[2])end
   if cam.sheet then R.backdrop(cam.sheet,0,true) end

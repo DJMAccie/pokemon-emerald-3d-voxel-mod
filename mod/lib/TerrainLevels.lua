@@ -343,13 +343,15 @@ M.CORRIDOR=4
 function M.align(regions)
  for _,r in ipairs(regions)do r.floorOffset=nil end
  if regions[1]then regions[1].floorOffset=0 end
- local function difference(a,b)
-  local counts={}
+ -- The sea joins two maps: where both have water on the seam the water sets the offset, the land only on a dry seam.
+ -- A map with no way across any seam (the sea floor beside a dive) takes its level from the open ground nobody can cross.
+ local function difference(a,b,closed)
+  local wet,dry={},{}
   local function sample(ax,ay,bx,by)
    local u=a.floorField and a.floorField.cells[key(ax,ay)]
    local v=b.floorField and b.floorField.cells[key(bx,by)]
-   if u and v and u.floor and v.floor and (u.kind=='water')==(v.kind=='water')then
-    local d=(u.height or 0)-(v.height or 0);counts[d]=(counts[d]or 0)+1
+   if u and v and (u.floor and v.floor or closed and u.zone and v.zone and u.kind==v.kind and (u.kind=='flat' or u.kind=='caveWall')) and (u.kind=='water')==(v.kind=='water')then
+    local d=(u.height or 0)-(v.height or 0);local counts=u.kind=='water' and wet or dry;counts[d]=(counts[d]or 0)+1
    end
   end
   if a.x+a.w==b.x or b.x+b.w==a.x then
@@ -363,16 +365,17 @@ function M.align(regions)
   end
   local best,count
   -- Ties go to the lower: pairs() order made seams differ per visit.
-  for d,n in pairs(counts)do if not count or n>count or n==count and (math.abs(d)<math.abs(best) or math.abs(d)==math.abs(best) and d<best)then best,count=d,n end end
+  for d,n in pairs(next(wet) and wet or dry)do if not count or n>count or n==count and (math.abs(d)<math.abs(best) or math.abs(d)==math.abs(best) and d<best)then best,count=d,n end end
   return best
  end
- for _=1,#regions do
+ local closed=false
+ for _=1,#regions+1 do
   local changed=false
   for _,a in ipairs(regions)do if a.floorOffset~=nil then for _,b in ipairs(regions)do if b.floorOffset==nil then
-   local d=difference(a,b)
+   local d=difference(a,b,closed)
    if d then b.floorOffset=a.floorOffset+d;changed=true end
   end end end end
-  if not changed then break end
+  if not changed then if closed then break end;closed=true end
  end
  for _,r in ipairs(regions)do r.floorOffset=r.floorOffset or 0 end
 end

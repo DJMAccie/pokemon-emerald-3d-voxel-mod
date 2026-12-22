@@ -686,7 +686,7 @@ function M.buildSlopes(cells)
   return math.min(dd,M.SLOPE_RUN)
  end
  for _,c in pairs(cells)do
-  if c.blocks and c.base and not c.ramp and not c.hmap then
+  if c.blocks and c.base and not c.ramp and not c.hmap and not c.boundary then -- the rock outside a map has steps like the drawn maps
    local dr={}
    for i,d in ipairs(DIRS)do dr[i]=dropOf(c,d) end
    if not (dr[1]>0 and dr[2]>0) and not (dr[3]>0 and dr[4]>0) and (dr[1]+dr[2]+dr[3]+dr[4])>0 then
@@ -705,7 +705,7 @@ function M.buildSlopes(cells)
   end
  end
  for _,c in pairs(cells)do
-  if c.blocks and c.base and not c.ramp and not c.hmap then
+  if c.blocks and c.base and not c.ramp and not c.hmap and not c.boundary then
    for _,dg in ipairs({{1,1,3},{-1,1,4},{1,-1,2},{-1,-1,1}})do
     local X=cells[key(c.cx+dg[1],c.cy+dg[2])]
     local A=cells[key(c.cx+dg[1],c.cy)];local B=cells[key(c.cx,c.cy+dg[2])]

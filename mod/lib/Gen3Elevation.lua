@@ -551,7 +551,8 @@ function M.supportFill(cells,regions)
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
      if n then
       local h
-      if n.boundary then h=(n.base or 0)+M.COURSE
+      -- Every third 2x2 patch of the rock outside a map keeps the level of its foot: shelves instead of one straight slope.
+      if n.boundary then h=(n.base or 0)+((c.shelf and n.boundary=='mountain' and (n.base or 0)>0) and 0 or M.COURSE)
       elseif walkable(n) then h=n.floor.height+M.COURSE end
       if h and (not support or h<support) then support=h end
      end
@@ -571,9 +572,17 @@ function M.supportFill(cells,regions)
   end
  end
 end
+-- a steady pick from 0 to n-1 for a 2x2 patch, counted from the corner of the map it belongs to
+local function patch(x,y,n)
+ local a=math.floor(x/2)*127+math.floor(y/2)*311
+ return math.floor(math.abs(math.sin(a)*43758.5453)%1*n)
+end
 M.STOOP=12
 M.BOULDER_MAX=14
 M.PROP_STEP=16
+M.LONE_ROCK=64 -- rock outside the maps with no drawn rock near it
+-- the game itself repeats open sea round this map: rock past its edge has to come down to the water
+function M.isle(r)local l=r.def and r.def.midLayout;local b=l and l.borderMids;return b and b[1]==0x170 or false end
 function M.bind(cells,regions)
  local bx0,by0,bx1,by1=1e9,1e9,-1e9,-1e9
  for _,c in pairs(cells)do
@@ -597,7 +606,7 @@ function M.bind(cells,regions)
    end
   end
   if c.base==nil then
-   local distance,donor
+   local distance,donor,near
    for _,r in ipairs(regions)do
     local x=math.max(0,math.min(r.w-1,c.cx-r.x));local y=math.max(0,math.min(r.h-1,c.cy-r.y))
     local d=(c.cx-r.x-x)^2+(c.cy-r.y-y)^2
@@ -605,6 +614,7 @@ function M.bind(cells,regions)
      local q=r.floorField and r.floorField.cells[Levels.key(x,y)]
      -- Sea outside the connected floor field follows the waterline, even beside a high bank.
      if c.pair=='general__dewford' and not c.boundary and c.shape.kind=='water' then q={height=0}
+     elseif c.shape.river then q=q or {height=0} -- it keeps the level of its own edge
      elseif c.boundary=='water' or c.primary=='general' and c.mid==0x0A1 then q={height=0}
      elseif q and q.cls and r.floorField.classes and c.boundary then
       local want=(c.boundary=='mountain') and 'rock' or 'floor'
@@ -627,13 +637,23 @@ function M.bind(cells,regions)
        end
        if best then q=best elseif want=='floor' and fam(q)=='rock' then
         q={height=q.srcMax or q.height}
+       elseif want=='rock' and q.kind=='water' then q={height=M.LONE_ROCK} -- beside open sea it climbs out of the water in steps
        end
       end
+      -- Rock further out takes the height of a rock up to three cells along the edge, else each edge row runs on as one ridge.
+      if want=='rock' and d>1 and M.isle(r) then
+       local k=patch(c.cx-r.x,c.cy-r.y,7)-3
+       local qx,qy=x,y
+       if c.cx-r.x~=x then qy=y+k else qx=x+k end
+       local cand=qx>=0 and qy>=0 and qx<r.w and qy<r.h and r.floorField.cells[Levels.key(qx,qy)]
+       if cand and fam(cand)=='rock' and math.abs((cand.height or 0)-(q.height or 0))<=M.COURSE then q=cand end
+      end
      end
-     distance,donor=d,(q and q.height or 0)+r.floorOffset
+     distance,donor,near=d,(q and q.height or 0)+r.floorOffset,r
     end
    end
    c.base=donor or 0
+   if c.boundary=='mountain' and near and M.isle(near) then c.shelf=patch(c.cx-near.x+1,c.cy-near.y+1,3)==0 end
   end
  end
  Budget.check();M.supportFill(cells,regions);Budget.check()
