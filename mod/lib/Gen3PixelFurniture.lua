@@ -291,6 +291,58 @@ function M.append(p,x,z,pixel,colours,source,box,sample)
    if on and not s then s=px elseif not on and s then f(s,px);s=nil end
   end
  end
+ -- The white stones of the Mt. Pyre shrine stand free on the grass: as deep as they are wide, not a cut-out of their picture.
+ if r.name=='em_pyre_stone_32A' then
+  local cx,cz=x+8,z+8
+  local function tri(a,b,c,px,py)source(px,py,1,1,a,b,c,c)end
+  local function quad4(a,b,c,d,px,py)source(px,py,1,1,a,b,c,d)end
+  local A={cx,14,cz}
+  local function ring(R,y)return {cx-R,y,cz},{cx,y,cz+R},{cx+R,y,cz},{cx,y,cz-R} end
+  local W1,S1,E1,N1=ring(7.8,7);local W2,S2,E2,N2=ring(7.8,5.5);local W3,S3,E3,N3=ring(4.5,0)
+  tri(W1,S1,A,4,7);tri(S1,E1,A,10,6);tri(E1,N1,A,11,3);tri(N1,W1,A,4,3)
+  quad4(W1,S1,S2,W2,1,9);quad4(S1,E1,E2,S2,13,9);quad4(E1,N1,N2,E2,13,9);quad4(N1,W1,W2,N2,1,9)
+  quad4(W2,S2,S3,W3,3,10);quad4(S2,E2,E3,S3,10,11);quad4(E2,N2,N3,E3,10,11);quad4(N2,W2,W3,N3,3,10)
+  return
+ elseif r.name=='em_pyre_stone_32B' then
+  local H,front=9,{}
+  for py=0,7 do runs(py,0,W,function(a,b)
+   local zz=z+py*2
+   box(x+a,0,zz,x+b,H,zz+2,sample(8,11))
+   source(a,py,b-a,1,{x+a,H+.02,zz},{x+b,H+.02,zz},{x+b,H+.02,zz+2},{x+a,H+.02,zz+2})
+   for px=a,b-1 do front[px]=zz+2.02 end
+  end)end
+  for px,zz in pairs(front)do for k=0,H-1 do
+   local py=math.min(7+k,14)
+   while py>7 and not is(px,py) do py=py-1 end
+   source(px,py,1,1,{x+px,H-k,zz},{x+px+1,H-k,zz},{x+px+1,H-k-1,zz},{x+px,H-k-1,zz})
+  end end
+  return
+ elseif r.name=='em_pyre_altar' then
+  local white,side,dark=sample(20,5),sample(20,11),sample(9,12)
+  for _,q in ipairs({6,37})do -- two posts
+   local a=x+q
+   box(a,0,z+5,a+5,13,z+10,side)
+   source(q,1,5,2,{a,13.02,z+5},{a+5,13.02,z+5},{a+5,13.02,z+10},{a,13.02,z+10})
+   source(q,2,5,13,{a,13,z+10.02},{a+5,13,z+10.02},{a+5,0,z+10.02},{a,0,z+10.02})
+  end
+  for _,q in ipairs({{11,17},{31,37}})do -- arms between post and bowl
+   box(x+q[1],3,z+5.5,x+q[2],6,z+9.5,side)
+   source(q[1]==11 and 13 or 33,6,2,1,{x+q[1],6.02,z+5.5},{x+q[2],6.02,z+5.5},{x+q[2],6.02,z+9.5},{x+q[1],6.02,z+9.5})
+  end
+  for py=3,9 do -- the oval offering stone; its top is drawn two rows deep for each row of the picture
+   local a,b=16,32
+   if py==3 or py==9 then a,b=20,28 elseif py==4 or py==8 then a,b=17,31 end
+   local zz=z+1+(py-3)*2
+   box(x+a,0,zz,x+b,6,zz+2,white)
+   source(a,py==3 and 4 or py,b-a,1,{x+a,6.02,zz},{x+b,6.02,zz},{x+b,6.02,zz+2},{x+a,6.02,zz+2})
+   if py>=7 then for px=a,b-1 do for k=0,5 do
+    local fy=9+math.min(k,3)
+    while fy>9 and not is(px,fy) do fy=fy-1 end
+    source(px,fy,1,1,{x+px,6-k,zz+2.02},{x+px+1,6-k,zz+2.02},{x+px+1,5-k,zz+2.02},{x+px,5-k,zz+2.02})
+   end end end
+  end
+  return
+ end
  for _,part in ipairs(r.parts)do
   local x0,x1,front,h,solid=part[1],part[2],part[3],part[4],part[5]
   -- Keep the front trim of the long shop counters inside the room's clipping plane.
