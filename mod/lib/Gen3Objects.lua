@@ -422,6 +422,14 @@ function M.prepare(cells,outdoor)
   end
   local top=y0
   local frontier=list
+  -- A flag hangs beside its pole, above the next stretch of rail.
+  for _,c in ipairs(list)do
+   local n=c.shape.whiteRail=='pole' and cells[key(c.cx+1,c.cy)]
+   if n and n.pair==c.pair and n.shape and n.shape.whiteRail=='rail' then
+    if frontier==list then frontier={unpack(list)} end
+    frontier[#frontier+1]=n
+   end
+  end
   for _=1,orient=='v' and 0 or M.TOP_ROWS do
    local row={}
    for _,below in ipairs(frontier)do
@@ -439,6 +447,7 @@ function M.prepare(cells,outdoor)
    for _,c in ipairs(row)do
     o.tops[#o.tops+1]=c
     top=math.min(top,c.cy)
+    if c.cx>x1 then x1=c.cx;o.x1=x1 end
     local own={}
     for _,g in ipairs(o.grounds)do if g~=c.mid then own[#own+1]=g end end
     for _,d in ipairs({{1,0},{-1,0},{0,-1}})do

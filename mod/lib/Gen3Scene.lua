@@ -476,7 +476,7 @@ local function build(req,cache,previous)
  local cells,groups,signature={}, {}, {replay and replay.scene.map or Map.current,x0,z0,x1,z1}
  cache.tilesets=groups
  M.fillCounts={forest=0,water=0,mountain=0,ground=0}
- local fillVoid=Pairs.outdoor(def) or seaAround(def) or tonumber(def.mapType)==5 -- the sea floor runs on past its map too
+ local fillVoid=Pairs.outdoor(def) or seaAround(def) or V.require('Gen3Cave').underwater(def) -- the sea floor runs on past its map too
  for cy=z0,z1 do for cx=x0,x1 do
   Budget.tick()
   local mid,pair,isVoid

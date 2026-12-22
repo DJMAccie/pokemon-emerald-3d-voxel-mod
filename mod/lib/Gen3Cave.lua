@@ -264,6 +264,7 @@ M.UNDERWATER_FILL={[0x213]=true}
 local function underwater(def)
  return tonumber(def and def.mapType)==5 and tostring(def.id or ''):find('^EM_UNDERWATER') and true or false
 end
+M.underwater=underwater
 local lavaMemo=setmetatable({},{__mode='k'})
 local function isLava(c)
  local cliff=V.require('Gen3CliffLines').TILES[c.pair or '']
