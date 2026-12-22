@@ -1346,7 +1346,7 @@ function M.append(c,cells,emit,uvFor)
    if nS and qS then return 0,0 end
    if nS then
     if n.blocks and not n.ramp then
-     local lo=math.min(he,hq or he);local hi=math.min(hn,T);local d=hi-lo
+     local lo=math.max(he,hq or he);local hi=math.min(hn,T);local d=hi-lo
      if d<=0 then return 0,0 end
      return insetAt(lo,hi,lean*d,math.abs(hn-T)<.25 and math.min(R,d/2) or 0,y),0
     end

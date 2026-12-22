@@ -93,3 +93,16 @@ B.stone(owner,function(points,tex)
  end
 end,function(ts,mid)assert(ts.midToSlot[mid]);return uv end)
 assert(base==32 and top>44 and top<54)
+-- Two walls of one height, one with a higher foot: beside the lower wall the higher foot starts without an inset, or the sky shows.
+do
+ local w={}
+ local function block(x,y,h)w[x..':'..y]={cx=x,cy=y,mid=0x071,base=h,primary='general',blocks=true,shape={kind='cliff'},ts={midToSlot={}}} end
+ for y=-2,2 do block(0,y,32);block(-1,y,32);block(1,y,y<0 and 16 or 0) end
+ for _,y in ipairs({-1,0})do
+  local seen
+  B.append(w['0:'..y],w,function(p)for _,v in ipairs(p)do
+   if math.abs(v[3])<.3 and v[2]>15 and v[2]<=16 and v[1]>8 then seen=true;assert(math.abs(v[1]-16)<.01,'slit beside a higher foot') end
+  end end,function()return uv end)
+  assert(seen,'the higher foot was not drawn')
+ end
+end
