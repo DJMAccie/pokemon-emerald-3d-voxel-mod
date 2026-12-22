@@ -1374,6 +1374,7 @@ function M.append(c,cells,emit,uvFor)
  if c.shape.kind=='caveWall' and not (c.doorArch or M.SPOT_MIDS[c.mid] or (c.ts and darkHole(c.ts,c.mid))) and fuv and (c.cx*17+c.cy*31)%2==1 then
   fuv=flipUV(fuv)
  end
+ if M.secretRock(c) then lid,fuv=uvFor(c.ts,0x210) or lid,uvFor(c.ts,0x202) or fuv end -- plain rock top, rock front of the north wall
  local Parapet=V.require('Gen3Parapet');local par=Parapet.is(c)
  if par then lid,fuv=Parapet.lid(c,uvFor) or lid,Parapet.face(c,uvFor) or fuv end -- a stone railing: plain floor under it, rock walls, the rail stands on top
  local drops={}
