@@ -6,7 +6,7 @@
 -- force flags and vars, are NOT used: every beat runs on from the state of the beat
 -- before it.  Only the party, moves, items and money get help; each such call is
 -- recorded in the line of the step ("forced: ...").
--- Run: scratch/story61/run.sh, or by hand
+-- Run: scratch/bewaard/story61_run.sh, or by hand
 --   EM_DRIVER=.../em_story_driver.lua EM_STORY_CKPT=<dir> QA_ENGINE=gen1recomp-0.4.13 \
 --   QA_LIMIT=400 QA_ZOOM=-2 tools/qa_tryp.sh "" <abs outdir> - 7
 -- Env: EM_STORY_PHASE  play (default) | inventory | talk | party | probe | sweep
