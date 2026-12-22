@@ -55,7 +55,7 @@ function M.outer(c,quad,uvFor)
  if c.towerEdge[3] then quad({{x+16,0,z},{x,0,z},{x,-DROP,z},{x+16,-DROP,z}},uv,.7) end
 end
 function M.settle(cells)
- tower(cells)
+ tower(cells);M.mouths(cells)
  local found={}
  for _,c in pairs(cells)do
   local p=part(c)
@@ -79,8 +79,77 @@ local function sub(uv,x0,y0,x1,y1)
  local function a(x,y)return {l+(r-l)*x/16,t+(b-t)*y/16} end
  return {a(x0,y0),a(x1,y0),a(x1,y1),a(x0,y1)}
 end
+-- The cave mouth under water: three by two tiles are one portal of rock with a dark hollow in it, not six blocks of rock.
+local SEA='general__underwater'
+local MOUTH={{0x265,0x266,0x267},{0x26D,0x26E,0x26F}}
+local ROCKTOP,ROCKSIDE=0x213,0x21E
+local HIGH,CUT=24,8 -- px high; the first art rows (rock above the opening) are left out
+function M.mouths(cells)
+ local list
+ for _,c in pairs(cells)do if c.pair==SEA and c.mid==0x26E then list=list or {};list[#list+1]=c end end
+ for _,c in ipairs(list or {})do
+  local group={}
+  for j=1,2 do for i=1,3 do
+   local n=at(cells,c.cx+i-2,c.cy+j-2)
+   if n and n.pair==SEA and n.mid==MOUTH[j][i] and not n.prop then group[#group+1]=n end
+  end end
+  if #group==6 then
+   for _,n in ipairs(group)do n.shape={kind='masonry',ground=n.shape and n.shape.ground};n.masonry={p=n==c and 'mouth' or 'part'};n.noFurniture=true;n.blocks=nil end
+  end
+ end
+end
+local function mouth(c,quad,uvFor)
+ local x,z,F=c.cx*16-16,c.cy*16-16,c.cy*16+16 -- north-west corner, plane of the front
+ local lid,rock=uvFor(c.ts,ROCKTOP),uvFor(c.ts,ROCKSIDE)
+ local art={};for j=1,2 do art[j]={};for i=1,3 do art[j][i]=uvFor(c.ts,MOUTH[j][i]);if not art[j][i] then return end end end
+ if not (lid and rock) then return end
+ local R=2 -- the edge of the top is bevelled
+ local function lean(y)return y>HIGH-R and y-(HIGH-R) or 0 end
+ -- a piece of the picture (48 x 32) on the front
+ local function front(x0,y0,x1,y1)
+  for j=1,2 do for i=1,3 do
+   local a,b,t,u=math.max(x0,i*16-16),math.min(x1,i*16),math.max(y0,j*16-16),math.min(y1,j*16)
+   if a<b and t<u then
+    local h1,h0=HIGH+CUT-t,HIGH+CUT-u
+    quad({{x+a,h1,F-lean(h1)},{x+b,h1,F-lean(h1)},{x+b,h0,F-lean(h0)},{x+a,h0,F-lean(h0)}},sub(art[j][i],a-i*16+16,t-j*16+16,b-i*16+16,u-j*16+16),.92)
+   end
+  end end
+ end
+ local L,Rt,T,B=9,38,12,32 -- the opening in the picture
+ front(0,CUT,48,CUT+R);front(0,CUT+R,48,T);front(0,T,L,B);front(Rt,T,48,B)
+ local dark=sub(art[1][2],7,14,8,15)
+ local H=HIGH+CUT-T
+ for _,e in ipairs({{L,L+3,1,3},{Rt,Rt-3,3,-3}})do -- round upper corners
+  local t=sub(art[1][e[3]],e[3]==1 and 5 or 8,11,e[3]==1 and 8 or 11,12)
+  local A,P,Q={x+e[1],H,F},{x+e[2],H,F},{x+e[1],H-3,F}
+  if e[4]>0 then quad({A,P,Q,Q},t,.92) else quad({P,A,Q,Q},t,.92) end
+ end
+ local zb=F-22
+ quad({{x+L,H,zb},{x+Rt,H,zb},{x+Rt,0,zb},{x+L,0,zb}},dark,.45)
+ quad({{x+L,H,zb},{x+L,H,F},{x+L,0,F},{x+L,0,zb}},dark,.8)
+ quad({{x+Rt,H,F},{x+Rt,H,zb},{x+Rt,0,zb},{x+Rt,0,F}},dark,.8)
+ quad({{x+L,H,F},{x+Rt,H,F},{x+Rt,H,zb},{x+L,H,zb}},dark,.5)
+ quad({{x+L,.05,zb},{x+Rt,.05,zb},{x+Rt,.05,F},{x+L,.05,F}},dark,.65)
+ -- top, sides and back in plain rock
+ for j=0,1 do for i=0,2 do
+  local a,b=i==0 and R or i*16,i==2 and 48-R or i*16+16
+  local t,u=j==0 and R or 16,j==0 and 16 or 32-R
+  quad({{x+a,HIGH,z+t},{x+b,HIGH,z+t},{x+b,HIGH,z+u},{x+a,HIGH,z+u}},sub(lid,a-i*16,t-j*16,b-i*16,u-j*16),1)
+ end end
+ local function wall(ax,az,bx,bz,nx,nz,sh) -- from a to b, seen from outside; n points in
+  local function p(X,Z,y)return {X+nx*lean(y),y,Z+nz*lean(y)} end
+  for _,r in ipairs({{HIGH,HIGH-R,0,R},{HIGH-R,16,R,8},{16,0,0,16}})do
+   quad({p(ax,az,r[1]),p(bx,bz,r[1]),p(bx,bz,r[2]),p(ax,az,r[2])},sub(rock,0,r[3],16,r[4]),sh)
+  end
+ end
+ for j=0,1 do
+  wall(x,z+j*16,x,z+j*16+16,1,0,.8);wall(x+48,z+j*16+16,x+48,z+j*16,-1,0,.8)
+ end
+ for i=0,2 do wall(x+i*16+16,z,x+i*16,z,0,1,.7) end
+end
 function M.append(c,cells,quad,uvFor)
  local m=c.masonry;local p=m.p
+ if p=='part' then return elseif p=='mouth' then return mouth(c,quad,uvFor) end
  local b=c.base or 0
  local x,z,T,L=c.cx*16,c.cy*16,m.high-b,m.low-b
  local function uv(mid)return uvFor(c.ts,mid) end
