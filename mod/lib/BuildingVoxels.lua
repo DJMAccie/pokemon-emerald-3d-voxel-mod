@@ -316,8 +316,17 @@ function model(name)
    end
   end
   -- Repeat two full side bays and the roof above them. The courtyard gets windows, not a second entrance.
+  -- The west wall takes the windows of the east wall: the drawing shows only that side.
   if loaded[name] and name=='devon_corp' then
-   local q,out=m.quads,{}
+   local q,out={},{}
+   for i=1,#m.quads,10 do
+    local f,x=m.quads[i],m.quads[i+1]
+    if f~=5 or x>1 then for j=i,i+9 do q[#q+1]=m.quads[j] end end
+    if f==4 and x==160 then
+     for j=i,i+9 do q[#q+1]=m.quads[j] end
+     q[#q-9],q[#q-8],q[#q-7]=5,0,0
+    end
+   end
    local function add(i,a,b,z,w)
     for _,v in ipairs({q[i],a,b,q[i+3],q[i+4],z,w,q[i+7],q[i+8],q[i+9]})do out[#out+1]=v end
    end
