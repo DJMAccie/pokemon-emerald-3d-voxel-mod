@@ -23,18 +23,48 @@ local function heightmap(id)
   end
  end
  assert(i==W*src[2],'Height-map size mismatch in '..id)
- -- A cell of a cliff above all the land round it is a lone pillar (a rock on its own is not): its top comes down to the highest neighbour.
- local peaks={}
- for k,a in pairs(arrows)do if #a.dir==1 and not a.stairs then
-  local x,y=k:match('^(%d+):(%d+)$');local top,n,cliff=nil,0,0
-  for dy=-1,1 do for dx=-1,1 do if dx~=0 or dy~=0 then
-   local nk=(x+dx)..':'..(y+dy);local h=arrows[nk] and arrows[nk].hi or hgt[nk]
-   if h then n=n+1;top=math.max(top or h,h) end
-   if arrows[nk] and dx*dy==0 then cliff=cliff+1 end
-  end end end
-  if n>=5 and cliff>=2 and top<a.hi then peaks[a]=a.hi-top end
+ -- Cells of a cliff above all the land round them (a lone pillar, the corner rocks of a wall) are drawn a storey
+ -- too high when the cliff goes on beside them one storey lower: their top comes down to the highest neighbour. Not so for a rock on
+ -- its own and for a ridge with a face on both sides.
+ for _=1,2 do
+ local peaks,seen={},{}
+ for k,a in pairs(arrows)do if not seen[k] and not a.stairs then
+  local group,inside,sides,ways,top,n,cliff,same={k},{[k]=true},{},{},nil,0,0,0
+  for _,q in ipairs(group)do
+   seen[q]=true
+   for w in arrows[q].dir:gmatch('.')do ways[w]=true end
+   local x,y=q:match('^(%d+):(%d+)$')
+   for dy=-1,1 do for dx=-1,1 do
+    local nk=(x+dx)..':'..(y+dy);local r=arrows[nk]
+    if r and r.hi==a.hi and not r.stairs then
+     if not inside[nk] then inside[nk]=true;group[#group+1]=nk end
+    elseif not sides[nk] then
+     local h=r and r.hi or hgt[nk]
+     if h then sides[nk]=true;n=n+1;top=math.max(top or h,h) end
+    end
+   end end
+  end
+  if top and top<a.hi then
+   local d,met=a.hi-top,{}
+   for _,q in ipairs(group)do
+    local x,y=q:match('^(%d+):(%d+)$')
+    for _,s in ipairs({{1,0},{-1,0},{0,1},{0,-1}})do
+     local nx,ny=x+s[1],y+s[2];local nk=nx..':'..ny;local r=arrows[nk]
+     if #a.dir==2 and #group==1 and (nx<0 or ny<0 or nx>=W or ny>=src[2]) then cliff=cliff+1
+     elseif r and not inside[nk] then
+      if not met[nk] then met[nk]=1;cliff=cliff+1 end
+      if met[nk]==1 and r.hi==top and r.lo==arrows[q].lo-d then met[nk]=2;same=same+1 end
+     end
+    end
+   end
+   local g=#group
+   if g==1 and #a.dir==1 and n>=5 and cliff>=2 or cliff>=3 and not (ways.N and ways.S or ways.E and ways.W) and g<=4 and same>=1 then
+    for _,q in ipairs(group)do peaks[arrows[q]]=d end
+   end
+  end
  end end
  for a,d in pairs(peaks)do a.lo,a.hi=a.lo-d,a.hi-d end
+ end
  local pins,cells={},{}
  for _,k in ipairs(order)do
   if not cells[k] then
