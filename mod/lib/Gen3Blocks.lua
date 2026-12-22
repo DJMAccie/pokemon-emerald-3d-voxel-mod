@@ -1598,6 +1598,20 @@ end
 -- What shows beside a rounded corner that stands at the water: the sea itself, or the stony bank of a cave pool whose
 -- water tiles carry a painted rim.
 local CAVE_RIM={[0x281]=true,[0x282]=true,[0x280]=true,[0x288]=true,[0x289]=true,[0x28A]=true,[0x290]=true,[0x291]=true,[0x292]=true}
+-- The mouth of a cave outdoors (tile 0A7) between two rock walls: the rock goes on above it, with the arch of the
+-- tile behind (09F, rows 8-11) along the front edge.
+function M.doorRoof(c,cells,emit,uvFor)
+ local l,r,n=cells[key(c.cx-1,c.cy)],cells[key(c.cx+1,c.cy)],cells[key(c.cx,c.cy-1)]
+ if c.mid~=0x0A7 or c.primary~='general' or c.blocks or not (l and r and n and l.blocks and r.blocks and n.blocks) then return end
+ local h=math.min(l.base,r.base,n.base)-(c.base or 0)
+ local lid,arch=lidUV(l,cells,uvFor,l.mass and massStats(l.mass) or nil),uvFor(c.ts,0x09F)
+ if h<15.75 or not (lid and arch) then return end
+ local x,z=c.cx*16,c.cy*16
+ emit({{x,h,z},{x+16,h,z},{x+16,h,z+16},{x,h,z+16}},lid,1)
+ local v,d=arch[1][2],(arch[4][2]-arch[1][2])/16
+ emit({{x,h,z+16},{x+16,h,z+16},{x+16,h-4,z+16},{x,h-4,z+16}},
+  {{arch[1][1],v+8*d},{arch[2][1],v+8*d},{arch[2][1],v+12*d},{arch[1][1],v+12*d}},M.SHADE[3])
+end
 function M.seaCorners(c,cells,uvFor,quad,b)
  local x,z=c.cx*16,c.cy*16
  for k,h in pairs(c.roundSea)do

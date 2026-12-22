@@ -955,6 +955,7 @@ local function build(req,cache,previous)
    if c.mass.boulder and #b.v>=first then b.roundV[#b.roundV+1]={c.cx,c.cy,first,#b.v} end -- a round rock, see Gen3CamClear
   end
   local starts={#b.v,#b.rv,#b.pv,#b.wv,#leaf}
+  if c.mid==0x0A7 and not c.stageHidden then V.require('Gen3Blocks').doorRoof(c,cells,function(v,t,sh)quad(b.v,b.i,v,t,sh)end,uvFor) end
   PROBE.cell=c
   if c.wallArt and not c.stageHidden then -- wall art on the room's back face; u0/u1 trim the tile's frame post beside a stair doorway
    local w=c.wallArt;local t=uvFor(ts,w.mid or c.mid);local ua,ub=w.u0 or 0,w.u1 or 1
