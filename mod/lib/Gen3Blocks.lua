@@ -134,8 +134,8 @@ function M.prepare(cells,regions,def)
  for _,c in pairs(cells)do c.blocks=nil end
  if not on then return 0 end
  M.looseStones(cells);Budget.check()
- -- In a cave a blocked tile without a kind of its own becomes cave wall later (Gen3Scene). Where the height drawing
- -- pins it as a rock face it is rock like the wall it stands in: left out, it is a pit down to the cave bottom.
+ -- A blocked tile without a kind of its own (in a cave it becomes cave wall later, Gen3Scene; outdoors a grass corner of a cliff).
+ -- Where the height drawing pins it as a rock face it is rock like the wall it stands in: left out, it is a pit.
  local cave=V.require('Gen3Rock').isCave(def)
  for _,c in pairs(cells)do
   local s=c.shape
@@ -151,7 +151,7 @@ function M.prepare(cells,regions,def)
   if c.mid==0x256 and c.pair=='general__lavaridge' and s and s.kind=='flat' and c.floor then
    s={kind='cliff',cap=0x271,side=0x274};c.shape=s;c.collision=7
   end
-  local face=cave and s and s.kind=='flat' and c.collision==7 and c.floor and c.floor.cls=='FACE'
+  local face=s and s.kind=='flat' and (cave or c.primary=='general' and not s.reviewedSurface) and c.collision==7 and c.floor and c.floor.cls=='FACE'
    and not (c.prop or c.stairs or c.object or c.objectTop or c.civic or c.bldModel or c.column or c.noFurniture)
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
