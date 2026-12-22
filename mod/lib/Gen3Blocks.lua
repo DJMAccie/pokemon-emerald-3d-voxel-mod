@@ -128,6 +128,8 @@ function M.pit(c,emit,uvFor)
   end
  end
 end
+-- The white rails of the museum stairs share their tile with the rock beside them: they stay stairs.
+local STAIR_RAIL={[0x219]=true,[0x21C]=true,[0x221]=true,[0x224]=true}
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)
@@ -153,6 +155,7 @@ function M.prepare(cells,regions,def)
   end
   local face=s and s.kind=='flat' and (cave or c.primary=='general' and not s.reviewedSurface) and c.collision==7 and c.floor and c.floor.cls=='FACE'
    and not (c.prop or c.stairs or c.object or c.objectTop or c.civic or c.bldModel or c.column or c.noFurniture)
+   and not (c.pair=='general__lilycove' and STAIR_RAIL[c.mid])
   for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
   end
@@ -166,6 +169,8 @@ function M.prepare(cells,regions,def)
     end
    end
    if mine then c.blocks=true;M.count=M.count+1 end
+   -- Outdoors it is drawn as the cliff it is: as floor it had no wall on a side where another block stands lower.
+   if mine and face and not cave then c.shape={kind='cliff',height=32,ground=s.ground,cap=c.mid,side=c.mid} end
   end
  end
  for _,c in pairs(cells)do
