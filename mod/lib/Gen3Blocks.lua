@@ -1238,12 +1238,16 @@ local function stairSide(emit,uv,shade,n,fl,ax,az,bx,bz,pA,pB)
   rampWall(emit,uv,shade,x1,z1,x2,z2,p1,p2,math.max(H,p1),math.max(H,p2),false)
  end
 end
+-- Rock beside a mud slope carries the border of the slope: plain rock face.
+local BESIDE_MUD={general__fallarbor={0x264,set({0x32A,0x32B,0x332,0x333})},
+ general__mauville={0x0A9,set({0x268,0x269,0x270,0x271})},general__fortree={0x0A9,set({0x2E4,0x2E5,0x2EC,0x2ED})}}
 -- Original edge tiles combine two planes, often with a painted ground shadow.
 -- Use their matching interior texels for the separate 3D surfaces. A base
 -- entrance or cave mouth keeps its own front, never a neighbour's side.
 local function cliffArt(c)
  if c.primary~='general' then return end
  local m=c.mid
+ local mud=BESIDE_MUD[c.pair];if mud and mud[2][m] then m=mud[1] end
  if c.pair=='general__mossdeep' and m==0x345 then return 0x071,0x0A9 end
  if c.pair=='general__sootopolis' and (c.shape.kind=='cliff' or c.shape.kind=='rock') and m>=0x2CD and m<=0x2FD then
   return 0x2D9,0x2E1
