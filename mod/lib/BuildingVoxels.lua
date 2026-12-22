@@ -605,6 +605,13 @@ function M.prepare(cells,def,claim,regions)
     -- A walkable 207 roof corner can tie with the actual terrace paving.
     if name=='sootopolis_cone' and tpl[0x2D9] then best=0x2D9 end
     if m.own and (best or 0)==0 then best=0x271 end -- no free floor beside it
+    -- No walkable ground beside it: the building stands in the rock and the rock top runs on under it.
+    if not best then
+     for x=bld.cx-1,bld.cx+bld.width do for y=bld.cy-1,bld.cy+bld.depth do
+      local n=cells[x..':'..y]
+      if n and n.primary=='general' and n.mid==0x071 then best=0x071 end
+     end end
+    end
     bld.groundMid=best
     -- A crown with its trunk hidden by a roof belongs at shrub height.
     if name=='b091_dewfordtown_house2' then

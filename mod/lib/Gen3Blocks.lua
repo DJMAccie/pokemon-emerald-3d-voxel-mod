@@ -1612,19 +1612,22 @@ function M.doorRoof(c,cells,emit,uvFor)
  emit({{x,h,z+16},{x+16,h,z+16},{x+16,h-4,z+16},{x,h-4,z+16}},
   {{arch[1][1],v+8*d},{arch[2][1],v+8*d},{arch[2][1],v+12*d},{arch[1][1],v+12*d}},M.SHADE[3])
 end
+-- A pond of the general tiles has a brown bank drawn in its own edge tiles.
+local POND_RIM={[0x0B0]=true,[0x0B1]=true,[0x0B2]=true,[0x0B8]=true,[0x0BA]=true,[0x0C3]=true,[0x0C4]=true,[0x0CB]=true,[0x0CC]=true}
 function M.seaCorners(c,cells,uvFor,quad,b)
  local x,z=c.cx*16,c.cy*16
  for k,h in pairs(c.roundSea)do
   local sx,sz=(k==2 or k==3) and 1 or -1,k>=3 and 1 or -1
   local n,m=cells[key(c.cx+sx,c.cy)],cells[key(c.cx,c.cy+sz)]
   local bank=c.secondary=='cave' and (n and CAVE_RIM[n.mid] or m and CAVE_RIM[m.mid])
-  local t=uvFor(c.ts,bank and 0x201 or c.roundShallow and c.roundShallow[k] and 0x19E or 0x170)
+  local pond=c.primary=='general' and (n and POND_RIM[n.mid] or m and POND_RIM[m.mid])
+  local t=uvFor(c.ts,bank and 0x201 or pond and 0x0A9 or c.roundShallow and c.roundShallow[k] and 0x19E or 0x170)
   if t then
    local dx,dz=sx>0 and 8 or 0,sz>0 and 8 or 0
    local function at(i,j)return {x+dx+i,h+.05,z+dz+j} end
    local function tex(i,j)return {t[1][1]+(dx+i)*(t[2][1]-t[1][1])/16,t[1][2]+(dz+j)*(t[3][2]-t[1][2])/16} end
    local p,q={at(0,0),at(8,0),at(8,8),at(0,8)},{tex(0,0),tex(8,0),tex(8,8),tex(0,8)}
-   if bank then quad(b.v,b.i,p,q) else quad(b.wv,b.wi,p,q) end
+   if bank or pond then quad(b.v,b.i,p,q) else quad(b.wv,b.wi,p,q) end
   end
  end
 end

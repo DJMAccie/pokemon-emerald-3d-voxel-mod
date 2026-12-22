@@ -135,6 +135,10 @@ local FLIGHT_TREADS_DEFAULT=4
 local function stoneStair(c)
  return c.primary=='general' and (c.mid==0xAF or c.mid==0xCF) and c.floor and c.floor.stairUp
 end
+-- The gold plank stairs of Jagged Pass and Mt. Chimney.
+local function plankStair(c)
+ return c.pair=='general__lavaridge' and (c.mid==0x2AF or c.mid==0x217)
+end
 local function flightAxis(c,cells)
  local f=c.floor
  if not(f and f.step) or c.base==nil then return nil end
@@ -147,8 +151,8 @@ local function flightAxis(c,cells)
    local da,db=(a.base or 0)-B,(b.base or 0)-B
    if da>.5 and db<-.5 then return {up=ax[1],down=ax[2],rise=da,dhi=a,dlo=b} end
    if db>.5 and da<-.5 then return {up=ax[2],down=ax[1],rise=db,dhi=b,dlo=a} end
-   local open=ax[1][1]==0 and a.collision~=7 and b.collision~=7 and not (a.shape and (a.shape.kind=='cliff' or a.shape.kind=='rock'))
-    and not (b.shape and (b.shape.kind=='cliff' or b.shape.kind=='rock'))
+   local open=ax[1][1]==0 and (plankStair(c) or a.collision~=7 and b.collision~=7 and not (a.shape and (a.shape.kind=='cliff' or a.shape.kind=='rock'))
+    and not (b.shape and (b.shape.kind=='cliff' or b.shape.kind=='rock')))
    if open and da-db>.5 and da>-.5 and db<.5 then return {up=ax[1],down=ax[2],rise=da-db,dhi=a,dlo=b} end
    if open and db-da>.5 and db>-.5 and da<.5 then return {up=ax[2],down=ax[1],rise=db-da,dhi=b,dlo=a} end
   end
@@ -162,7 +166,7 @@ local function flightTreads(c,fl,cells,b,uv)
  -- The common stone stair has two painted bands. Match the physical tread count on every drawn flight.
  local stone=stoneStair(c)
  if stone then T=c.floor.treads end
- local striped=c.pair=='general__lavaridge' and c.mid==0x2AF
+ local striped=plankStair(c)
  local B,R=c.base,fl.rise
  if fl.dlo and fl.dhi and fl.dlo.base and fl.dhi.base and fl.dlo.base<B-.5 and not (fl.dlo.floor and fl.dlo.floor.step) and not (fl.dhi.floor and fl.dhi.floor.step) then
   B=fl.dlo.base;R=fl.dhi.base-B
