@@ -398,3 +398,7 @@ Fix: The door cell is the wall's face from the floor in front (N<h>:<h+1>), the 
 ### L-130 Screen asleep: every LÖVE run hangs after one frame
 Cause: When the Mac's screen sleeps (pmset UserIsActive 0, e.g. early morning) love.graphics.present blocks. The game calls love.update once and then hangs, so QA, launcher kit and sweep runs print nothing and die at the perl alarm (exit 142; buffered stdout is lost). It looks like an app or LÖVE fault but is not.
 Fix: Run caffeinate -d -u -t 900 & before the runs (wakes the screen, ends itself). Check with scratch/launcher/headless.lua: [first update] and then nothing means the screen is asleep.
+
+### L-131 install.sh said 'Het spel draait' while no game was open
+Cause: pgrep -f MacOS/love also matches a shell whose command text contains that path
+Fix: compare the comm field of ps, not the full command line (tools/install.sh)
