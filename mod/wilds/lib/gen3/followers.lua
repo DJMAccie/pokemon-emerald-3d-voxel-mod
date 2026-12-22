@@ -118,6 +118,13 @@ return function(mod,Actors,Presentation,busy)
    for _,action in ipairs(Menu.ACTIONS or{})do if action~='FOLLOW'and action~='DISMISS'then rows[#rows+1]=action end end
    local active=F.leader(game)==mon and(tonumber(mod.options:get('follower_count'))or 0)>0
    table.insert(rows,math.max(1,#rows),active and'DISMISS'or'FOLLOW');Menu.ACTIONS=rows
+   -- the engine has no text for our row: its lookup raises an error in the draw and the whole action menu stays away
+   local textOf=Menu._cursorOptionText
+   if textOf then
+    local texts={}
+    for i,action in ipairs(rows)do texts[i]=type(action)=='table'and action.label or(action=='FOLLOW'or action=='DISMISS')and action or textOf(action)end
+    Menu._actionTexts={list=rows,texts=texts}
+   end
   end
   return result
  end

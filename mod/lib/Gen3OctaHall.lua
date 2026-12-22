@@ -16,6 +16,14 @@ function M.shape(cx,cy) -- the two flights and the landing keep their own tiles
  if cx>=5 and cx<=7 and (cy<=4 and cy>=3 or cy>=10) then return end
  return M.KIND
 end
+-- what a sightline meets in this cell: the high wall outside the hall's outline; the floor, the pit and the front rim are low
+function M.tall(cx,cy)
+ local x,z=cx*16+8,cy*16+8
+ for i=2,#HALL-2 do
+  local a,b=HALL[i],HALL[i+1]
+  if (b[1]-a[1])*(z-a[2])-(b[2]-a[2])*(x-a[1])<=0 then return TOPH end
+ end
+end
 local function sub(uv,x0,y0,x1,y1)
  local l,t,r,b=uv[1][1],uv[1][2],uv[3][1],uv[3][2]
  local function at(x,y)return {l+(r-l)*x/16,t+(b-t)*y/16} end

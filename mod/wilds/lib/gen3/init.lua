@@ -325,6 +325,8 @@ return function(mod)
  Field.interact=function(g,...)
   if not busy()then
    local d=({up={0,-1},down={0,1},left={-1,0},right={1,0}})[Player.facing]or{0,1}
+   -- a person can walk onto the cell of a wild Pokemon or the follower: A then talks to the person
+   if Objects.at(Player.cellX+d[1],Player.cellY+d[2])then return interact(g,...)end
    for _,row in pairs(S.spawns)do
     if row.cellX==Player.cellX+d[1]and row.cellY==Player.cellY+d[2]then
      if row.ambient then

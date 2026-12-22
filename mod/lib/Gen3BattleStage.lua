@@ -11,11 +11,12 @@ local LOW={flat=true,interiorFloor=true,grass=true,flowers=true,shrub=true,plant
  water=true,ledge=true,steps=true,ladder=true,escalator=true,fence=true,sign=true,rail=true,
  pixel=true,deckFloor=true,deckRamp=true,deckEdge=true,deckBack=true,deckFace=true,
  deckHead=true,deckMixed=true}
-local STAND={flat=true,grass=true,interiorFloor=true}
+local STAND={flat=true,grass=true,interiorFloor=true,octaHall=true}
 
 local function tallOf(c)
  local k=c.shape and c.shape.kind
  if not k or LOW[k] then return nil end
+ if k=='octaHall' then return V.require('Gen3OctaHall').tall(c.cx,c.cy) end
  local col=c.column
  return (col and tonumber(col.height)) or (c.shape and tonumber(c.shape.height))
   or (k=='tree' and 32) or 48
@@ -23,6 +24,7 @@ end
 
 local function hidden(BattleClear,cam,c,cx,cy)
  local kind=c.shape and c.shape.kind
+ if kind=='octaHall' then return false end -- one mesh: its walls stay
  if BattleClear.hits(cam,cx*16,cy*16,cx*16+(kind=='tree' and 32 or 16),cy*16+32) then return true end
  local g=c.column and c.column.group
  return g~=nil and g.left~=nil and g.back~=nil and g.right~=nil and g.front~=nil
