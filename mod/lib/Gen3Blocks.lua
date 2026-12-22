@@ -34,7 +34,8 @@ end
 -- A rock tile pinned as a prop ("o<h>") below a ledge and beside its east or west slope is the foot of that ledge, not a loose stone.
 local function ledgeEnd(c,cells)
  local up=cells[key(c.cx,c.cy-1)]
- if sandEnd(c,cells) or c.shape.coastalRidge then return true end
+ -- 0x0BE is the inner corner of a terrace rim, never a loose stone.
+ if sandEnd(c,cells) or c.shape.coastalRidge or c.primary=='general' and c.mid==0x0BE and c.collision==7 then return true end
  if c.ownRock then return end
  if not (c.shape.kind=='cliff' and up and up.shape and up.shape.kind=='cliff' and up.collision==7 and not (up.floor and up.floor.object)) then return end
  for dx=-1,1,2 do
@@ -160,6 +161,7 @@ function M.prepare(cells,regions,def)
   local coast=c.floor and s and (
    (s.kind=='water' and c.floor.dir and ((c.mid==0x170 and c.pair=='general__mossdeep')
     or (c.mid==0x2CB and c.pair=='general__lilycove' and c.collision==7)))
+   or (s.kind=='water' and c.mid==0x242 and c.pair=='general__lilycove' and c.collision==7 and (c.floor.height or 0)>0)
    or (s.kind=='flat' and c.primary=='general' and (c.mid==0x15E or c.mid==0x15F) and c.collision==7 and (c.floor.height or 0)>0))
   if coast then
    c.mid=0x075;s={kind='cliff',cap=0x071,side=0x075};c.shape=s

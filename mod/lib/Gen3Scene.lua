@@ -1273,6 +1273,14 @@ local function build(req,cache,previous)
     plane(b.wv,b.wi,x,z,wuv,.05-(shape.h or 3))
    elseif shape.lowPier then plane(b.wv,b.wi,x,z,uv,.05-(c.base or 0))
    elseif shape.land then plane(b.v,b.i,x,z,uv,H-.3)
+    -- The bank runs on behind the dock: rock from the deck down to the sea on the side of the boards.
+    for d=-1,1,2 do
+     local n=cells[(c.cx+d)..':'..c.cy];local ns=n and n.shape
+     if ns and (ns.kind=='water' or ns.kind=='pier' and not ns.land) then
+      local e,low=d<0 and x or x+16,-(c.base or 0)
+      quad(b.v,b.i,{{e-d,H-.3,z},{e-d,H-.3,z+16},{e,low,z+16},{e,low,z}},uvFor(ts,0x0A9) or uv,.72)
+     end
+    end
    else plane(b.wv,b.wi,x,z,uvFor(ts,shape.water or 0x170) or uv,.05-(c.base or 0)) end
    local slot=ts.midToSlot[c.mid]
    if slot and ts.imageData and not c.stageHidden then
