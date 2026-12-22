@@ -712,7 +712,9 @@ M.FACE_REACH=3
 local DRY={[0x210]={0x25B,0x27A,0x2A3,0x343},[0x212]={0x25D,0x27C,0x2A5,0x392},[0x218]={0x263,0x2AB,0x2B3},[0x219]={0x264,0x2AC,0x2B4},
  [0x21A]={0x265,0x2AD,0x2B5},[0x220]={0x26A,0x26D,0x272,0x354,0x35C},[0x222]={0x26C,0x26F,0x274,0x356,0x35E}}
 -- The right door jamb carries four black pixels of the opening. Mirroring it paints a slit in the next corner.
-M.DRY_FACE={[0x215]=0x219,[0x307]=0x2F9}
+M.DRY_FACE={[0x215]=0x219,[0x307]=0x2F9,[0x235]=0x219,[0x237]=0x2F9}
+-- A stone with braille on it is read from the south: that one face wears its own tile, unmirrored. Every other face, and the rock beside it, is plain rock.
+M.PANEL={general__cave={[0x232]=true,[0x234]=true,[0x235]=true,[0x237]=true}}
 for dry,t in pairs(DRY)do for _,m in ipairs(t)do M.DRY_FACE[m]=dry end end
 local function rawFaceMid(c,cells)
  local Rock=V.require('Gen3Rock')
@@ -1546,7 +1548,10 @@ function M.append(c,cells,emit,uvFor)
   if T>f1+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f1,T,e) end
   drops[3]=nil
  end
- if drops[3] then face(emit,fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,drops[3],T,ends(3,2,1)) end
+ if drops[3] then
+  local panel=(M.PANEL[c.pair or ''] or {})[c.mid] and uvFor(c.ts,c.mid)
+  face(emit,panel or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,drops[3],T,ends(3,2,1))
+ end
  if drops[4] then face(emit,fuv,M.SHADE[4],x+16,z,x,z,0,1,drops[4],T,ends(4,1,2)) end
  if M.UP_FACES then
   for i,d in ipairs(DIRS)do
