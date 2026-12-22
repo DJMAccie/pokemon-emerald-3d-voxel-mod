@@ -10,6 +10,8 @@
 --   {reload={files={...}, src='...', profile='...'}}
 --     -- hot-reloads safe lib/data modules in place and rebuilds the scene;
 --     -- returns reload_action=restart for unsafe modules
+--   {swap={files={...}, profile='...'}}
+--     -- all mod/lib code fresh from disk in the running game (tools/em_server.py)
 --   {batch={cmd1, cmd2, ...}} -- runs multiple commands in one IPC round trip
 --   {status=true}            -- returns pid, age, map, mem, loaded files, counters
 --   {quit=true}              -- exit cleanly
@@ -744,6 +746,83 @@ return function(game)
   }
  end
 
+ -- ===== 5b. FULL CODE SWAP (tools/em_server.py) =====
+ -- {swap={files={...}, profile=...}}: the files are already in the profile. Every mod/lib module except KEEP_MODULES
+ -- starts fresh from disk (also the unchanged ones, so no cache of the old code stays) and every table that somebody
+ -- still holds becomes a window on the new one. A changed KEEP module (hooks, settings, shaders) asks for a restart.
+ local KEEP_MODULES = {}
+ for n in ([[BattleShots CameraSettings Gen3Battle Gen3Integration Gen3SceneOptions ModSetting RenderDistance Shadows
+  TreePresentation UiBackplates Water DebugWalk Gen3BattleHud Gen3FlyOver Gen3FlyGround Gen3Recap Gen3SpriteLight
+  Gen3StadiumModels StadiumModels Gen3SurfMount Gen3FieldModels Gen3FieldBake field_model_worker TourMode DayNight
+  Generation RenderRecovery BuildBudget Gen3Legends Gen3LegendPixels Gen3BattleStage Voxel3D Sky ShadowMap DrawUniforms
+  Mat4 FlatMesh PixelCanvas TiltShift ModelInstances ForestAtmos TowerGraveMist WorldUnderlay CanopyBillboard
+  BattleOcclusion]]):gmatch('%S+') do KEEP_MODULES[n] = true end
+ local pastTables = {} -- name -> weak list of every table this module ever returned
+
+ local function findSceneStream()
+  sceneStream = nil
+  if not (Scene and Scene.invalidate) then return end
+  for i = 1, 60 do
+   local name, val = debug.getupvalue(Scene.invalidate, i)
+   if not name then break end
+   if name == 'stream' and type(val) == 'table' then sceneStream = val; break end
+  end
+ end
+
+ local function doSwap(req)
+  if not (vModules and vDataFiles) then return { 'reload_action=restart', 'reason=module cache inaccessible' } end
+  local modRoot = (req.profile or os.getenv('QA_PROFILE_DIR') or '') .. '/mods/emerald_3d_voxel_mod'
+  for _, raw in ipairs(req.files or {}) do
+   local kind, name, rel = relToKindAndName(raw)
+   if kind == 'other' or (kind == 'lib' and KEEP_MODULES[name]) then
+    return { 'reload_action=restart', 'reason=' .. rel .. ' stays loaded' }
+   end
+   local f = io.open(modRoot .. '/' .. rel, 'rb') -- a file that is gone is no error: nobody asks for it any more
+   if f then
+    f:close()
+    local chunk, err = loadfile(modRoot .. '/' .. rel)
+    if not chunk then error('compile error in ' .. rel .. ': ' .. tostring(err), 0) end
+   end
+  end
+  if Scene and Scene.invalidate then Scene.invalidate() end
+  local old, oldData, names = {}, {}, {}
+  for name, val in pairs(vModules) do
+   if not KEEP_MODULES[name] then old[name] = val; names[#names + 1] = name end
+  end
+  table.sort(names)
+  for name in pairs(old) do vModules[name] = nil end
+  for name, val in pairs(vDataFiles) do oldData[name] = val end
+  for name in pairs(oldData) do vDataFiles[name] = nil end
+  local ok, err = xpcall(function() for _, name in ipairs(names) do V.require(name) end end, debug.traceback)
+  if not ok then -- the new code does not load: the old code goes on
+   for name in pairs(vModules) do if not KEEP_MODULES[name] then vModules[name] = nil end end
+   for name, val in pairs(old) do vModules[name] = val end
+   for name in pairs(vDataFiles) do vDataFiles[name] = nil end
+   for name, val in pairs(oldData) do vDataFiles[name] = val end
+   error('runtime error while the new code loads: ' .. tostring(err), 0)
+  end
+  for name, val in pairs(old) do
+   local new = vModules[name]
+   if type(val) == 'table' and type(new) == 'table' and val ~= new then
+    local list = pastTables[name] or setmetatable({}, { __mode = 'v' })
+    pastTables[name] = list
+    list[#list + 1] = val
+    for _, t in pairs(list) do
+     setmetatable(t, nil)
+     for k in pairs(t) do t[k] = nil end
+     setmetatable(t, { __index = new, __newindex = new })
+    end
+   end
+  end
+  old, oldData = nil, nil
+  Scene = V.require('Gen3Scene')
+  findSceneStream()
+  state.map = nil -- the next command loads its map again
+  collectgarbage(); collectgarbage()
+  reloadCount = reloadCount + 1
+  return { 'reload_action=hot', 'reloaded=' .. #names }
+ end
+
  local function getMemoryKB()
   local luaKB = collectgarbage('count')
   local rssKB = 0
@@ -794,6 +873,9 @@ return function(game)
   end
   if cmd.reload then
    return doHotReload(cmd.reload)
+  end
+  if cmd.swap then
+   return doSwap(cmd.swap)
   end
   if cmd.batch then
    local out = {}
