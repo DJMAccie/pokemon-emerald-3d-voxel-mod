@@ -17,6 +17,9 @@ local brown={[0x175]=1,[0x176]=2,[0x17D]=3,[0x17E]=4}
 local mossdeep={[0x33B]=1,[0x33D]=2,[0x17D]=3,[0x17E]=4}
 local white={[0x338]=1,[0x33A]=2,[0x348]=3,[0x34A]=4}
 local singleWhite={[0x21A]=true}
+-- The red-brown foot of the white crater: a low upright ledge against the cliff, on plain sea.
+local foot={[0x2C1]=true,[0x2C8]=true,[0x2C9]=true,[0x2D0]=true,[0x2D1]=true,[0x2D8]=true,[0x2D9]=true}
+M.FOOT=6
 -- Walkable low-profile 3D floor details (cave craters, seafloor mounds, underwater seabed stones): mid -> base floor mid
 local floorDetails={
  general__meteor_falls={[0x23C]=0x201,[0x23D]=0x201,[0x23E]=0x201,[0x23F]=0x201},
@@ -53,7 +56,9 @@ function M.join(cells)
   end
   local fd=not c.boundary and floorDetails[c.pair] and floorDetails[c.pair][c.mid]
   if fd and (c.collision or 0)~=7 then c.floorDetail=fd end
-  if c.pair=='general__mossdeep' and singleWhite[c.mid] and not c.boundary then
+  if c.pair=='general__mossdeep' and foot[c.mid] and not c.boundary then
+   c.shape={kind='water',reef=true,foot=true,level=0}
+  elseif c.pair=='general__mossdeep' and singleWhite[c.mid] and not c.boundary then
    c.shape={kind='water',reef=true,nativeReefFloor=true,level=0,lowReef=true}
   else
   local quadrants=grey[c.mid] and grey or brown
@@ -112,14 +117,14 @@ local function artwork(c)
  local pixels={}
  for y=0,15 do for x=0,15 do
   local r,g,b,a=ts.imageData:getPixel(ox+x,oy+y)
-  if (brown[c.mid] or c.pair=='general__mossdeep' and (mossdeep[c.mid] or white[c.mid] or singleWhite[c.mid])) and ts.overImageData then
+  if (brown[c.mid] or c.pair=='general__mossdeep' and (mossdeep[c.mid] or white[c.mid] or singleWhite[c.mid] or foot[c.mid])) and ts.overImageData then
    local rr,gg,bb,aa=ts.overImageData:getPixel(ox+x,oy+y)
    if aa>.5 then r,g,b,a=rr,gg,bb,aa end
   end
   if q then
    local u,v=x+(q%2==0 and 8 or -8),y+(q>2 and 8 or -8)
    if u>=0 and u<16 and greyRows[v+1] and math.floor(greyRows[v+1]/2^u)%2==1 then pixels[y*16+x]=r end
-  elseif a>.5 and r>=b then pixels[y*16+x]=r end
+  elseif a>.5 and r>=b+(c.shape.foot and .06 or 0) then pixels[y*16+x]=r end
  end end
  ts.reefArt[c.mid]=pixels
  return pixels
@@ -130,6 +135,7 @@ function M.append(c,cells,uv,emit)
   if x>=0 and x<16 and y>=0 and y<16 then return art[y*16+x] end
   local n=cells[(c.cx+math.floor(x/16))..':'..(c.cy+math.floor(y/16))]
   if n and n.shape.reef then return artwork(n)[y%16*16+x%16] end
+  if c.shape.foot and n and (n.base or 0)>0 then return 1 end
  end
  local scale=(c.shape and c.shape.lowReef) and .9 or 1.85
  local raw={}
@@ -157,6 +163,10 @@ function M.append(c,cells,uv,emit)
  end
  local function cornerH(vx,vz)
   local sum,n=0,0
+  if c.shape.foot then
+   for _,d in ipairs({{-1,-1},{0,-1},{-1,0},{0,0}})do if not pixel(vx+d[1],vz+d[2]) then return M.FOOT-2 end end
+   return M.FOOT
+  end
   for _,d in ipairs({{-1,-1},{0,-1},{-1,0},{0,0}})do
    local h=smoothH(vx+d[1],vz+d[2])
    if h>0 then sum=sum+h;n=n+1 end
