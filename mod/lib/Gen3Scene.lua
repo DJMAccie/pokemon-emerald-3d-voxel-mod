@@ -521,6 +521,10 @@ local function build(req,cache,previous)
       end
      end
     end
+    if c.primary=='general' and (mid==0x15E or mid==0x15F) and regionId and not c.boundary then
+     local p,k=V.require('Gen3PinData').of(regionDef),rx..':'..ry
+     c.shoreZero=p and p.cells and not p.arrows[k] and (not p.cells[k] or p[p.cells[k]][3]==0)
+    end
     -- Isolated pale sea stacks need the same pinned slopes as the continuous rim.
     local pale=pair=='general__mossdeep' and collision==7 and c.shape.kind=='flat' and
      (mid==0x2AB or mid==0x2AD or mid==0x2B4 or mid==0x2B5 or (mid>=0x338 and mid<=0x34A and mid%8<=2))

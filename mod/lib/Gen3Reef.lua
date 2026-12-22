@@ -44,6 +44,13 @@ function M.join(cells)
   end
  end
  for _,c in pairs(cells)do
+  -- A corner tile of the rock edge in the shallows that belongs to no 2x2 stack and has no height is just shallow water.
+  if c.shoreZero and (c.mid==0x15E or c.mid==0x15F) then
+   local side,below=cells[(c.cx+(c.mid==0x15E and 1 or -1))..':'..c.cy],cells[c.cx..':'..(c.cy+1)]
+   if side and side.mid~=(c.mid==0x15E and 0x15F or 0x15E) and below and below.mid~=c.mid+0x10 and not (below.mid==0x166 or below.mid==0x167) then
+    c.mid=0x19E;c.shape={kind='flat',reviewedSurface=true}
+   end
+  end
   local fd=not c.boundary and floorDetails[c.pair] and floorDetails[c.pair][c.mid]
   if fd and (c.collision or 0)~=7 then c.floorDetail=fd end
   if c.pair=='general__mossdeep' and singleWhite[c.mid] and not c.boundary then
