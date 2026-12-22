@@ -23,6 +23,18 @@ local function heightmap(id)
   end
  end
  assert(i==W*src[2],'Height-map size mismatch in '..id)
+ -- A cell of a cliff above all the land round it is a lone pillar (a rock on its own is not): its top comes down to the highest neighbour.
+ local peaks={}
+ for k,a in pairs(arrows)do if #a.dir==1 and not a.stairs then
+  local x,y=k:match('^(%d+):(%d+)$');local top,n,cliff=nil,0,0
+  for dy=-1,1 do for dx=-1,1 do if dx~=0 or dy~=0 then
+   local nk=(x+dx)..':'..(y+dy);local h=arrows[nk] and arrows[nk].hi or hgt[nk]
+   if h then n=n+1;top=math.max(top or h,h) end
+   if arrows[nk] and dx*dy==0 then cliff=cliff+1 end
+  end end end
+  if n>=5 and cliff>=2 and top<a.hi then peaks[a]=a.hi-top end
+ end end
+ for a,d in pairs(peaks)do a.lo,a.hi=a.lo-d,a.hi-d end
  local pins,cells={},{}
  for _,k in ipairs(order)do
   if not cells[k] then
