@@ -649,7 +649,8 @@ function M.bind(cells,regions)
        if cand and fam(cand)=='rock' and math.abs((cand.height or 0)-(q.height or 0))<=M.COURSE then q=cand end
       end
      end
-     distance,donor,near=d,(q and q.height or 0)+r.floorOffset,r
+     -- open sea outside the maps lies at sea level, also beside a map that is lifted as a whole
+     distance,donor,near=d,c.boundary=='water' and c.mid==0x170 and not c.shape.river and 0 or (q and q.height or 0)+r.floorOffset,r
     end
    end
    c.base=donor or 0

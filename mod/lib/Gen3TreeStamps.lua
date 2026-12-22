@@ -46,8 +46,8 @@ M.TIPS={
 -- Feet of the narrow tree on another ground than plain grass, each with its own tree above it.
 M.NARROW_FEET={battle_frontier_outside_east=ids(0x360,0x361,0x368,0x369),ever_grande=ids(0x26A),
  fortree=ids(0x253,0x2D7,0x2DF,0x2E7),lavaridge=ids(0x201),mauville=ids(0x226,0x2C9),rustboro=ids(0x307)}
--- Bridge tiles whose ground layer is the picture of a tree crown: grass lies under the planks.
-M.LEAF_FLOOR={fortree=ids(0x214,0x21C,0x256)}
+-- Bridge tiles whose ground layer is the picture of a tree crown: the same piece of bridge over grass is drawn.
+M.LEAF_FLOOR={fortree={[0x214]=0x213,[0x21C]=0x21B,[0x256]=0x001}}
 
 -- The long round bush of the jungle routes: bodies left, middle, right; its rim lies on the row to the north,
 -- over tall grass or over the feet of a tree row.
@@ -142,8 +142,9 @@ function M.claim(cells)
   if c.primary=='general' and (c.mid==0x1FC or c.mid==0x1FD) then
    c.shape={kind='tree',ground=0x001,root=false}
   end
-  if (M.LEAF_FLOOR[c.secondary] or {})[c.mid] and c.shape and c.shape.kind=='flat' then
-   local sh={};for k,v in pairs(c.shape)do sh[k]=v end;sh.groundMid=0x001;c.shape=sh
+  local floor=(M.LEAF_FLOOR[c.secondary] or {})[c.mid]
+  if floor and c.shape and c.shape.kind=='flat' then
+   local sh={};for k,v in pairs(c.shape)do sh[k]=v end;sh.groundMid=floor;c.shape=sh
   end
  end
  for _,c in pairs(cells)do

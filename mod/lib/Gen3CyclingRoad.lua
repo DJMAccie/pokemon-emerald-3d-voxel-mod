@@ -188,7 +188,10 @@ end
 function M.settle(cells)
  for _,c in pairs(cells)do
   local r=c.shape and c.shape.cyclingRoad
-  if (r and r~='deck') or (c.shape and c.shape.roadTree) then c.base=0 end
+  -- the white rail of the quay runs on under the deck, on the ground
+  local rail=c.shape and c.shape.whiteRail and M.LAND[c.mid] and (road(cells[(c.cx-1)..':'..c.cy]) or road(cells[(c.cx+1)..':'..c.cy]))
+  if (r and r~='deck') or (c.shape and c.shape.roadTree) or rail then c.base=0 end
+  if rail then c.floorHigh=nil;if c.hmap then c.heightmapBase=0;c.heightmapHigh=nil end end
  end
 end
 

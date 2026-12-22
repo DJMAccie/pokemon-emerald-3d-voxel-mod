@@ -1021,7 +1021,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   local fb=c.pair=='general__fallarbor' and (lid and 0x241 or 0x264)
    or c.pair=='general__lavaridge' and (lid and 0x271 or 0x27A)
    or c.pair=='general__sootopolis' and (lid and 0x2D9 or 0x2E1)
-   or (lid and 0x071 or 0x0A9)
+   or (lid and (M.CAVE_TOP[c.pair or ''] or 0x071) or 0x0A9)
   if c.ts.midToSlot[fb] then best,ts=fb,c.ts end
  end
  local uv=best and cropWater(ts,best,uvFor(ts,best)) or nil
