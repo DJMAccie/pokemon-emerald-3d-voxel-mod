@@ -957,6 +957,12 @@ local RED_CLIFF={}
 for m=0x268,0x27C do RED_CLIFF[m]=true end
 for _,m in ipairs({0x213,0x215,0x21B,0x21D,0x289,0x306,0x307,0x30A,0x30B,0x30C,0x30E,0x30F,0x312,0x313,0x31E,0x323,0x32A,0x32B,0x32C,
  0x32D,0x331,0x332,0x334,0x33A,0x33B,0x33C,0x346,0x347,0x34D})do RED_CLIFF[m]=true end
+local MIXED={[0x0EE]=true,[0x0EF]=true,[0x157]=true,[0x15E]=true,[0x15F]=true,[0x166]=true,[0x167]=true,[0x16E]=true,[0x16F]=true,
+ [0x177]=true,[0x17F]=true,[0x187]=true,[0x18F]=true}
+local function mixedRock(m)
+ return MIXED[m] or (m>=0x068 and m<=0x06D) or (m>=0x070 and m<=0x07B) or (m>=0x080 and m<=0x082) or (m>=0x088 and m<=0x08C and m~=0x089)
+  or m==0x090 or m==0x092 or m==0x09B or m==0x09C or m==0x0A8 or m==0x0AA or m==0x0AB or m==0x0AC
+end
 function M.ledgeFaceUV(c,cells,uvFor,lid)
  local slot=lid and 'lidCleanUV' or 'ledgeUV'
  if c[slot]~=nil then return c[slot] or nil end
@@ -996,6 +1002,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   if c.ts and c.ts.midToSlot[m] then best,ts=m,c.ts end
  end
  if best and shoreArt(c,best) then best=lid and 0x071 or 0x0A9;ts=c.ts end
+ if best and not lid and c.primary=='general' and mixedRock(best) then best,ts=0x0A9,c.ts end -- a cliff-edge tile carries grass, sand or a shadow strip beside its rock
  -- The wall is drawn with the atlas of its own cell: a tile voted in the atlas of a neighbour map is looked up there.
  if best and ts~=c.ts then
   if best<0x200 and from.primary==c.primary and c.ts and c.ts.midToSlot[best] then ts=c.ts else best=nil end
@@ -1280,7 +1287,7 @@ local function cliffArt(c)
  if c.pair=='general__fallarbor' and (m==0x201 or m==0x202 or m==0x203 or m==0x209 or m==0x20B or m==0x211 or m==0x213) then return 0x071,0x0A9,0x07C end
  if m>=0x068 and m<=0x06D or m>=0x070 and m<=0x07D or m>=0x080 and m<=0x082
    or m>=0x088 and m<=0x08C or m>=0x090 and m<=0x094 or m==0x09B or m==0x09C
-   or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or m==0x0BF or m==0x0EE or m==0x0EF or c.shape.coastalRidge then
+   or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or m==0x0BF or m==0x0A0 or m==0x0A2 or m==0x0A3 or MIXED[m] or c.shape.coastalRidge then
   return 0x071,0x0A9,0x07C
  end
 end
