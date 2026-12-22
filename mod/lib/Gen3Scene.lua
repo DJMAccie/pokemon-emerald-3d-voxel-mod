@@ -797,6 +797,9 @@ local function build(req,cache,previous)
   end
   if not moved then break end
  end
+ for _,c in pairs(cells)do -- the rock behind the rim of a secret base is one course high: no pillar on a corner
+  if c.primary=='secret_base' and (c.base or 0)>16 and V.require('Gen3Blocks').secretRock(c) then c.base=16;c.floorHigh=nil;if c.hmap then c.heightmapBase=16;c.heightmapHigh=nil end end
+ end
  Budget.check();V.require('Gen3Rock').mapId=def and def.id
  V.require('Gen3Rock').cave(def);Budget.check()
  V.require('Gen3Cave').air(cells)
