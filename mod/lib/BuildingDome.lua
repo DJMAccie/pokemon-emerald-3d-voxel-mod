@@ -7,6 +7,23 @@ M.MODELS={
  x_verdanturf_battletent={rise=16,run=22},
 }
 
+-- Thatched roofs: sides and back between these heights are thatch only, never the outline, ball collar or door drawn over them.
+M.THATCH={pacifidlog_hut={h0=17,h1=40,u=24,v=30}}
+function M.thatch(q,p,data)
+ local out={}
+ for i=1,#q do out[i]=q[i] end
+ for i=1,#q,10 do
+  if q[i]~=1 and q[i+3]>=p.h0 and q[i+3]<p.h1 then
+   for t=0,20 do
+    local u,v=math.floor(q[i+7]+(p.u-q[i+7])*t/20),math.floor(q[i+8]+(p.v-q[i+8])*t/20)
+    local r,g,b=data:getPixel(u,v)
+    if g>=r and g>b then out[i+7],out[i+8]=u,v;break end
+   end
+  end
+ end
+ return out
+end
+
 local function key(f,plane,a,y)return ((f*256+plane+128)*256+a+128)*64+y end
 
 -- data: the drawing. A back roof texel that is outline, or no colour of the tent's middle (the cliff behind the tent),

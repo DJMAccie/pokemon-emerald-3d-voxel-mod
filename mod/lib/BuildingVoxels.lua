@@ -802,6 +802,8 @@ function M.mesh(bld,data,img,glass)
  if rs then m.tall=m.tall or raise(q,rs);q=m.tall end
  local rp=Dome.MODELS[m.name]
  if rp then m.dome=m.dome or Dome.build(q,rp,data);q=m.dome end
+ rp=Dome.THATCH[m.name]
+ if rp then m.dome=m.dome or Dome.thatch(q,rp,data);q=m.dome end
  local repaint={}
  do
   local ts=bld.ts
