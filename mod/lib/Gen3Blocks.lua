@@ -654,6 +654,9 @@ M.DOOR_BEHAVIOR={[0x60]=true,[0x69]=true,[0x6E]=true,[0x6F]=true,[0x8D]=true}
 -- higher, rock above. M.DOOR_RECESS=true brings back the old notch (doorway cell lowered to the threshold).
 M.DOOR_RECESS=false
 local darkHole
+-- The dent of a secret base in a cliff (yellow, brown, red rock): a front picture, one course high. No side, top or neighbour wears it.
+M.DENTS={[0x1A0]=true,[0x1A8]=true,[0x1B0]=true}
+local function dent(c)return c.primary=='general' and M.DENTS[c.mid] or false end
 function M.lowerArches(cells)
  for _,c in pairs(cells)do
   local s=c.blocks and c.base and cells[key(c.cx,c.cy+1)]
@@ -820,7 +823,7 @@ local function rawFaceMid(c,cells)
      local n=cells[key(q.cx+d[1],q.cy+d[2])]
      if n and not seen[n] and n.blocks and n.ts==c.ts and (not mass or n.mass==mass) then
       seen[n]=true;nxt[#nxt+1]=n
-      if faceLike(n.ts,n.mid,st) and not darkHole(n.ts,n.mid) and not M.SECRET_DOOR[n.behavior] then votes[n.mid]=(votes[n.mid] or 0)+1;if votes[n.mid]>bn or (votes[n.mid]==bn and n.mid<best) then best,bn=n.mid,votes[n.mid] end end
+      if faceLike(n.ts,n.mid,st) and not darkHole(n.ts,n.mid) and not M.SECRET_DOOR[n.behavior] and not dent(n) then votes[n.mid]=(votes[n.mid] or 0)+1;if votes[n.mid]>bn or (votes[n.mid]==bn and n.mid<best) then best,bn=n.mid,votes[n.mid] end end
      end
     end
    end
@@ -947,6 +950,7 @@ local function cropWater(ts,mid,uv)
  local function at(s,t)return lerp(lerp(uv[1],uv[2],s),lerp(uv[4],uv[3],s),t) end
  return {at(s0,t0),at(s1,t0),at(s1,t1),at(s0,t1)}
 end
+local function rockFace(ts,mid)local t=V.require('Gen3Rock').tileArt(ts,mid);return t and t.face end
 M.LEDGE_REACH=12
 M.LEDGE_VOTES=24
 local function shoreArt(c,mid)
@@ -976,7 +980,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
     local n=cells[key(q.cx+d[1],q.cy+d[2])]
     if n and not seen[n] then
      seen[n]=true
-     if n.blocks and n.ts and n.mid and not n.boundary and not M.SECRET_DOOR[n.behavior] and nv<M.LEDGE_VOTES then
+     if n.blocks and n.ts and n.mid and not n.boundary and not M.SECRET_DOOR[n.behavior] and nv<M.LEDGE_VOTES and not dent(n) and not (lid and rockFace(n.ts,n.mid)) then -- a face tile is no top
       local fm=n.shape and n.shape.coastalRidge and (lid and 0x071 or 0x0A9) or (lid and n.mid or faceMid(n,cells))
       if not ts then ts,from=n.ts,n end
       if n.ts==ts and (lid or not darkHole(ts,fm)) then votes[fm]=(votes[fm] or 0)+1;nv=nv+1 end
@@ -989,7 +993,7 @@ function M.ledgeFaceUV(c,cells,uvFor,lid)
   ring=nxt
  end
  local best,bn,bl
- for pass=1,2 do -- clean rock tiles first; any voted tile only when none is clean
+ for pass=1,lid and c.primary=='general' and 1 or 2 do -- clean rock tiles first; any voted tile only when none is clean (a top then takes plain rock, below)
   for mid,n in pairs(votes)do
    local l=lumOf(ts,mid) or 1
    if (pass==2 or (impure(ts,mid)<=M.PURE and not (lid and grey(ts,mid)>.01))) and (not best or n>bn or (n==bn and l<bl)) then best,bn,bl=mid,n,l end
@@ -1476,6 +1480,8 @@ function M.append(c,cells,emit,uvFor)
  elseif not cave and c.floor and c.floor.cls=='FACE' and c.ts and c.mid and lidDirty(c.ts,c.mid) then lid=M.ledgeFaceUV(c,cells,uvFor,true) or cropWater(c.ts,c.mid,lid) end
  local fuv=cropWater(c.ts,fm or c.mid,fm and uvFor(c.ts,fm) or uvFor(c.ts,c.mid))
  if impure(c.ts,fm or c.mid)>M.PURE then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end -- a notched corner tile: the ridge's clean rock instead
+ local dented=dent(c) and c.shape.kind=='cliff'
+ if dented then lid,fuv=M.ledgeFaceUV(c,cells,uvFor,true) or lid,M.ledgeFaceUV(c,cells,uvFor) or fuv end
  -- the opening of a doorway is drawn once, on its front; its other sides are plain rock
  if c.shape.kind=='caveWall' and c.ts and fm and (c.doorArch or darkHole(c.ts,fm)) then fuv=M.ledgeFaceUV(c,cells,uvFor) or fuv end
  lid,fuv=coastalUV(c,cells,uvFor,lid,fuv,fm)
@@ -1656,7 +1662,7 @@ function M.append(c,cells,emit,uvFor)
   if T>f0+.25 then face(emit,M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f0,T,e) end
   drops[3]=nil
  end
- if drops[3] and (door or secret) and not M.DOOR_RECESS then
+ if drops[3] and (door or secret or dented) and not M.DOOR_RECESS then
   local e=ends(3,2,1);local f1=math.min(T,drops[3]+16)
   face(emit,uvFor(c.ts,c.mid) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,drops[3],f1,e)
   if T>f1+.25 then face(emit,not secret and M.ledgeFaceUV(c,cells,uvFor) or fuv,M.SHADE[3],x,z+16,x+16,z+16,0,-1,f1,T,e) end
