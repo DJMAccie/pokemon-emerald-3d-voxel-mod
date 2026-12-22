@@ -298,7 +298,7 @@ local function releaseGeometry(cache)
  end
  for _,batch in ipairs(cache.treeInstances or {})do batch:release()end
  if cache.leaves then cache.leaves:release() end
- if cache.farSea and cache.farSea.mesh then cache.farSea.mesh:release() end
+ for _,k in ipairs({'sea','land'})do if cache.farSea and cache.farSea[k] then cache.farSea[k]:release() end end
  V.require('Gen3Lamp').release(cache)
 end
 local stream=SceneStream.new(releaseGeometry,3)
@@ -2351,7 +2351,7 @@ local function build(req,cache,previous)
  end
  if not replay and not cam.battle and not req.budget and Pairs.outdoor(def) and tonumber(def.mapType)~=5 and not openSky(def) then
   local far=V.require('Gen3FarSea').build(cells,req.game.data.maps,def.id,x0,z0,x1,z1,function(pair,mid)return groups[pair] and uvFor(groups[pair],mid)end)
-  if far then far.mesh=R.newMesh(far.v,far.i);far.v,far.i=nil,nil;end
+  if far then for _,k in ipairs({'sea','land'})do far[k]=far[k] and R.newMesh(far[k].v,far[k].i)end end
   cache.farSea=far
  end
  mark('geometry')
@@ -3170,7 +3170,7 @@ function M.draw(game,vw,vh,cam)
   and tonumber(def.mapType)~=5 and tonumber(def.mapType)~=6 and not openSky(def) and not atmosFog and fogBounds~=nil
   and cache.horizon and #cache.horizon>0
  local far=not plate and built and not cam.battle and not flying and cache.farSea
- local farTiles=far and far.mesh and Tiles._pairs[far.pair]
+ local farTiles=far and far.sea and Tiles._pairs[far.pair]
  -- where the sea runs on past the streamed cells, the picture fades at the far sea's own rectangle
  R.fog=not indoor and fogBounds and Distance.haze(background,M.fadeExtent,{cx,0,cz},farTiles and far.fog or fogBounds) or nil
  if showHorizon and R.fog and R.fog.bounds then R.fog.horizonActive=true end
@@ -3189,6 +3189,7 @@ function M.draw(game,vw,vh,cam)
   Options.underlay(indoor,cx,cz,background)
   Interior.draw(room)
   if built then terrain(R.draw)end
+  if farTiles and far.land then R.draw(far.land,farTiles.image)end
   if showHorizon then
    local w=V.companion and V.companion.atmosphereSnapshot and V.companion:atmosphereSnapshot()
    V.require('Gen3Horizon').draw(cache,fogBounds,background,cx,cz,w and w.haze and w.haze.density or 0)
@@ -3197,7 +3198,7 @@ function M.draw(game,vw,vh,cam)
  end
  local water=not plate and built and waterMeshes()or {}
  if farTiles then
-  water[#water+1]={far.mesh,farTiles.image,nil,far.height}
+  water[#water+1]={far.sea,farTiles.image,nil,far.height}
  end
  if cam.battle then
   for _,d in ipairs(water)do R.draw(d[1],d[2])end
