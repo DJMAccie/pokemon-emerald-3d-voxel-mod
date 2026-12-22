@@ -35,9 +35,9 @@ local function hutDeck(c)
  end
  return c.base==32 and (c.mid==0x233 or c.mid==0x237)
 end
-local function isDeck(n)return n and (hutDeck(n) or (n.base==32 and (n.collision or 0)==0 and M.DECK[n.mid])) or false end
+local function isDeck(n)return n and n.pair=='general__fortree' and (hutDeck(n) or (n.base==32 and (n.collision or 0)==0 and M.DECK[n.mid])) or false end
 M.isDeck=isDeck
-local function isBridge(n)return n and n.base==32 and (n.collision or 0)==0 and M.BRIDGE[n.mid] or false end
+local function isBridge(n)return n and n.pair=='general__fortree' and n.base==32 and (n.collision or 0)==0 and M.BRIDGE[n.mid] or false end
 
 local function slab(c,cells,emit,uvFor)
  local uv=uvFor(c.ts,hutDeck(c) and 0x23E or c.mid);if not uv then return end
@@ -251,8 +251,9 @@ local function floor(c,emit,uvFor)
  emit({{X,y,Z},{X+16,y,Z},{X+16,y,Z+16},{X,y,Z+16}},uv)
 end
 
-function M.append(c,cells,emit,uvFor)
- if not c.ts then return end
+-- own: the city is the map itself. Seen from the next route only its decks, bridges and ladders are built here.
+function M.append(c,cells,emit,uvFor,own)
+ if not c.ts or not (own or isDeck(c) or c.mid==M.RAIL_FOOT) then return end
  if (c.base or 0)>0 and ((c.collision or 0)~=0 or isDeck(c))then floor(c,emit,uvFor)end
  if hutDeck(c) then
   local output,dy=emit,32-c.base

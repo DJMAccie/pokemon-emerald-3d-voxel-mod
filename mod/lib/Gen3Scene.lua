@@ -1721,7 +1721,7 @@ local function build(req,cache,previous)
      local n=cells[(c.cx+d[1])..':'..(c.cy+d[2])]
      local nk=n and n.shape and n.shape.kind
      if n and not (n.shape and n.shape.canopy) and (nk=='flat' or nk=='grass' or nk=='flowers' or nk=='sand') and not (n.mass or n.bldModel or n.civic or n.column)
-       and (n.base or 0)>treeY+.01 and not n.shape.cyclingRoad and not (fv2 and V.require('Gen3Fortree').bridgeDrop(n)) then -- no wall under a rope bridge
+       and (n.base or 0)>treeY+.01 and not n.shape.cyclingRoad and not V.require('Gen3Fortree').isDeck(n) then -- no wall under a treetop deck or rope bridge
       local x0,z0,x1,z1
       if d[2]==1 then x0,z0,x1,z1=x+16,z+16,x,z+16 elseif d[2]==-1 then x0,z0,x1,z1=x,z,x+16,z
       elseif d[1]==-1 then x0,z0,x1,z1=x,z+16,x,z else x0,z0,x1,z1=x+16,z,x+16,z+16 end
@@ -1978,7 +1978,7 @@ local function build(req,cache,previous)
    if shape.planks and deckLow[c] then c.riverLevel=deckLow[c][1] end
    if shape.planks then V.require('Gen3Fence').extrude(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,1,shape.planks)
    elseif not flight then
-    local drop=FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
+    local drop=V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
     if drop then b.skipOver[#b.skipOver+1]=#b.v end
     plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or (shape.exitRock and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor,true)) or uv,drop or nil) end
    if c.floorDetail and not c.stageHidden then Reef.appendDetail(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end) end
@@ -2006,7 +2006,7 @@ local function build(req,cache,previous)
    end
   end
   if setBack and shape.kind~='deckFace' and shape.kind~='deckBack' and shape.kind~='deckEdge' and shape.kind~='deckHead' and shape.kind~='deckRamp' and not c.stageHidden then Decks.skirt(def,c,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
-  if FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and not c.stageHidden then V.require('Gen3Fortree').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
+  if c.pair=='general__fortree' and not c.stageHidden then V.require('Gen3Fortree').append(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor,def and def.id=='EM_FORTREE_CITY') end
   local sl=c.slope
   if sl and base==c.base then
    local function off(px,pz)
@@ -2105,7 +2105,7 @@ local function build(req,cache,previous)
       local cs,ns,e=c.slope or NO_SLOPE,n.slope or NO_SLOPE,SLOPE_EDGE[d[1]..':'..d[2]]
       local sloped=not deck and not ftree and c.primary~='secret_base' and low==(n.base or 0) and base==c.base
        and (cs[e[1]]~=0 or cs[e[2]]~=0 or ns[e[3]]~=0 or ns[e[4]]~=0)
-      if (deck and shape.planks) or (FORTREE_V2 and def and def.id=='EM_FORTREE_CITY' and V.require('Gen3Fortree').isDeck(c)) then -- wooden decks have their own slab and posts
+      if (deck and shape.planks) or V.require('Gen3Fortree').isDeck(c) then -- wooden decks have their own slab and posts
       elseif deck then
        local t=math.min(DECK_THICKNESS,base-low)
        band(base-t,base,t)
