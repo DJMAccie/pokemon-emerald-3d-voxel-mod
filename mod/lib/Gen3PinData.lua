@@ -63,10 +63,59 @@ local function tide(room,x,y,dry)
 end
 tide('ENTRANCE_ROOM',12,8,0x211)
 tide('INNER_ROOM',13,7,0x201)
+-- The corners of a sea island, in deep and in shallow water. The same tiles are the quarters of a loose boulder, so
+-- the drawing leaves some on the water. Where the island goes on beside them they are its round corner, one course
+-- high, like the corners 0x182/0x184. {side of the island, arrow, the other half and the other row of a boulder}
+local NORTH={[0x175]={1,'SE',0x176,0x17D},[0x176]={-1,'SW',0x175,0x17E},[0x15E]={1,'SE',0x15F,0x16E},[0x15F]={-1,'SW',0x15E,0x16F},
+ [0x172]={1,'SE',0x174,0x17D},[0x174]={-1,'SW',0x172,0x17E}}
+local MOSSDEEP={[0x33B]={1,'SE',0x33D,0x17D},[0x33D]={-1,'SW',0x33B,0x17E}}
+local SOUTH={[0x17D]={1,'NE',0x17E},[0x17E]={-1,'NW',0x17D},[0x16E]={1,'NE',0x16F},[0x16F]={-1,'NW',0x16E}}
+local function islandCorners(p,l)
+ local function mid(x,y)local c=l:cellAt(x,y);return c and c.mid end
+ local function top(x,y)local k=x..':'..y;local a=p.arrows[k];return a and a.hi or p.cells[k] and p[p.cells[k]][3] or 0 end
+ local function pass(corner,fits)
+  local found={}
+  for k,zi in pairs(p.cells)do
+   local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
+   local m=mid(x,y)
+   local q=corner[m] or (corner==NORTH and l.pair=='general__mossdeep' and MOSSDEEP[m])
+   local lo=p[zi][3]
+   if q and fits(x,y,q,lo+1) then found[k]={dir=q[2],inner=false,lo=lo,hi=lo+1} end
+  end
+  for k,a in pairs(found)do p.arrows[k]=a;p.cells[k]=nil;p.objects[k]=nil end
+ end
+ pass(NORTH,function(x,y,q,hi)
+  local high=math.max(top(x+q[1],y),top(x,y+1)) -- (the corner of a higher wall is its own drawing)
+  return not (mid(x+q[1],y)==q[3] and mid(x,y+1)==q[4]) and top(x+q[1],y+1)>=hi and high>=hi and high<=hi+1
+ end)
+ pass(SOUTH,function(x,y,q,hi)
+  return p.arrows[x..':'..(y-1)] and top(x,y-1)>=hi and (mid(x+q[1],y)==q[3] or top(x+q[1],y)>=hi)
+ end)
+end
+-- The corners of a ledge are the ledge, also where the drawing holds them for a loose rock at the same height. As a
+-- thing on the ground they stood as a dark block or a fin beside the ledge. Only the four together are a loose rock.
+local LEDGE={[0x06B]=true,[0x06D]=true,[0x07B]=true,[0x07D]=true,[0x074]=true,[0x075]=true,[0x089]=true}
+local function ledgeCorners(p,l)
+ local function mid(x,y)local c=p.objects[x..':'..y] and l:cellAt(x,y);return c and c.mid end
+ local rock,flat={},{}
+ for k in pairs(p.objects)do
+  local x,y=k:match('^(%d+):(%d+)$');x,y=tonumber(x),tonumber(y)
+  local m=mid(x,y)
+  if m==0x06B and mid(x+1,y)==0x06D and mid(x,y+1)==0x07B and mid(x+1,y+1)==0x07D then
+   for _,q in ipairs({k,(x+1)..':'..y,x..':'..(y+1),(x+1)..':'..(y+1)})do rock[q]=true end
+  elseif LEDGE[m] or (m==0x07C and LEDGE[mid(x+1,y)]) then flat[k]=true end
+ end
+ for k in pairs(flat)do if not rock[k] then p.objects[k]=nil end end
+end
 function M.of(def,fallback)
  local id,l=def.id or fallback,def.midLayout
  local t=swaps[id]
  local c=t and l and l.cellAt and l:cellAt(t.x,t.y)
- return M.MAPS[c and t[c.mid] or id]
+ local p=M.MAPS[c and t[c.mid] or id]
+ if p and not p.cornersDone and l and l.cellAt then
+  p.cornersDone=true
+  if (l.pair or ''):find('^general__') then islandCorners(p,l);ledgeCorners(p,l) end
+ end
+ return p
 end
 return M
