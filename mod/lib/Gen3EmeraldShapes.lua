@@ -476,7 +476,7 @@ function M.of(primary,secondary,mid,behavior,collision)
   if G.roof[mid] then return {kind='roof',ground=ground,roofType='front'} end
   if G.wall[mid] then return {kind='wall',ground=ground} end
   -- The trees of the general tileset are drawn on grass, whatever floor the town has.
-  local t=tree(G,mid,G.grass);if t then return t end
+  local t=tree(G,mid,G.grass);if t then t.town=ground~=G.grass and ground or nil;return t end
   if G.canopyTree[mid] then
    if collision==BLOCKED then return {kind='tree',root=true,canopy=true,ground=G.grass,anchorX=8,anchorZ=8,art={{mid}}} end
    return {kind='flat',reviewedSurface=true}

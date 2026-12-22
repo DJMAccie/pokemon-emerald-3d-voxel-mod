@@ -111,7 +111,30 @@ function M.foot(cells)
  end
 end
 
+-- Past the map edge the forest starts on the floor of the last map row: a beach runs on
+-- between the first two rows of trees, no strip of grass along the sand.
+function M.shoreFill(cells)
+ local todo={}
+ for _,c in pairs(cells)do
+  if c.boundary and c.primary=='general' and c.shape and c.shape.kind=='tree' and c.shape.town then todo[#todo+1]=c end
+ end
+ for round=1,2 do
+  local hit={}
+  for _,c in ipairs(todo)do
+   local town=c.shape.town
+   for _,d in ipairs({{0,-1},{0,1},{-1,0},{1,0}})do
+    local n=c.shape.ground~=town and cells[(c.cx+d[1])..':'..(c.cy+d[2])]
+    local s=n and n.pair==c.pair and n.shape
+    if s and (n.boundary and s.town and s.ground==town or not n.boundary and (n.mid==town
+     or n.mid>=0x200 and (s.ground==town or s.groundMid==town or (M.TIPS[n.secondary] or {})[n.mid]))) then hit[#hit+1]=c;break end
+   end
+  end
+  for _,c in ipairs(hit)do local sh={};for k,v in pairs(c.shape)do sh[k]=v end;sh.ground=sh.town;c.shape=sh end
+ end
+end
+
 function M.claim(cells)
+ M.shoreFill(cells)
  for _,c in pairs(cells)do
   -- The rim of a terrace with a tree row behind it: the same rim as in front of grass, without the strip of leaves.
   if c.secondary=='lavaridge' and c.mid==0x316 and c.ts and c.ts.midToSlot[0x26C] then c.mid=0x26C end
