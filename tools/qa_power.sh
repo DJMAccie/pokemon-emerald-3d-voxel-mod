@@ -12,7 +12,7 @@
 #
 # Notes:
 #   - Uses tools/qa_power_tryp.sh with EM_DRIVER=em_power_driver.lua, EM_TOUR=1,
-#     QA_POWER=1 (no age limit, no idle exit), QA_ENGINE=gen1recomp-0.4.13 by default.
+#     QA_POWER=1 (no age limit, no idle exit), QA_ENGINE=gen1recomp-0.4.20 by default.
 #   - A file name with a slash is relative to mod/ (e.g. data/gen3_heightmaps.lua);
 #     a bare name is in mod/lib/ (e.g. Gen3Mass.lua).
 #   - reload patches safe modules in-place inside the running game and rebuilds
@@ -111,7 +111,7 @@ cmd_start(){
   if [ "${QA_ENGINE+x}" = "x" ]; then
     export QA_ENGINE
   else
-    export QA_ENGINE="gen1recomp-0.4.13"
+    export QA_ENGINE="gen1recomp-0.4.20"
   fi
   export EM_DRIVER="$DRIVER"
   export EM_TOUR="${EM_TOUR:-1}"

@@ -109,7 +109,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `BattleOcclusion` 33: A camera-relative opening to each complete battler group
 - `BattleShots` 231: The battle's own cutting
 - `BattleSpecies` 26: Species name and shininess of a battler, for the Stadium models
-- `Gen3Battle` 380: Presentation seam for the native FRLG battle engine
+- `Gen3Battle` 384: Presentation seam for the native FRLG battle engine
 - `Gen3BattleClear` 46: Whole-object visibility for a battle clearing and its camera corridor
 - `Gen3BattleHud` 44: Classic Emerald healthboxes, nudged to sit right under the 3D battle models; the battle textbox loses its pane
 - `Gen3BattleStage` 153: Where the 3D battle stands
@@ -157,7 +157,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3OctaHall` 105: The League champion's room: an eight-sided glass hall with a raised eight-sided platform, built whole from one
 - `Gen3PikeTail` 95: Battle Pike: the blade of Seviper's tail behind the building model. The model starts at row 19 with the thick
 - `Gen3SurfMount` 168: Gen3SurfMount The player's own Pokemon carries them over the water: the one that used Surf, drawn under the pl
-- `Gen3TrainerBody` 56: The player's back picture ends at the waist. Draws it on the 3D picture (not cut at the old 240 pixels) with t
+- `Gen3TrainerBody` 76: The player's back picture ends at the waist. Draws it on the 3D picture (not cut at the old 240 pixels) with t
 - `Generation` 42: Which cart is running, asked once and answered the same way everywhere
 - `ModSetting` 91: One of this mod's own settings
 - `PixelCanvas` 12: 
@@ -216,7 +216,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `settings` 20: The options of the wild Pokemon, with the values that an older version saved under another name.
 - `sheet_sizes` 38: Size of every Pokemon in the overworld: {world units per model unit, longest side in world units}, by National
 - `sheet_worker` 190: The thread of sheets.lua: nine large renders of a Pokemon model -> one sheet of small sprites.
-- `sheets` 204: The overworld sprites: nine-row sheets made on this computer from the player's own 3D models.
+- `sheets` 210: The overworld sprites: nine-row sheets made on this computer from the player's own 3D models.
 - `InGameOptions` 82: Native options adapters. Each mod ships its own copy and supplies only its own public schema; no other mod or 
 - `shared_simulation` 72: Host-only simulation for maps occupied by a guest. It reads map data without loading that map into the host's 
 

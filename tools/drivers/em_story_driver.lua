@@ -7,7 +7,7 @@
 -- before it.  Only the party, moves, items and money get help; each such call is
 -- recorded in the line of the step ("forced: ...").
 -- Run: scratch/bewaard/story61_run.sh, or by hand
---   EM_DRIVER=.../em_story_driver.lua EM_STORY_CKPT=<dir> QA_ENGINE=gen1recomp-0.4.13 \
+--   EM_DRIVER=.../em_story_driver.lua EM_STORY_CKPT=<dir> QA_ENGINE=gen1recomp-0.4.20 \
 --   QA_LIMIT=400 QA_ZOOM=-2 tools/qa_tryp.sh "" <abs outdir> - 7
 -- Env: EM_STORY_PHASE  play (default) | inventory | talk | party | probe | sweep
 --      EM_STORY_FROM   beat id to start at (loads the checkpoint of the beat before it)

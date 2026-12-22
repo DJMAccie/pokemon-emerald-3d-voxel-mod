@@ -34,7 +34,7 @@ MAIN="$AS/pokemon-love2d-rseqa"
 # QA_SRC: take the named files from this tree instead of the mod source (a QA-only probe build)
 E="$(cd "$(dirname "$0")/.." && pwd)"; M=${QA_SRC:-$E/mod}
 # Without QA_ENGINE the game is the installed app: its newest updates/ payload, Petya's version (the source checkout in
-# gen1recomp/ only supplies tests/drivers/util.lua). QA_ENGINE=gen1recomp-0.4.13 runs that source folder instead, on the
+# gen1recomp/ only supplies tests/drivers/util.lua). QA_ENGINE=gen1recomp-0.4.20 runs that source folder instead, on the
 # bare runtime of tools/engine/runtime.sh. It gets its own profile copies p5..p8 (the drivers only accept -p<digit>),
 # because a newer engine may rewrite the imported ROM data and options it boots.
 ENG=${QA_ENGINE:-gen1recomp}; case "$ENG" in /*) ;; *) ENG="$E/$ENG";; esac

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Second half of the game review (the first is tools/review_sweep.sh): map crossings, battle models 1-386, battles, Fly,
 # the start menu, the wild Pokemon, cave entrances. Four games at once, about 15 min.
-#   QA_ENGINE=gen1recomp-0.4.13 tools/review_play.sh <outdir> [cross models battle fly menu wild caves]
+#   QA_ENGINE=gen1recomp-0.4.20 tools/review_play.sh <outdir> [cross models battle fly menu wild caves]
 # Each job is <outdir>/<job>/run.log with its shots; the summary at the end prints what is wrong, per job.
 set -u
 mkdir -p "$1"; OUT=$(cd "$1" && pwd); E="$(cd "$(dirname "$0")/.." && pwd)"; shift; D="$E/tools/drivers"; WANT=" ${*:-cross models battle fly menu wild caves} "

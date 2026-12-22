@@ -153,6 +153,12 @@ return function(mod)
   love.graphics.pop()
   return ok and drawn~=false,why or drawn
  end
+ -- Stop the thread and wait for it. A thread that still runs blocks the return to the launcher.
+ function M.stop()
+  if not thread then return end
+  channel('jobs'):clear();channel('jobs'):push(false);thread:wait();thread=nil
+ end
+ mod.events:on('session.ending',M.stop) -- engine 0.4.20 and later
  local function start()
   if thread then
    if thread:isRunning()then return true end
@@ -163,7 +169,7 @@ return function(mod)
   thread=love.thread.newThread('mods/emerald_3d_voxel_mod/wilds/lib/gen3/sheet_worker.lua')
   channel('jobs'):clear();channel('made'):clear();thread:start(FOLDER,VERSION)
   -- a thread that still runs keeps the game from closing well
-  require('src.core.SessionLifecycle').registerProcessShutdown(function()channel('jobs'):clear();channel('jobs'):push(false);thread:wait()end)
+  require('src.core.SessionLifecycle').registerProcessShutdown(M.stop)
   return true
  end
  -- One small piece of work, so that the game stays smooth: call this once per frame.

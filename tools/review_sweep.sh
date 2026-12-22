@@ -1,7 +1,7 @@
 #!/bin/bash
 # Review of the whole game: every Emerald map at level 4 and 7, one line and one shot per view, then a fault list.
 #   tools/review_sweep.sh <outdir>            all 519 maps, four games at once (about 10 min)
-#   QA_ENGINE=gen1recomp-0.4.13 tools/review_sweep.sh <outdir>      on another engine, see tools/qa_tryp.sh
+#   QA_ENGINE=gen1recomp-0.4.20 tools/review_sweep.sh <outdir>      on another engine, see tools/qa_tryp.sh
 #   EM_ONLY=EM_A,EM_B tools/review_sweep.sh <outdir>                only these maps, one game: fair frame times
 #   SWEEP_YAW=90 EM_HOUR=13 tools/review_sweep.sh <outdir>           another camera direction (degrees), in daylight
 #   SWEEP_FILES="Gen3Scene.lua wilds/lib/x.lua" ...   changed mod files that are not installed yet (names as in qa_tryp.sh)

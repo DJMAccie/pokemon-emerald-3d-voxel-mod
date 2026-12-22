@@ -52,4 +52,24 @@ function M.draw(player,canvas,vw,vh,original,...)
  G.draw=draw
  return ok,err
 end
+-- The black bars that open at the start of a battle, over the full width and height of the world picture.
+-- rows = the engine's two window rows (0-160); returns the two edges in world units
+function M.bars(vh,rows)
+ local s=vh/160
+ return math.max(0,rows[1]*s),math.min(vh,rows[2]*s)
+end
+-- The same edges in the rows of the 240 x 160 picture in the middle.
+function M.inner(vh,rows)
+ local top,bottom=M.bars(vh,rows)
+ local my=(vh-160)/2
+ return {math.max(0,top-my),math.min(160,bottom-my)}
+end
+function M.drawBars(canvas,vw,vh,rows)
+ if not (rows and canvas) then return end
+ local G=love.graphics
+ local top,bottom=M.bars(vh,rows)
+ G.push('all');G.origin();G.setScissor();G.setShader();G.setBlendMode('alpha');G.setCanvas(canvas);G.scale(canvas:getWidth()/vw)
+ G.setColor(0,0,0,1);G.rectangle('fill',0,0,vw,top);G.rectangle('fill',0,bottom,vw,vh-bottom)
+ G.pop()
+end
 return M

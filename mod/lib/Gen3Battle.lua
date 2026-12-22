@@ -366,7 +366,11 @@ function M.install()
   local bgId,bgFade=vm and vm._animBgId,vm and vm._bgFade
   if camera.sheet then vm._animBgId,vm._bgFade=nil,nil end
   local vw,vh=Renderer:worldViewSize()
-  local drawn,err=V.require('Gen3TrainerBody').draw(trainer,Renderer.worldOverride or Renderer.worldCanvas,vw,vh,original,game,w,h)
+  local Body,target=V.require('Gen3TrainerBody'),Renderer.worldOverride or Renderer.worldCanvas
+  local rows=stageNow and stageNow.win0
+  if rows then stageNow.win0=Body.inner(vh,rows)end
+  local drawn,err=Body.draw(trainer,target,vw,vh,original,game,w,h)
+  if rows then stageNow.win0=rows;Body.drawBars(target,vw,vh,rows)end
   if camera.sheet then vm._animBgId,vm._bgFade=bgId,bgFade end
   restoreNative()
   drawing=false;Models.drawing=false;Hud.drawing=false
