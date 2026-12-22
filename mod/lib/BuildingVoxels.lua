@@ -676,11 +676,9 @@ function M.prepare(cells,def,claim,regions)
     end
     bld.groundMid=best
     -- A crown with its trunk hidden by a roof belongs at shrub height.
-    if name=='b091_dewfordtown_house2' then
-     for x=bld.cx,bld.cx+bld.width-1 do
-      local c=cells[x..':'..(bld.cy-1)]
-      if c and c.mid==0x239 then c.shape={kind='shrub',height=10,ground=0x124,groundMid=0x124} end
-     end
+    for x=bld.cx,bld.cx+bld.width-1 do
+     local c=cells[x..':'..(bld.cy-1)]
+     if c and c.secondary=='dewford' and c.mid==0x239 then c.shape={kind='shrub',height=10,ground=0x124,groundMid=0x124} end
     end
     -- Under a mound lies plain ground: its own tiles are no rock of the map any more.
     if m.mound then

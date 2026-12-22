@@ -715,6 +715,8 @@ local function sampler(o,member)
   return r,g,b,1,(ox+lx+.5)/(ts.cols*16),(oy+ly+.5)/(ts.rows*16)
  end
 end
+-- The purple ring round the trunk of an ash country tree is its shadow on the ground, no part of the tree.
+local function shadowRing(r,g,b)return r>g*1.3 and b>=g and r<.6 end
 local function treePixels(o,member,sample)
  local ts=o.ts
  local function crownPixel(px,py)
@@ -726,8 +728,9 @@ local function treePixels(o,member,sample)
  end
  return function(px,py)
   local r,g,b=crownPixel(px,py)
-  if r then return r,g,b,1 end
+  if r and (o.ashTree or not shadowRing(r,g,b)) then return r,g,b,1 end
   local r2,g2,b2,a2=sample(px,py)
+  if a2>0 and not o.ashTree and shadowRing(r2,g2,b2) then return 0,0,0,0 end
   return r2,g2,b2,a2
  end
 end

@@ -196,15 +196,16 @@ local function palmTrunk(c,emit,uvFor)
  prism(emit,uv,X,Z,X-w+2,X+w-2,-b,top,Z-w,Z+w)
 end
 
--- The crown: a drooping shell of CS px columns, centred over the trunk, textured from the art's own fronds.
-local function palmCrown(c,cells,emit,uvFor)
+-- The crown: a drooping shell of CS px columns, centred over the trunk. It is painted with the fronds alone (the
+-- over layer of the six crown tiles): the top takes art rows 10-24 from north to south, a side face goes down the
+-- art with its height, so no column is one stripe and no trunk or ground pixel gets into the leaves.
+local FRONDS={{0x248,0x249,0x24A},{0x250,0x251,0x252}}
+local function palmCrown(c,emit,uvFor)
  local b=c.base or 0
  local RX,RZ,CS,ST=M.CROWN_RX,M.CROWN_RZ,M.COL,M.STEP
  local Xa,Za=c.cx*16+8,(c.cy+1)*16+8
- local Xt,Zt=Xa,c.cy*16
- local uvC=uvFor(c.ts,c.mid);if not uvC then return end
  local nx,nz=2*RX/CS,2*RZ/CS
- local top,bot,art={},{},{}
+ local top,bot,col={},{},{}
  for i=0,nx-1 do for j=0,nz-1 do
   local x,z=Xa-RX+(i+.5)*CS,Za-RZ+(j+.5)*CS
   local u,v=(x-Xa)/RX,(z-Za)/RZ
@@ -214,15 +215,24 @@ local function palmCrown(c,cells,emit,uvFor)
    local t=M.UNDER+math.ceil(s*M.RISE/ST)*ST-(s<.45 and ST or 0)
    local k=i*nz+j
    top[k],bot[k]=t,t-M.SHELL
-   local px,pz=Xt+u*24,Zt+v*16
-   local ci,cj=math.floor(px/16),math.floor(pz/16)
-   local n=cells[ci..':'..cj]
-   local uv=n and n.ts and uvFor(n.ts,n.mid)or uvC
-   art[k]=texel(uv,math.floor(px)-ci*16,math.floor(pz)-cj*16)
+   col[k]={u,10+(v+1)*7}
   end
  end end
- local function side(k,k2,quad,uv,sh)
+ local function frond(u,ay)
+  ay=math.floor(math.min(ay,28))
+  local ax=math.floor(24+u*math.min(22,13+(ay-9)*1.7))
+  local uv=uvFor(c.ts,FRONDS[math.floor(ay/16)+1][math.floor(ax/16)+1])
+  return uv and texel(uv,ax%16,ay%16)
+ end
+ local function side(k,k2,face,sh)
   local t,bo=top[k],bot[k]
+  local function quad(y0,y1)
+   for y=y0,y1-1,ST do
+    local ye=math.min(y+ST,y1)
+    local uv=frond(col[k][1],col[k][2]+1+t-ye)
+    if uv then face(y,ye,uv,sh) end
+   end
+  end
   local t2,b2=top[k2],bot[k2]
   if not t2 then quad(bo,t) return end
   if t>t2 then quad(math.max(bo,t2),t) end
@@ -230,16 +240,79 @@ local function palmCrown(c,cells,emit,uvFor)
  end
  for i=0,nx-1 do for j=0,nz-1 do
   local k=i*nz+j
-  if top[k] then
+  local uv=top[k] and frond(col[k][1],col[k][2])
+  if uv then
    local x0,z0=Xa-RX+i*CS,Za-RZ+j*CS
    local x1,z1=x0+CS,z0+CS
-   local uv=art[k]
    emit({{x0,top[k]-b,z0},{x1,top[k]-b,z0},{x1,top[k]-b,z1},{x0,top[k]-b,z1}},uv,1)
    emit({{x0,bot[k]-b,z0},{x1,bot[k]-b,z0},{x1,bot[k]-b,z1},{x0,bot[k]-b,z1}},uv,.45)
-   side(k,(j>0 and (k-1)) or -1,function(y0,y1)emit({{x1,y1-b,z0},{x0,y1-b,z0},{x0,y0-b,z0},{x1,y0-b,z0}},uv,.62)end)
-   side(k,(j<nz-1 and (k+1)) or -1,function(y0,y1)emit({{x0,y1-b,z1},{x1,y1-b,z1},{x1,y0-b,z1},{x0,y0-b,z1}},uv,.82)end)
-   side(k,(i>0 and (k-nz)) or -1,function(y0,y1)emit({{x0,y1-b,z0},{x0,y1-b,z1},{x0,y0-b,z1},{x0,y0-b,z0}},uv,.7)end)
-   side(k,(i<nx-1 and (k+nz)) or -1,function(y0,y1)emit({{x1,y1-b,z1},{x1,y1-b,z0},{x1,y0-b,z0},{x1,y0-b,z1}},uv,.7)end)
+   side(k,(j>0 and (k-1)) or -1,function(y0,y1,p,s)emit({{x1,y1-b,z0},{x0,y1-b,z0},{x0,y0-b,z0},{x1,y0-b,z0}},p,s)end,.62)
+   side(k,(j<nz-1 and (k+1)) or -1,function(y0,y1,p,s)emit({{x0,y1-b,z1},{x1,y1-b,z1},{x1,y0-b,z1},{x0,y0-b,z1}},p,s)end,.82)
+   side(k,(i>0 and (k-nz)) or -1,function(y0,y1,p,s)emit({{x0,y1-b,z0},{x0,y1-b,z1},{x0,y0-b,z1},{x0,y0-b,z0}},p,s)end,.7)
+   side(k,(i<nx-1 and (k+nz)) or -1,function(y0,y1,p,s)emit({{x1,y1-b,z1},{x1,y1-b,z0},{x1,y0-b,z0},{x1,y0-b,z1}},p,s)end,.7)
+  end
+ end end
+end
+
+-- The large palm (crown row 0x250-0x252 over the trunk 0x241/0x25C): one model on every map that shows it.
+function M.palm(c,cells,emit,uvFor)
+ local sh=c.shape
+ if sh and sh.palmCrown then
+  local l,r=cells[(c.cx-1)..':'..c.cy],cells[(c.cx+1)..':'..c.cy]
+  if l and r and l.shape and r.shape and l.shape.palmCrown and r.shape.palmCrown then palmCrown(c,emit,uvFor)end
+  return true
+ end
+ if c.mid==M.TRUNK or c.mid==0x25C then
+  local n=cells[c.cx..':'..(c.cy-1)]
+  if n and n.shape and n.shape.palmCrown then palmTrunk(c,emit,uvFor)end
+  return true
+ end
+end
+
+-- The long bush: one round-ended dome over the whole run, from its left end. Its picture is 24 rows: the rim in the
+-- row above and the body; the top takes rows 9-17 from north to south, a side goes on down with its height.
+M.BUSH_H,M.BUSH_RZ=14,9
+local BUSH_INSET={12,11,9,6,5,4,2} -- rows 9-15
+function M.longBush(c,cells,emit,uvFor)
+ if c.shape.longBush~='left' then return end
+ local n=1
+ repeat
+  local e=cells[(c.cx+n)..':'..c.cy];local part=e and e.shape and e.shape.longBush
+  if not part or part=='left' then break end
+  n=n+1
+ until part=='right'
+ local W,CS,R=n*16,2,M.BUSH_RZ
+ local X,Z=c.cx*16,c.cy*16+8-R
+ local nx,nz=W/CS,2*R/CS
+ local function art(x,ay)
+  ay=math.floor(math.min(ay,29))
+  local inset=BUSH_INSET[ay-8] or 1
+  local ax=math.floor(math.max(inset,math.min(W-1-inset,x)))
+  local col=math.floor(ax/16)
+  local k=col==0 and 0 or col==n-1 and 2 or 1
+  local uv=uvFor(c.ts,(ay<16 and 0x281 or 0x270)+k)
+  return uv and texel(uv,ax%16,ay%16)
+ end
+ local top={}
+ for i=0,nx-1 do for j=0,nz-1 do
+  local x,z=(i+.5)*CS,(j+.5)*CS-R
+  local dx=math.max(0,R+2-x,x-(W-R-2))/(R+1)
+  local r2=dx*dx+(z/R)^2
+  if r2<1 then top[i*nz+j]=math.max(4,math.ceil(M.BUSH_H*(1-r2)^.4/2)*2) end
+ end end
+ for i=0,nx-1 do for j=0,nz-1 do
+  local k=i*nz+j;local t=top[k]
+  if t then
+   local x,row=(i+.5)*CS,9+(j+.5)/nz*8
+   local x0,z0=X+i*CS,Z+j*CS;local x1,z1=x0+CS,z0+CS
+   emit({{x0,t,z0},{x1,t,z0},{x1,t,z1},{x0,t,z1}},art(x,row),1)
+   local function side(k2,face,sh)
+    for y=top[k2] or 0,t-1,2 do face(y,y+2,art(x,row+1+(t-y-2)*.85),sh)end
+   end
+   side(j>0 and k-1 or -1,function(y0,y1,p,s)emit({{x1,y1,z0},{x0,y1,z0},{x0,y0,z0},{x1,y0,z0}},p,s)end,.7)
+   side(j<nz-1 and k+1 or -1,function(y0,y1,p,s)emit({{x0,y1,z1},{x1,y1,z1},{x1,y0,z1},{x0,y0,z1}},p,s)end,.9)
+   side(i>0 and k-nz or -1,function(y0,y1,p,s)emit({{x0,y1,z0},{x0,y1,z1},{x0,y0,z1},{x0,y0,z0}},p,s)end,.78)
+   side(i<nx-1 and k+nz or -1,function(y0,y1,p,s)emit({{x1,y1,z1},{x1,y1,z0},{x1,y0,z0},{x1,y0,z1}},p,s)end,.78)
   end
  end end
 end
@@ -263,6 +336,7 @@ function M.prepare(cells)
 end
 -- own: the city is the map itself. Seen from the next route only its decks, bridges and ladders are built here.
 function M.append(c,cells,emit,uvFor,own)
+ if c.ts and not own and M.palm(c,cells,emit,uvFor)then return end
  if not c.ts or not (own or isDeck(c) or c.mid==M.RAIL_FOOT) then return end
  if (c.base or 0)>0 and ((c.collision or 0)~=0 or isDeck(c))then floor(c,emit,uvFor)end
  if hutDeck(c) then
@@ -276,17 +350,7 @@ function M.append(c,cells,emit,uvFor,own)
   posts(c,cells,emit,uvFor)
   return
  end
- local sh=c.shape
- if sh and sh.palmCrown then
-  local l,r=cells[(c.cx-1)..':'..c.cy],cells[(c.cx+1)..':'..c.cy]
-  if l and r and l.shape and r.shape and l.shape.palmCrown and r.shape.palmCrown then palmCrown(c,cells,emit,uvFor)end
-  return
- end
- if (c.mid==M.TRUNK or c.mid==0x25C) then
-  local n=cells[c.cx..':'..(c.cy-1)]
-  if n and n.shape and n.shape.palmCrown then palmTrunk(c,emit,uvFor)end
-  return
- end
+ if M.palm(c,cells,emit,uvFor)then return end
  if c.treeLadder then ladder(c,cells,emit,uvFor)end
 end
 

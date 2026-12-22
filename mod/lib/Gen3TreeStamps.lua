@@ -23,17 +23,47 @@ M.CROWN_OVER={
 }
 
 M.GENERAL={
- lavaridge={top=0x210,base={[0x210]=true,[0x211]=true,[0x218]=true,[0x21A]=true,[0x203]=true,[0x3B8]=true},over={0x210,0x211}},
+ -- cliff: the same trunk tiles over a cliff face; their trees are drawn from the plain one, or the rock joins the trunk
+ lavaridge={top=0x210,base={[0x210]=true,[0x211]=true,[0x218]=true,[0x21A]=true,[0x203]=true,[0x3B8]=true},
+  cliff={[0x203]=0x210,[0x211]=0x210},over={0x210,0x211}},
 }
 
 M.PINE={
- lavaridge={foot={0x2C5,0x2C6,0x2C7,0x2CC,0x2CD},tip=0x2C4,crown=0x2CD,base=0x2CC,ground=0x271},
+ lavaridge={foot={0x2C5,0x2C6,0x2C7,0x2CC,0x2CD},tip=0x2C4,crown=0x2CD,base=0x2CC,ground=0x271,over={[0x315]=true}},
 }
+
+-- Tiles whose over layer is only the tip of the tree to the south: that tree stands it, so the cell keeps its ground layer alone (no flat leaf square, no walk-under slab).
+local function ids(...)local t={};for _,id in ipairs({...})do t[id]=true end;return t end
+M.TIPS={
+ general=ids(0x01D,0x025,0x02D,0x040,0x193,0x1E8,0x1E9,0x1EE,0x1EF,0x1F0,0x1F1,0x1F6,0x1F7,0x1FE,0x1FF),
+ battle_frontier_outside_west=ids(0x3F8),dewford=ids(0x219,0x239,0x242,0x247,0x287,0x28F),
+ fallarbor=ids(0x2C2,0x2C3,0x2CC,0x2CD,0x2D6,0x2D7),
+ fortree=ids(0x207,0x222,0x223,0x227,0x24B,0x24C,0x276,0x2DC,0x2DD,0x2DE,0x2E6,0x300,0x309,0x316,0x317),
+ lavaridge=ids(0x20B,0x210,0x21E,0x21F,0x2DC,0x2DD,0x2DE,0x2DF,0x2FB,0x31A,0x31B,0x3B1),
+ lilycove=ids(0x277,0x27F,0x31B,0x31C),mauville=ids(0x21E,0x21F,0x243,0x278,0x279,0x2C1,0x36E,0x36F),
+ petalburg=ids(0x207,0x252,0x253,0x271,0x272,0x279,0x288,0x289),rustboro=ids(0x2C0,0x316),
+ sootopolis=ids(0x2DE,0x2DF)}
+-- Feet of the narrow tree on another ground than plain grass, each with its own tree above it.
+M.NARROW_FEET={battle_frontier_outside_east=ids(0x360,0x361,0x368,0x369),ever_grande=ids(0x26A),
+ fortree=ids(0x253,0x2D7,0x2DF,0x2E7),lavaridge=ids(0x201),mauville=ids(0x226,0x2C9),rustboro=ids(0x307)}
+-- Bridge tiles whose ground layer is the picture of a tree crown: grass lies under the planks.
+M.LEAF_FLOOR={fortree=ids(0x214,0x21C,0x256)}
+
+-- The long round bush of the jungle routes: bodies left, middle, right; its rim lies on the row to the north,
+-- over tall grass or over the feet of a tree row.
+M.LONG_BUSH={fortree={[0x270]='left',[0x271]='mid',[0x272]='right'}}
+M.LONG_RIM={fortree=ids(0x279,0x27A,0x27B,0x281,0x282,0x283)}
 
 function M.of(secondary,mid,collision,behavior,ground,surf)
  local over=M.CROWN_OVER[secondary]
  if over and over[mid] and not surf then
   return {kind='flat',groundMid=type(over[mid])=='number' and over[mid] or nil,reviewedSurface=true}
+ end
+ if (M.LONG_BUSH[secondary] or {})[mid] then
+  return {kind='flat',groundMid=0x001,longBush=M.LONG_BUSH[secondary][mid],reviewedSurface=true,noFurniture=true}
+ end
+ if (M.NARROW_FEET[secondary] or {})[mid] then
+  return {kind='tree',root=true,ground=mid>=0x2D7 and mid<=0x2E7 and secondary=='fortree' and 0x001 or nil,anchorX=8,anchorZ=12,art={{0x00F},{0x017}}}
  end
  if not M.FAMILIES[secondary] then return nil end
  local cluster=M.CLUSTERS[secondary]
@@ -49,6 +79,7 @@ function M.of(secondary,mid,collision,behavior,ground,surf)
  local p=M.PINE[secondary]
  if p then
   if mid==p.tip then return {kind='flat',groundMid=p.ground,ashTop=true,reviewedSurface=true} end
+  if p.over[mid] then return {kind='flat',ashTop=true,reviewedSurface=true} end -- a tip over the path keeps the path
   for _,f in ipairs(p.foot)do
    if mid==f then return {kind='flat',ground=p.ground,ashPine=true,reviewedSurface=true} end
   end
@@ -65,18 +96,34 @@ function M.of(secondary,mid,collision,behavior,ground,surf)
  end
  local g=M.GENERAL[secondary]
  if g and (collision or 0)~=0 and g.base[mid] then
-  return {kind='tree',root=true,general=true,ground=ground,anchorX=8,anchorZ=12,art={{g.top},{mid}},artTipRows=1}
+  return {kind='tree',root=true,general=true,ground=ground,anchorX=8,anchorZ=12,art={{g.top},{g.cliff[mid] or mid}},artTipRows=1}
+ end
+end
+
+-- The foot row of a cliff with the tip of the tree in front painted over it: where the height drawing gives the
+-- cell a rock ramp it is that cliff, and the tree stands one row to the south.
+function M.foot(cells)
+ for _,c in pairs(cells)do
+  if c.mid==0x0CE and c.primary=='general' and c.collision==7 and c.floor and c.floor.cls=='FACE' and c.shape and c.shape.kind=='tree' then
+   c.shape=V.require('Gen3EmeraldShapes').of(c.primary,c.secondary,0x091,c.behavior,7)
+   if c.ts and c.ts.midToSlot[0x091] then c.mid=0x091 end
+  end
  end
 end
 
 function M.claim(cells)
  for _,c in pairs(cells)do
-  -- Shore crowns sometimes overlap the next row instead of a normal trunk.
+  -- The rim of a terrace with a tree row behind it: the same rim as in front of grass, without the strip of leaves.
+  if c.secondary=='lavaridge' and c.mid==0x316 and c.ts and c.ts.midToSlot[0x26C] then c.mid=0x26C end
+  -- A crown at the shore: its feet are in the next row.
   if c.primary=='general' and (c.mid==0x1FC or c.mid==0x1FD) then
-   local foot=cells[c.cx..':'..(c.cy+1)]
-   c.shape={kind='tree',ground=0x001,root=c.mid==0x1FC and foot and foot.mid==0x1F3,
-    anchorX=16,anchorZ=28,art=V.require('Gen3EmeraldShapes').treeArt,artTipRows=1}
+   c.shape={kind='tree',ground=0x001,root=false}
   end
+  if (M.LEAF_FLOOR[c.secondary] or {})[c.mid] and c.shape and c.shape.kind=='flat' then
+   local sh={};for k,v in pairs(c.shape)do sh[k]=v end;sh.groundMid=0x001;c.shape=sh
+  end
+ end
+ for _,c in pairs(cells)do
   -- Staggered trees in shallows share diagonal quarters. The southern
   -- quarter distinguishes these from the same corners on grass.
   if c.secondary=='mossdeep' and (c.mid==0x324 or c.mid==0x325) then
@@ -96,6 +143,17 @@ function M.claim(cells)
     c.shape=M.of(c.secondary,0x308,nil,nil,c.shape.ground)
    end
   end
+  -- The last map row can hold a tip whose tree is off the map.
+  if c.primary=='general' and (M.TIPS.general[c.mid] or (M.TIPS[c.secondary] or {})[c.mid]) then
+   local tree=cells[c.cx..':'..(c.cy+1)]
+   if not tree or tree.shape and tree.shape.kind=='tree' then
+    c.treeOwned=true
+    -- Tall grass below such a tip has the blades of plain tall grass, not blades cut from the tree.
+    if c.mid==0x025 and c.shape and c.shape.kind=='grass' and c.ts and c.ts.midToSlot[0x00D] then c.mid=0x00D end
+   end
+  end
+  local bush=(M.LONG_RIM[c.secondary] or {})[c.mid] and cells[c.cx..':'..(c.cy+1)] or c
+  if bush.shape and bush.shape.longBush then c.treeOwned=true end
   local over=M.CROWN_OVER[c.secondary]
   if over and over[c.mid] then
    local south=cells[c.cx..':'..(c.cy+1)]

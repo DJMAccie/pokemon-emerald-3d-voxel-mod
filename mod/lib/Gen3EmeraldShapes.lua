@@ -105,15 +105,16 @@ building({0x1AA,0x1AB,0x1AC,0x1B2,0x1B3,0x1B4},{0x1B8,0x1B9,0x1BA,0x1BB,0x1BC})
 G.roof,G.wall=roof,wall
 
 G.treeTop=set({0x1D4,0x1D5,0x1D6,0x1D7})
-G.treeRootLeft=set({0x1DC,0x1E4,0x1E6})
-G.treeRootRight=set({0x1DD,0x1E5,0x1E7})
+-- Feet of the wide tree; 1DE/1DF, 1EC/1ED and 1F3/1F2 also carry the tip of a tree in the next row.
+G.treeRootLeft=set({0x1DC,0x1DE,0x1E4,0x1E6,0x1EC,0x1F3})
+G.treeRootRight=set({0x1DD,0x1DF,0x1E5,0x1E7,0x1ED,0x1F2})
 G.treeOverhang=set({0x1CE,0x1CF}) -- grass under a canopy edge
 G.treeOverhangGrass=set({0x1C6,0x1C7}) -- tall grass under a canopy edge
 G.treeArt={{0x1CE,0x1CF},{0x1D4,0x1D5},{0x1DC,0x1DD}}
 
 G.canopyTree=set({0x0C6,0x0C7,0x0CE})
 G.narrowTreeTop={[0x00E]=0x016,[0x00F]=0x017}
-G.narrowTreeRoot={[0x016]=0x00E,[0x017]=0x00F}
+G.narrowTreeRoot={[0x016]=0x00E,[0x017]=0x00F,[0x1F4]=0x00E,[0x1F5]=0x00F}
 -- Every flower metatile, by tileset: all of them become 3D tufts (kind 'flowers', Gen3Outdoor.plant)
 local FLOWERS={
  general={0x004},
@@ -382,8 +383,6 @@ function M.of(primary,secondary,mid,behavior,collision)
  end
  local stake=not pin and STAKE_FENCE[mid]
  if stake then pin='fence' end
- -- The walkable crown above a tree already has foliage on the tree below.
- if secondary=='fortree' and mid==0x24B then return {kind='flat',groundMid=0x001,reviewedSurface=true} end
  if secondary=='fortree' and FORTREE_CANOPY[mid] and (collision==BLOCKED or mid==0x241) then
   return {kind='tree',root=true,canopy=true,fortree=true,ground=ground,anchorX=8,anchorZ=8,art={{mid}},
    topMid=FORTREE_PALM_FLAT[mid] and 0x0C7 or nil,palmCrown=FORTREE_PALM_CROWN[mid] or nil}
@@ -482,7 +481,7 @@ function M.of(primary,secondary,mid,behavior,collision)
    if collision==BLOCKED then return {kind='tree',root=true,canopy=true,ground=G.grass,anchorX=8,anchorZ=8,art={{mid}}} end
    return {kind='flat',reviewedSurface=true}
   end
-  if G.narrowTreeRoot[mid] then return {kind='tree',root=true,ground=G.grass,anchorX=8,anchorZ=12,art={{G.narrowTreeRoot[mid]},{mid}}} end
+  if G.narrowTreeRoot[mid] then return {kind='tree',root=true,ground=G.grass,anchorX=8,anchorZ=12,art={{G.narrowTreeRoot[mid]},{G.narrowTreeRoot[mid]+8}}} end
   if G.narrowTreeTop[mid] then return {kind='tree',root=false,ground=G.grass} end
   if G.treeOverhang[mid] then return {kind='flat',reviewedSurface=true,groundMid=G.grass} end
   if G.treeOverhangGrass[mid] then return {kind='grass',ground=ground,groundMid=G.grass,height=4} end

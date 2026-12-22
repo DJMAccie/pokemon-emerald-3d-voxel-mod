@@ -954,7 +954,7 @@ local function rockFace(ts,mid)local t=V.require('Gen3Rock').tileArt(ts,mid);ret
 M.LEDGE_REACH=12
 M.LEDGE_VOTES=24
 local function shoreArt(c,mid)
- return c.primary=='general' and ((mid>=0x172 and mid<=0x17E) or mid==0x182 or mid==0x184
+ return c.primary=='general' and ((mid>=0x150 and mid<=0x16D) or (mid>=0x172 and mid<=0x17E) or mid==0x182 or mid==0x184 -- 150-16D: sea with a boulder over the shore
   or (c.pair=='general__mossdeep' and (mid==0x202 or mid==0x203 or mid>=0x33B and mid<=0x33E)))
 end
 -- The red cliff of general__lavaridge: every tile that draws it, with a glint, a grey rim or a piece of lava beside it.

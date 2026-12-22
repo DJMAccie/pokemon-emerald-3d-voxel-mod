@@ -668,6 +668,7 @@ local function build(req,cache,previous)
  M.objectCount=#Standing.prepare(cells,Pairs.outdoor(def));Budget.check()
  V.require('Gen3TreeStamps').claim(cells);Budget.check()
  Elevation.bind(cells,regions);Budget.check()
+ V.require('Gen3TreeStamps').foot(cells)
  -- The drawn height of a sculpted mound is in its model: the ground below it runs level with its door step.
  for _,bld in ipairs(bldModels)do if bld.mound then
   local x,y=bld.cx+math.floor(bld.width/2),bld.cy+bld.depth
@@ -1690,8 +1691,8 @@ local function build(req,cache,previous)
    local art=uvFor(ts,shape.topMid or c.mid) or uvFor(ts,c.mid) or uv
    plane(b.v,b.i,x,z,uvFor(ts,shape.ground) or uv,lift)
    local card
-   local outside=fv2 and (shape.palmCrown or ((c.mid==0x241 or c.mid==0x25C) and (cells[c.cx..':'..(c.cy-1)] or {}).shape and cells[c.cx..':'..(c.cy-1)].shape.palmCrown))
-   if CANOPY_TREES and (def.id=='EM_ROUTE119' or fv2 or (not shape.fortree and (def and def.id)~='EM_FORTREE_CITY' and not shape.palmCrown)) and not outside and not c.stageHidden then
+   local outside=(shape.palmCrown or ((c.mid==0x241 or c.mid==0x25C) and (cells[c.cx..':'..(c.cy-1)] or {}).shape and cells[c.cx..':'..(c.cy-1)].shape.palmCrown))
+   if CANOPY_TREES and (def.id=='EM_ROUTE119' or fv2 or (not shape.fortree and (def and def.id)~='EM_FORTREE_CITY')) and not outside and not c.stageHidden then
     local top=(c.cx+c.cy)%2==0 and 0x00E or 0x00F
     local big=not fv2 and ts.midToSlot[0x1CE] and ts.midToSlot[0x1CF] and ts.midToSlot[0x1D4] and ts.midToSlot[0x1D5] and ts.midToSlot[0x1DC] and ts.midToSlot[0x1DD]
     local bigX
@@ -1791,34 +1792,6 @@ local function build(req,cache,previous)
     if open(0,-1) then quad(b.v,b.i,{{x+16,y1,z},{x,y1,z},{x,y0,z},{x+16,y0,z}},{art[1],art[2],art[3],art[4]},.62) end
     if open(-1,0) then quad(b.v,b.i,{{x,y1,z},{x,y1,z+16},{x,y0,z+16},{x,y0,z}},{art[1],art[2],art[3],art[4]},.7) end
     if open(1,0) then quad(b.v,b.i,{{x+16,y1,z+16},{x+16,y1,z},{x+16,y0,z},{x+16,y0,z+16}},{art[1],art[2],art[3],art[4]},.7) end
-   end
-   if shape.palmCrown and not fv2 then
-    local crown=uvFor(ts,c.mid) or uv
-    local y0,y1=H+16,H+32
-    local function rows(u,r0,r1) local t,bt=u[1][2],u[3][2]
-     local a,bb=t+(bt-t)*r0/16,t+(bt-t)*r1/16
-     return {{u[1][1],a},{u[2][1],a},{u[3][1],bb},{u[4][1],bb}} end
-    local tips=uvFor(ts,c.mid-8)
-    tips=tips and rows(tips,8,16) or crown
-    for _,zz in ipairs({z,z+8})do
-     quad(b.v,b.i,{{x,y1,zz},{x+16,y1,zz},{x+16,y1,zz+8},{x,y1,zz+8}},tips,1)
-    end
-    quad(b.v,b.i,{{x,y1,z+16},{x+16,y1,z+16},{x+16,y0,z+16},{x,y0,z+16}},crown,.82)
-    quad(b.v,b.i,{{x+16,y1,z},{x,y1,z},{x,y0,z},{x+16,y0,z}},crown,.62)
-    quad(b.v,b.i,{{x,y0,z+16},{x+16,y0,z+16},{x+16,y0,z},{x,y0,z}},crown,.45)
-    local function crownAt(dx) local n=cells[(c.cx+dx)..':'..c.cy]; return n and n.shape and n.shape.palmCrown end
-    if not crownAt(-1) then quad(b.v,b.i,{{x,y1,z},{x,y1,z+16},{x,y0,z+16},{x,y0,z}},crown,.7) end
-    if not crownAt(1) then quad(b.v,b.i,{{x+16,y1,z+16},{x+16,y1,z},{x+16,y0,z},{x+16,y0,z+16}},crown,.7) end
-    local s=cells[c.cx..':'..(c.cy+1)]
-    if crownAt(-1) and crownAt(1) and s and (s.mid==0x241 or s.mid==0x25C) then
-     local bark=uvFor(ts,0x241) or crown
-     local a,e=x+2,x+14
-     local za,ze=z+2,z+14
-     quad(b.v,b.i,{{a,y0,ze},{e,y0,ze},{e,H,ze},{a,H,ze}},bark,.82)
-     quad(b.v,b.i,{{e,y0,za},{a,y0,za},{a,H,za},{e,H,za}},bark,.62)
-     quad(b.v,b.i,{{a,y0,za},{a,y0,ze},{a,H,ze},{a,H,za}},bark,.7)
-     quad(b.v,b.i,{{e,y0,ze},{e,y0,za},{e,H,za},{e,H,ze}},bark,.7)
-    end
    end
   elseif shape.kind=='tree' then
    plane(b.v,b.i,x,z,(shape.planeOwn and uv) or uvFor(ts,shape.groundMid or shape.ground) or uv)
@@ -2031,6 +2004,7 @@ local function build(req,cache,previous)
     local drop=V.require('Gen3Fortree').bridgeDrop(c) -- a rope bridge's planks are real boxes; its leaf layer hangs below
     if drop then b.skipOver[#b.skipOver+1]=#b.v end
     plane(b.v,b.i,x,z,(shape.groundMid and uvFor(ts,shape.groundMid)) or uvFor(ts,V.require('Gen3Blocks').rimTop(c,cells)) or (shape.exitRock and V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor,true)) or uv,drop or nil) end
+   if shape.longBush and not c.stageHidden then V.require('Gen3Fortree').longBush(c,cells,function(p,t,sh)quad(b.v,b.i,p,t,sh)end,uvFor) end
    if c.floorDetail and not c.stageHidden then Reef.appendDetail(c,cells,uv,function(v,t,sh)quad(b.v,b.i,v,t,sh)end) end
    if shape.underWater then plane(b.wv,b.wi,x,z,uvFor(ts,shape.underWater) or uv,.05+(c.riverLevel or 0)-(c.base or 0)) end
   end
@@ -2132,7 +2106,7 @@ local function build(req,cache,previous)
      elseif c.primary=='general' and shape.kind=='flat' and (c.mid==0x06C or c.mid==0x071 or c.mid==0x0BE) and low<base then
       uv=uvFor(ts,0x0A9) or uv
      elseif ledgeUV and c.floor and c.floor.bareDrop and not (n.floor and n.floor.ledge) and not n.stairs and not (n.floor and n.floor.step) then uv=ledgeUV
-     elseif low<=base-8 and not deck and not ftree and not c.boundary and (c.prop or shape.whiteRail or shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (c.hmap and c.pair=='general__lavaridge') or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').plantTop(ts,c.mid))) then
+     elseif (low<=base-8 or c.treeOwned and low<base) and not deck and not ftree and not c.boundary and (c.prop or c.treeOwned or shape.whiteRail or shape.kind=='tree' or (c.bldModel and c.pair=='general__mossdeep' and n.mid==0x19E) or (shape.kind=='ledge' and c.primary=='general') or n.shape.kind=='water' or (c.hmap and c.pair=='general__lavaridge') or n.flagSea or (c.primary=='general' and (c.mid==0x071 or c.mid==0x241 or c.mid==0x271 or (c.pair=='general__sootopolis' and c.mid==0x2D9) or (c.pair=='general__mossdeep' and c.mid==0x2B1))) or (c.hmap and V.require('Gen3Blocks').plantTop(ts,c.mid))) then
       uv=V.require('Gen3Blocks').ledgeFaceUV(c,cells,uvFor) or uv
      end
      if low<base or (low==base and n.jumpSlope and (not c.jumpSlope or (d[1]~=0 and c.slope[3]>n.slope[3]))) then
@@ -2781,6 +2755,7 @@ function M.deckCut(p)
  if e~=4 then
   for _,r in ipairs(p.deckV)do if math.abs(r[1]-pcx)<=1 and math.abs(r[2]-pcy)<=1 then want=pcx..':'..pcy;break end end
  end
+ if want then M.cutAt={pcx,pcy,p} elseif M.cutAt and M.cutAt[3]==p then M.cutAt=nil end
  if want==p.cutKey then return end
  p.cutKey=want
  local function apply(mesh,idx,cut)
@@ -2796,6 +2771,14 @@ function M.deckCut(p)
  local cut={}
  for _,r in ipairs(p.deckV)do if math.abs(r[1]-pcx)<=4 and math.abs(r[2]-pcy)<=4 then for v=r[3],r[4]do cut[v]=true end end end
  apply(p.under,p.underIdx,cut);apply(p.over,p.overIdx,cut)
+end
+-- Whoever stands on a piece of deck that is cut away goes with it.
+local function onCutDeck(eo)
+ local at=M.cutAt
+ if not at or eo.elevation==3 or eo.elevation==1 or math.abs(((Player.px or 0)+8)/16-at[1]-.5)>2 or math.abs(((Player.py or 0)+8)/16-at[2]-.5)>2 then return false end
+ local cx,cy=math.floor(((eo.px or eo.cellX*16)+8)/16),math.floor(((eo.py or eo.cellY*16)+8)/16)
+ local c=cache.cells and cache.cells[cx..':'..cy]
+ return c and c.shape and c.shape.cyclingRoad=='deck' and math.abs(cx-at[1])<=4 and math.abs(cy-at[2])<=4 or false
 end
 local function objectGraphics(eo)
  local def=eo.def
@@ -2849,7 +2832,7 @@ local function actors(game,cam,draw)
  local space=package.loaded['src.core.game3.scripting.space']
  local Fly=V.require('Gen3FlyOver')
  local flying=Fly.active()
- for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers()) and not Legends.replaced(eo,draw==Shadow.draw)then
+ for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers()) and not Legends.replaced(eo,draw==Shadow.draw) and not onCutDeck(eo) then
   local gid=objectGraphics(eo)
   local support,depthOffset=Furniture.support(cache.cells,gid,eo.px or eo.cellX*16,eo.py or eo.cellY*16,not eo.moving)
   actor(gid,(eo.px or eo.cellX*16)+(eo.raiseX or 0),eo.py or eo.cellY*16,
