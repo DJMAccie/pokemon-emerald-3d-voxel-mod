@@ -205,7 +205,7 @@ local function flightTreads(c,fl,cells,b,uv)
   local ax,ay,az=P(t0,0,H);local bx,by,bz=P(t0,16,H);local cx_,cy,cz=P(t1,16,H);local dx,dy,dz=P(t1,0,H)
   Q({{ax,ay,az},{bx,by,bz},{cx_,cy,cz},{dx,dy,dz}},{{ut(0),v0},{ut(1),v0},{ut(1),v1},{ut(0),v1}},1)
   local lo=B+k*R/T
-  local rv=vt(striped and 1.5/16 or stone and 6.5/16 or 1-(k+.5)/T)
+  local rv=vt(striped and 1.5/16 or stone and 6.5/16 or 1-(k+.5)/T+.5/16) -- the middle of a pixel row: on the border two rows flicker
   local lip=striped and vt(2.3/16) or stone and vt(4.5/16) or rv
   local rx,ry,rz=P(t0,0,lo);local sx,sy,sz=P(t0,16,lo)
   Q({{rx,ry,rz},{sx,sy,sz},{sx,H,sz},{rx,H,rz}},{{ut(0),rv},{ut(1),rv},{ut(1),lip},{ut(0),lip}},.78)
