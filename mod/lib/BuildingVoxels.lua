@@ -199,6 +199,36 @@ local function windowBays(m,p)
  m.quads=out
 end
 
+-- The back wall of the Battle Palace had the picture of the front porch on it, roof and all. The wall between
+-- the two pillars takes the plain bay beside them, with one more pillar in the middle.
+local function palaceBack(m)
+ local q,out,tone=m.quads,{},{}
+ for i=1,#q,10 do
+  if q[i]==2 and q[i+5]==-67 and q[i+1]<112 and q[i+2]>48 then
+   for x=math.max(48,q[i+1]),math.min(64,q[i+2])-1 do
+    for h=q[i+3],q[i+4]-1 do tone[h*64+x]=i end
+   end
+   if q[i+1]<64 then for j=i,i+9 do out[#out+1]=q[j] end;out[#out-7]=math.min(64,q[i+2]) end
+   if q[i+2]>112 then for j=i,i+9 do out[#out+1]=q[j] end;out[#out-8]=112 end
+  else for j=i,i+9 do out[#out+1]=q[j] end end
+ end
+ local function from(x,h)
+  if h>=24 then return 60 end -- the edge of the roof
+  local k=math.min(x-64,111-x)
+  return k<8 and 55-k or k<20 and 49 or x-28
+ end
+ for h=0,28 do
+  local a=64
+  while a<112 do
+   local i,b=tone[h*64+from(a,h)],a+1
+   while b<112 and tone[h*64+from(b,h)]==i do b=b+1 end
+   if i then for _,v in ipairs({2,a,b,h,h+1,-67,-67,q[i+7],q[i+8],q[i+9]})do out[#out+1]=v end end
+   a=b
+  end
+ end
+ m.quads=out
+end
+
 local pool={}
 local model
 function model(name)
@@ -241,6 +271,7 @@ function model(name)
    m.quads=q
   end
   -- Continue the factory's three roof spans and striped walls to the rear terrace, leaving the low rails alone.
+  if loaded[name] and name=='b152_battlefrontier_battlepalacelobby' then palaceBack(m) end
   if loaded[name] and name=='x_frontier_factory' then
    local q=m.quads
    for i=1,#q,10 do
