@@ -1663,7 +1663,6 @@ function M.append(c,cells,emit,uvFor)
   end
  end
  V.require('Gen3Crystal').append(c,drops,emit,uvFor)
- V.require('Gen3Crystal').append(c,drops,emit,uvFor)
  if par then Parapet.append(c,cells,emit,uvFor,T) end
  return true
 end

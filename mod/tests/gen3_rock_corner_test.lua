@@ -2,6 +2,7 @@ local rock={FACE_TILE={},tileArt=function()return {} end}
 local B=assert(loadfile('lib/Gen3Blocks.lua'))({require=function(n)
  if n=='Gen3Rock' then return rock end
  if n=='Gen3Parapet' then return {is=function()return false end} end
+ if n=='Gen3Crystal' then return {append=function()end} end
  return {}
 end})
 local uv={{0,0},{1,0},{1,1},{0,1}}
