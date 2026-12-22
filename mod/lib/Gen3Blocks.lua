@@ -152,7 +152,7 @@ function M.looseStones(cells)
  local function stoneOrigin(c)
   if not (c.floor and c.floor.object and c.primary=='general' and c.shape and c.shape.kind=='cliff' and c.collision==7 and not c.boundary) then return end
   local m=c.mid
-  local bases=c.pair=='general__fallarbor' and {0x093,0x0A3,0x253} or c.pair=='general__lavaridge' and {0x093,0x0A3,0x26B} or {0x093,0x0A3}
+  local bases=c.pair=='general__fallarbor' and {0x083,0x093,0x0A3,0x253} or c.pair=='general__lavaridge' and {0x083,0x093,0x0A3,0x26B} or {0x083,0x093,0x0A3}
   for _,b in ipairs(bases)do
    local d=m-b;if b==0x26B and (d==2 or d==10) then d=d-1 end
    if d==0 then return b,c.cx,c.cy
@@ -171,6 +171,21 @@ function M.looseStones(cells)
    if e and e.mid==quad[1] and s and s.mid==quad[2] and se and se.mid==quad[3]
     and e.base==c.base and s.base==c.base and se.base==c.base and not (c.arrow or e.arrow or s.arrow or se.arrow) then
     for _,q in ipairs({c,e,s,se})do seen[q]=true;q.looseStone=true;q.floorHigh=nil end
+   end
+  end
+  -- The same boulder as 083, its crown drawn with two cliff corners: whatever the drawing says, it stands on the lowest ground round it.
+  if c.mid==0x068 and c.primary=='general' and not c.boundary then
+   local x,y=c.cx,c.cy
+   local g={c,cells[key(x+1,y)],cells[key(x,y+1)],cells[key(x+1,y+1)]}
+   if g[2] and g[2].mid==0x06A and g[3] and g[3].mid==0x08B and g[4] and g[4].mid==0x08C then
+    local lo
+    for i=0,1 do for _,n in ipairs({cells[key(x+i,y-1)] or c,cells[key(x+i,y+2)] or c,cells[key(x-1,y+i)] or c,cells[key(x+2,y+i)] or c})do
+     if n~=c and (n.collision or 0)==0 then lo=math.min(lo or n.base,n.base) end end end
+    for _,q in ipairs(lo and g or {})do
+     local f={};for k,v in pairs(q.floor or {})do f[k]=v end;f.height=f.height and f.height+lo-q.base
+     seen[q]=true;q.floor=f;q.base=lo;q.looseStone=true;q.pinnedStone=c;q.floorHigh=nil
+    end
+    if lo then c.stoneOrigin={x,y,0x083} end
    end
   end
   if not seen[c] then
