@@ -445,7 +445,7 @@ local function seaAround(def)
 end
 local function openSky(def)return def.id and OPEN_SKY[def.id] or seaAround(def) end
 M.OPEN_SKY=OPEN_SKY
-local QUARTER={[0x175]={1,0x176},[0x176]={-1,0x175},[0x17D]={1,0x17E},[0x17E]={-1,0x17D}}
+local QUARTER={[0x175]={1,0x176,1,0x17D},[0x176]={-1,0x175,1,0x17E},[0x17D]={1,0x17E,-1,0x175,0x33B},[0x17E]={-1,0x17D,-1,0x176,0x33D}}
 local firstArea=false
 function M.firstArea()return firstArea end
 local function build(req,cache,previous)
@@ -520,9 +520,12 @@ local function build(req,cache,previous)
     -- Isolated pale sea stacks need the same pinned slopes as the continuous rim.
     local pale=pair=='general__mossdeep' and collision==7 and c.shape.kind=='flat' and
      (mid==0x2AB or mid==0x2AD or mid==0x2B4 or mid==0x2B5 or (mid>=0x338 and mid<=0x34A and mid%8<=2))
-    -- One quarter of the round sea rock without the quarter beside it is the corner of a big rock.
+    -- One quarter of the round sea rock without the quarter beside it, or without the other row, is the corner of a big rock.
     local quarter=c.shape.seaRock and regionDef and QUARTER[mid]
-    if quarter then quarter=regionDef.midLayout:midAt(rx+quarter[1],ry)~=quarter[2] end
+    if quarter then
+     local q,row=quarter,regionDef.midLayout:midAt(rx,ry+quarter[3])
+     quarter=regionDef.midLayout:midAt(rx+q[1],ry)~=q[2] or (row~=q[4] and row~=q[5])
+    end
     if Reef.maps[regionId] and c.primary=='general' and Reef.tiles[mid] then
      c.shape={kind='water',reef=true,level=0}
     elseif not c.boundary and regionId and (pale or quarter or (c.shape.seaRock and mid>=0x17A and mid<=0x17E)
