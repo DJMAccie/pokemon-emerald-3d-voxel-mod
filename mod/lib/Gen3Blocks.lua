@@ -74,6 +74,44 @@ end
 local SECRET_ROCK={}
 for _,m in ipairs({0x201,0x202,0x203,0x205,0x207,0x209,0x20B,0x20D,0x20F,0x210,0x211,0x212,0x213})do SECRET_ROCK[m]=true end
 function M.secretRock(c)return c.primary=='secret_base' and c.collision==7 and SECRET_ROCK[c.mid] or false end
+-- The boulder (a round bush in the tree and shrub bases): one low dome on the floor, its picture laid over it as seen from the front.
+local SECRET_MOUND={[0x20E]=true,[0x214]=true}
+function M.secretMound(c)return c.primary=='secret_base' and SECRET_MOUND[c.mid] and c.ts and c.ts.midToSlot[c.mid] and not c.prop and true or false end
+function M.mound(c,emit,uvFor)
+ local uv=uvFor(c.ts,c.mid);if not uv then return end
+ local x,z,T=c.cx*16+8,c.cy*16+8.5,c.base or 0
+ local rings={{0,8},{.4,7.4},{.72,5.7},{.92,3.2},{1,0}} -- share of the radius, height
+ local N=16
+ local function point(k,i)
+  local a=i/N*2*math.pi;local s,q=rings[k][1],rings[k][1]*.9+.1*(1-rings[k][2]/8)
+  local sx,sz=math.sin(a),math.cos(a)
+  local u,v=8+6.3*q*sx,9.5+(sz>0 and 5.2 or 3.8)*q*sz
+  return {x+7*s*sx,T+rings[k][2],z+6.8*s*sz},{uv[1][1]+(uv[2][1]-uv[1][1])*u/16,uv[1][2]+(uv[3][2]-uv[1][2])*v/16}
+ end
+ for k=1,#rings-1 do for i=0,N-1 do
+  local a,ta=point(k,i);local b,tb=point(k,i+1);local d,td=point(k+1,i);local e,te=point(k+1,i+1)
+  emit({a,d,e,b},{ta,td,te,tb},({1,.98,.94,.88})[k])
+ end end
+end
+-- The boulder (a round bush in the tree and shrub bases): one low dome on the floor, its picture laid over it as seen from the front.
+local SECRET_MOUND={[0x20E]=true,[0x214]=true}
+function M.secretMound(c)return c.primary=='secret_base' and SECRET_MOUND[c.mid] and c.ts and c.ts.midToSlot[c.mid] and not c.prop and true or false end
+function M.mound(c,emit,uvFor)
+ local uv=uvFor(c.ts,c.mid);if not uv then return end
+ local x,z,T=c.cx*16+8,c.cy*16+8.5,c.base or 0
+ local rings={{0,8},{.4,7.4},{.72,5.7},{.92,3.2},{1,0}} -- share of the radius, height
+ local N=16
+ local function point(k,i)
+  local a=i/N*2*math.pi;local s,q=rings[k][1],rings[k][1]*.9+.1*(1-rings[k][2]/8)
+  local sx,sz=math.sin(a),math.cos(a)
+  local u,v=8+6.3*q*sx,9.5+(sz>0 and 5.2 or 3.8)*q*sz
+  return {x+7*s*sx,T+rings[k][2],z+6.8*s*sz},{uv[1][1]+(uv[2][1]-uv[1][1])*u/16,uv[1][2]+(uv[3][2]-uv[1][2])*v/16}
+ end
+ for k=1,#rings-1 do for i=0,N-1 do
+  local a,ta=point(k,i);local b,tb=point(k,i+1);local d,td=point(k+1,i);local e,te=point(k+1,i+1)
+  emit({a,d,e,b},{ta,td,te,tb},({1,.98,.94,.88})[k])
+ end end
+end
 function M.prepare(cells,regions,def)
  M.count=0
  local on=M.pinned(def)
