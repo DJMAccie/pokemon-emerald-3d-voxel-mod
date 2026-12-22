@@ -782,6 +782,8 @@ function M.rimTop(c,cells)
  local n=m and cells[key(c.cx,c.cy-1)]
  return n and (n.base or 0)<(c.base or 0)-4 and m or nil
 end
+-- Grass, or a tile of trees and leaves: such a picture never hangs on the side of a drop.
+function M.plantTop(ts,mid)local t=V.require('Gen3Rock').tileArt(ts,mid);return t and t.foliage and not t.void or M.grassTop(ts,mid) end
 -- Terrain beside the rock belongs on the floor, not repeated down its wall.
 M.BLUE_COL=.6
 M.CROP_MAX=6
