@@ -7,9 +7,10 @@ return function(game,env)
  local Bodies,Surf,Day=env.lib('Gen3FieldModels'),env.lib('Gen3SurfMount'),env.lib('DayNight')
  local Map,Player=require('src.core.game3.map'),require('src.core.game3.player')
  local Pk,Party,Coll=require('src.core.game3.pokemon'),require('src.core.game3.party'),require('src.core.game3.collision')
+ local sits=Bodies.seat or function()return nil end -- not in the code of before 23 Dec 2026
  Day.hours=function()return tonumber(a.hour)or 13 end
- require('src.core.game3.scripting.space').runOnFrame=function()end
- env.exports.wilds.spawn=function()end
+ require('src.core.game3.scripting.space').runOnFrame=function()return nil end
+ env.exports.wilds.spawn=function()return nil end
  local v=({up={0,-1},down={0,1},left={-1,0},right={1,0}})[a.look]
  assert(Map.load(nil,game,a.map,{x=5,y=5,facing='down'}));pcall(Player.reset,5,5,'down')
  env.camera.setLevel(tonumber(a.level),game);env.camera.yaw=tonumber(a.yaw)
@@ -34,12 +35,12 @@ return function(game,env)
   local function snap(tag)
    env.shot(('%03d_%s'):format(nat,tag))
    local gid,x,z,lift,scale,seat=Surf.pose('down')
-   env.say('%03d %s model %s sprite %s lift %s seat %s player %.0f,%.0f surfing %s hopping %s',nat,tag,tostring(Bodies.seat(Surf)),
+   env.say('%03d %s model %s sprite %s lift %s seat %s player %.0f,%.0f surfing %s hopping %s',nat,tag,tostring(sits(Surf)),
     tostring(gid),tostring(lift),tostring(seat),Player.px,Player.py,tostring(Player.surfing),tostring(Player.surfHopping))
   end
   Player.surfing=true -- a moment on the water: the model loads
-  env.step(5);local t=love.timer.getTime();while love.timer.getTime()-t<20 and not Bodies.seat(Surf)do env.step(1)end
-  env.say('%03d model %s after %.1f s',nat,tostring(Bodies.seat(Surf)),love.timer.getTime()-t)
+  env.step(Bodies.seat and 5 or 200);local t=love.timer.getTime();while Bodies.seat and love.timer.getTime()-t<20 and not sits(Surf)do env.step(1)end
+  env.say('%03d model %s after %.1f s',nat,tostring(sits(Surf)),love.timer.getTime()-t)
   Player.surfing=false;env.step(10)
   Player.startSurfing(game);Surf.choose(party[1]);env.step(8);snap('1hop')
   for _=1,200 do if not(Player.surfHopping or Player.moving)then break end env.step(1)end
