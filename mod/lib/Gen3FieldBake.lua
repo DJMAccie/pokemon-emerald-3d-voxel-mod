@@ -108,8 +108,74 @@ local function atlas(model,used)
  return out,w,h,rect
 end
 
--- `clip`: nil = the idle clip; {anim=n, beat={from,to}, least=seconds}
-function M.bake(bytes,clip)
+-- Where a rider sits, seen from above: on the trunk, not on the tail, the neck, a wing or a fin. `lean`: how far the body
+-- leans forward when it is drawn. Answers {x, z, tops = the height of the seat in every row, low = the lowest point of the
+-- body}, all in the leaning body.
+local GRID=30
+local function saddle(pose,width,rows,parts,lean)
+ local c,s=math.cos(lean),math.sin(lean)
+ local points={}
+ for _,entry in ipairs(parts)do if entry.part then for _,i in ipairs(entry.part.prim.idx)do points[#points+1]=entry.first+i-1 end end end
+ local function at(row,i)local k=(row*width+i)*4;local y,z=pose[k+1],pose[k+2];return pose[k],y*c-z*s,y*s+z*c end
+ local x0,x1,z0,z1,low=math.huge,-math.huge,math.huge,-math.huge,math.huge
+ for row=0,rows-1 do for _,i in ipairs(points)do local x,y,z=at(row,i)
+  x0,x1,z0,z1,low=min(x0,x),max(x1,x),min(z0,z),max(z1,z),min(low,y)
+ end end
+ local step=max(x1-x0,z1-z0)/GRID;if not(step>0)then return{x=0,z=0,tops={0},low=0}end
+ local nx,nz=math.ceil((x1-x0)/step),math.ceil((z1-z0)/step)
+ -- the highest and the lowest point of the body in every column
+ local function columns(row)
+  local top,under={},{}
+  for t=1,#points,3 do
+   local ax,ay,az=at(row,points[t]);local bx,by,bz=at(row,points[t+1]);local px,py,pz=at(row,points[t+2])
+   local d=(bz-pz)*(ax-px)+(px-bx)*(az-pz)
+   if d~=0 then
+    for j=max(0,floor((min(az,bz,pz)-z0)/step)),min(nz-1,floor((max(az,bz,pz)-z0)/step))do
+     for i=max(0,floor((min(ax,bx,px)-x0)/step)),min(nx-1,floor((max(ax,bx,px)-x0)/step))do
+      local x,z=x0+(i+.5)*step-px,z0+(j+.5)*step-pz
+      local u,v=((bz-pz)*x+(px-bx)*z)/d,((pz-az)*x+(ax-px)*z)/d
+      if u>=0 and v>=0 and u+v<=1 then
+       local k,y=j*nx+i,u*ay+v*by+(1-u-v)*py
+       top[k]=max(top[k]or y,y);under[k]=min(under[k]or y,y)
+      end
+     end
+    end
+   end
+  end
+  return top,under
+ end
+ local tops,thick={},{}
+ for row=0,rows-1 do
+  local top,under=columns(row);tops[row+1]=top
+  for k,y in pairs(top)do thick[k]=(thick[k]or 0)+(y-under[k])/rows end
+ end
+ -- a neck that stands up counts no more than the trunk beside it
+ local all,half={},0
+ for _,t in pairs(thick)do all[#all+1]=t;half=half+t/2 end
+ table.sort(all)
+ for _,t in ipairs(all)do half=half-t;if half<=0 then for k,v in pairs(thick)do thick[k]=min(v,t)end break end end
+ -- a trunk is thick and wide: the mean thickness round a column, near the middle of all that is thick
+ local sum,mx,mz=0,0,0
+ for k,t in pairs(thick)do local w=t*t;sum=sum+w;mx=mx+w*(k%nx);mz=mz+w*floor(k/nx)end
+ mx,mz=mx/max(1e-9,sum),mz/max(1e-9,sum)
+ local best,bi,bj=-1,floor(mx),floor(mz)
+ for j=0,nz-1 do for i=0,nx-1 do if thick[j*nx+i]then
+  local t=0
+  for b=max(0,j-3),min(nz-1,j+3)do for a=max(0,i-3),min(nx-1,i+3)do t=t+(thick[b*nx+a]or 0)end end
+  t=t*math.exp(-((i-mx)^2+(j-mz)^2)/(2*(GRID*.16)^2))
+  if t>best then best,bi,bj=t,i,j end
+ end end end
+ local out={x=x0+(bi+.5)*step,z=z0+(bj+.5)*step,low=low,tops={}}
+ for row=1,rows do
+  local list={}
+  for j=max(0,bj-2),min(nz-1,bj+2)do for i=max(0,bi-1),min(nx-1,bi+1)do list[#list+1]=tops[row][j*nx+i]end end
+  table.sort(list)
+  out.tops[row]=list[math.ceil(#list*.5)]or low
+ end
+ return out
+end
+-- `clip`: nil = the idle clip; {anim=n, beat={from,to}, least=seconds}; `lean`: see saddle
+function M.bake(bytes,clip,lean)
  local model=assert(Pack.parse(bytes))
  local r=assert(Renderer.new(model,{anchorTravel=true}))
  local list,time=frames(model,clip)
@@ -148,29 +214,6 @@ function M.bake(bytes,clip)
  local function put(row,x,a,b,c,d)local i=(row*width+x)*4;pose[i],pose[i+1],pose[i+2],pose[i+3]=a or 0,b or 0,c or 0,d or 0 end
  local bounds
  local lows,middles,quads={},{},{}
- -- How high the back of the body is: straight down on its middle third, without a fin or a spike.
- local function back(row)
-  local hits,x={},(bounds.minX+bounds.maxX)/2
-  for i=6,12 do
-   local z,top=bounds.minZ+(bounds.maxZ-bounds.minZ)*i/18
-   for _,entry in ipairs(parts)do
-    local idx=entry.part and entry.part.prim.idx or{}
-    for t=1,#idx,3 do
-     local a,b,c=(row*width+entry.first+idx[t]-1)*4,(row*width+entry.first+idx[t+1]-1)*4,(row*width+entry.first+idx[t+2]-1)*4
-     local ax,az,bx,bz,cx,cz=pose[a]-x,pose[a+2]-z,pose[b]-x,pose[b+2]-z,pose[c]-x,pose[c+2]-z
-     local d=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz)
-     if d~=0 then
-      local u,v=((cz-bz)*cx+(bx-cx)*cz)/d,((az-cz)*cx+(cx-ax)*cz)/d
-      if u>=0 and v>=0 and u+v<=1 then top=max(top or -math.huge,u*pose[a+1]+v*pose[b+1]+(1-u-v)*pose[c+1])end
-     end
-    end
-   end
-   hits[#hits+1]=top
-  end
-  table.sort(hits)
-  return hits[math.ceil(#hits*.35)]or bounds.minY+(bounds.maxY-bounds.minY)*.6
- end
- local backs={}
  for row=0,rows-1 do
   if fx then
    local last=floor(list[row+1]);local before=row>0 and floor(list[row])or-1
@@ -226,7 +269,7 @@ function M.bake(bytes,clip)
     kept[#kept+1]={row,at,look or false}
    end
   end
-  middles[row+1]=sum/max(1,n);backs[row+1]=back(row)
+  middles[row+1]=sum/max(1,n)
  end
  used[0]=nil
  local paint,aw,ah,rect=atlas(model,used)
@@ -282,6 +325,6 @@ function M.bake(bytes,clip)
  end
  local order=ffi.new('uint16_t[?]',#index);for i,v in ipairs(index)do order[i-1]=v end
  return {pose=pose,width=width,rows=rows,time=time,paint=paint,paintWidth=aw,paintHeight=ah,mesh=mesh,vertices=vertices,
-  index=order,indices=#index,bounds=bounds,lows=lows,middles=middles,backs=backs,parts=solid}
+  index=order,indices=#index,bounds=bounds,lows=lows,middles=middles,seat=saddle(pose,width,rows,parts,lean or 0),parts=solid}
 end
 return M

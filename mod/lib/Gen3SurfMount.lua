@@ -3,6 +3,7 @@
 -- Without a Pokemon to show (no Surf user in the party) the player swims as before.
 local V=...
 local M={
+ carries=true, -- Gen3FieldModels: its seat is above the middle of the tile
  MIN_W=22, -- a small Pokemon grows until its longest side is this many world units, so the player fits on it
  MAX_GROW=1.5,
  MAX_W=48, -- a giant shrinks to three cells, so it fits in a river

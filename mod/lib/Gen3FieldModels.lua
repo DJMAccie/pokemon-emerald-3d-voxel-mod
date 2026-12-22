@@ -7,6 +7,7 @@ local M={LIMIT=150*1024*1024,bytes=0,list={}}
 local FOLDER='mods/emerald_3d_voxel_mod/lib/'
 local FORMAT={{'VertexPosition','float',2},{'VertexTexCoord','float',2},{'VertexColor','byte',4}}
 local YAW={down=0,left=-math.pi/2,up=math.pi,right=math.pi/2}
+local TALL=44 -- see M.fly
 local LARGE=24 -- a body this high or wide can hide the player
 local SHARED=[[
 #pragma language glsl3
@@ -28,6 +29,7 @@ local VERTEX=SHARED..[[
 uniform Image pose;
 uniform mat4 body;
 uniform mat4 camera;
+uniform vec4 sheet;      // clip scale and shift: a body on its tile (Gen3FieldPixels), 1 1 0 0 on the screen
 uniform mat4 sunVP;
 uniform vec4 beat;       // two rows of the pose image, how much of the second, seconds
 uniform vec3 right;
@@ -91,6 +93,7 @@ vec4 position(mat4 unused,vec4 v){
  vFog=haze(w);
  vec4 clip=camera*vec4(w,1.0);
  clip.z-=bias*clip.w;
+ clip.xy=clip.xy*sheet.xy+clip.w*sheet.zw;
  return clip;
 }
 ]]
@@ -176,6 +179,7 @@ function M.release()
  for name,s in pairs(sets)do if type(s)=='table'then drop(name)end end
  M.list={}
  if depth then depth:release();depth=nil end
+ V.require('Gen3FieldPixels').release()
 end
 local function start()
  if thread then
@@ -199,7 +203,7 @@ local function ask(def,first)
  if type(s)=='table'then s.used=frame;return s end
  if s=='busy'or s and clock<s or not start()then return end
  sets[def.name]='busy';waiting=waiting+1
- local job={name=def.name,nat=def.nat,variant=def.variant,clip=def.clip,base=storage()}
+ local job={name=def.name,nat=def.nat,variant=def.variant,clip=def.clip,dive=def.dive,base=storage()}
  channel('jobs'):performAtomic(function(jobs)
   local rest={}
   if first then for i=1,jobs:getCount()do rest[i]=jobs:pop()end end
@@ -262,12 +266,13 @@ function M.has(gid,who,draw)
  return s and s.frame==frame and s.gid==gid and(draw==Shadow.draw and s.cast or draw~=Shadow.draw and s.drawn)or nil
 end
 function M.collect()end -- only the name of a pass, as Shadow.draw and R.draw are
--- Which two key poses this body is between; answers the height of its back.
+-- Which two key poses this body is between; answers the height of the seat on its back (Gen3FieldBake, saddle).
 local function beat(s,set)
  local at=((clock+s.off)/set.time%1)*set.rows
  local a=math.floor(at);local b=(a+1)%set.rows;a=a%set.rows
  s.beat={a,b,at%1,clock%64}
- return set.backs[a+1]+(set.backs[b+1]-set.backs[a+1])*(at%1)
+ local tops=set.seat.tops
+ return tops[a+1]+(tops[b+1]-tops[a+1])*(at%1)
 end
 -- x, floor, z: the middle of the tile; lift: how far the engine raises the actor; size: 1 = as large as the species is.
 function M.add(def,gid,who,x,floor,z,lift,facing,size)
@@ -292,8 +297,10 @@ function M.add(def,gid,who,x,floor,z,lift,facing,size)
  local deep=swims and math.max(2,high*swims)
  local feet=swims and math.max(set.mean,set.top-(deep-1)/k)or def.hovers and set.low or set.rest
  local rise=lift+hop+float-(deep or 0)+(def.raise or 0)
+ -- who carries the player has its seat above the middle of the tile, not the middle of its body
+ local seat=who.carries and set.seat
  s.model=Mat.mul(Mat.mul(Mat.translate(x,floor+rise,z),Mat.rotateY(s.turn)),Mat.mul(Mat.mul(Mat.rotateZ(lean),Mat.rotateX(def.dive or 0)),
-  Mat.mul(Mat.scale(k,k,k),Mat.translate(-(box.minX+box.maxX)/2,-feet,-(box.minZ+box.maxZ)/2))))
+  Mat.mul(Mat.scale(k,k,k),Mat.translate(-(seat and seat.x or(box.minX+box.maxX)/2),-feet,-(seat and seat.z or(box.minZ+box.maxZ)/2)))))
  s.back=rise+(beat(s,set)-feet)*k
  s.place={k,def.cut and floor+def.cut or -1e6,swims and floor or -1e6,0}
  s.set,s.gid,s.frame,s.cast,s.drawn=set,gid,frame,false,false
@@ -305,18 +312,20 @@ function M.add(def,gid,who,x,floor,z,lift,facing,size)
 end
 -- How high above the floor the back of this body is now; nil when it is not a model.
 function M.seat(who)local s=states[who];return s and s.frame==frame and s.back or nil end
--- The Pokemon that flies with the player on its back (Gen3FlyOver): `wide` = its longest side. Answers how far its back
--- is above y; the back stays there, the body beats its wings round it.
+-- The Pokemon that flies with the player on its back (Gen3FlyOver): `wide` = its longest side at most. Answers how far its back
+-- is above y; the seat stays there, the body beats its wings round it.
 function M.fly(def,who,x,y,z,turn,pitch,wide)
  local set=M.on and ask(def);if not (set and set.name)then return end
  local s=states[who]or{off=0};states[who]=s
  local box=set.box
- local k=wide/math.max(box.maxX-box.minX,box.maxZ-box.minZ)
  local back,mean=beat(s,set),0
- for _,b in ipairs(set.backs)do mean=mean+b/set.rows end
- s.back=(mean-set.rest)*k
- s.model=Mat.mul(Mat.mul(Mat.translate(x,y+s.back,z),Mat.rotateY(turn)),Mat.mul(Mat.rotateX((def.dive or 0)-pitch),
-  Mat.mul(Mat.scale(k,k,k),Mat.translate(-(box.minX+box.maxX)/2,-back,-(box.minZ+box.maxZ)/2))))
+ local seat=set.seat -- in the body as it leans
+ for _,b in ipairs(seat.tops)do mean=mean+b/set.rows end
+ -- a tall bird on long legs gets smaller: the player sits at most TALL above its feet
+ local k=math.min(wide/math.max(box.maxX-box.minX,box.maxY-box.minY,box.maxZ-box.minZ),TALL/math.max(1e-6,mean-seat.low))
+ s.back=(mean-seat.low)*k
+ s.model=Mat.mul(Mat.mul(Mat.translate(x,y+s.back,z),Mat.rotateY(turn)),Mat.mul(Mat.mul(Mat.rotateX(-pitch),Mat.scale(k,k,k)),
+  Mat.mul(Mat.translate(-seat.x,-back,-seat.z),Mat.rotateX(def.dive or 0))))
  s.place={k,-1e6,-1e6,0}
  s.set,s.frame,s.cast,s.drawn,s.air,s.water=set,frame,false,false,true,true
  s.x,s.z,s.ground,s.lift,s.height,s.width,s.reach=x,z,y,0,(box.maxY-box.minY)*k,wide,wide+8
@@ -328,7 +337,7 @@ local function send(name,...)if shader:hasUniform(name)then shader:send(name,...
 local function view(camera,caster,mirror)
  local look=Mat.lookAt(R.eye,R.focus,{0,1,0})
  love.graphics.setShader(shader);love.graphics.setMeshCullMode('none');love.graphics.setColor(1,1,1,1)
- send('camera','row',camera);send('sunVP','row',caster and Shadow.clipVP or Shadow.uvVP);send('caster',caster and 1 or 0)
+ send('camera','row',camera);send('sheet',{1,1,0,0});send('sunVP','row',caster and Shadow.clipVP or Shadow.uvVP);send('caster',caster and 1 or 0)
  send('right',{look[1],look[2],look[3]});send('up',{look[5],look[6],look[7]});send('eye',R.eye)
  send('mirror',mirror and{1,mirror}or{0,0})
  local lit=not caster and Shadow.active()
@@ -359,6 +368,14 @@ local function area(s,w,h)
  local top,high=span(5,h)
  return wide>0 and high>0 and{left,top,wide,high}or nil
 end
+-- The middle of a body on the screen and the screen pixels per world unit there.
+local function middle(s,w,h)
+ local m,x,y,z=R.vp,s.x,s.ground+s.lift+s.height/2,s.z
+ local far=m[13]*x+m[14]*y+m[15]*z+m[16]
+ if far<8 then return w/2,h/2,h/64 end -- the lens is in the body
+ return ((m[1]*x+m[2]*y+m[3]*z+m[4])/far+1)/2*w,((m[5]*x+m[6]*y+m[7]*z+m[8])/far+1)/2*h,
+  math.sqrt(m[1]^2+m[2]^2+m[3]^2)*w/2/far
+end
 local function pass(run)
  love.graphics.push('all')
  local ok,why=pcall(run)
@@ -373,6 +390,22 @@ function M.drawShadows()
   for _,s in ipairs(M.list)do if not s.air then body(s,Shadow.snug(s.model))end end
  end)
  for _,s in ipairs(M.list)do s.cast=ok end
+end
+-- With the pixel look of the sprites. False = it does not work here: M.render, or M.off after an error.
+function M.pixels()
+ local Pixels=V.require('Gen3FieldPixels')
+ if #M.list==0 or Pixels.off or not R.depthReadable()then return false end
+ local tiles,w,h={},R.size()
+ for _,s in ipairs(M.list)do
+  local a=area(s,w,h)
+  if a then local t=Pixels.tile(a,middle(s,w,h));t.s=s;tiles[#tiles+1]=t end
+ end
+ love.graphics.push('all')
+ local ok,why=pcall(Pixels.draw,tiles,function()view(R.vp)end,function(s,sheet)shader:send('sheet',sheet);body(s)end)
+ love.graphics.pop()
+ if not ok then Pixels.off=true;print('[field models] no pixel look: '..tostring(why))end
+ for _,s in ipairs(M.list)do s.drawn=ok end
+ return ok
 end
 -- Answers which parts of the screen it painted.
 function M.render()

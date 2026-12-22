@@ -1,4 +1,4 @@
--- Play script (tools/em_server.py: play <this file> <abs out> [from=MAPSEC_PETALBURG_CITY to=MAPSEC_MAUVILLE_CITY level=4 mons=276,18]).
+-- Play script (tools/em_server.py: play <this file> <abs out> [from=MAPSEC_PETALBURG_CITY to=MAPSEC_MAUVILLE_CITY level=4 mons=276,18 stop=2]).
 -- One Fly flight per Pokemon. Pictures <nr>_1mount 2liftoff 3early 4half 5late 6landing, one [PLAY] line per picture and the frame times.
 return function(game,env)
  local U=env.U
@@ -29,6 +29,7 @@ return function(game,env)
     local want=shots[n];local total={mount=Path.MOUNT,fly=s.T,dismount=Path.DISMOUNT}
     if want and s.phase==want[1]and s.t>=want[2]*total[want[1]]then
      env.shot(('%03d_%s'):format(nat,want[3]));n=n+1
+     if a.stop and n>tonumber(a.stop)then Fly.abort('stop')end
      env.say('%03d %s model %s seat %s height %.0f',nat,want[3],tostring(Bodies.drawn and Bodies.drawn(s)),tostring(s.seat),s.h or 0)
     end
    elseif started or i>1500 then break end

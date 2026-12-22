@@ -215,14 +215,15 @@ local function render()
   a.drawn=ok and drawn
   if not a.drawn then failed(a)end
  end end
- local areas=Field.render()
+ local areas=not M.fieldDone and Field.render()or nil
  return not all and areas or nil
 end
 function M.draw()
- local ready=#Field.list>0
- for _,a in pairs(actors)do if a.instance then ready=true;break end end
- if not ready then if not Field.on then Pixels.release()end;return end
- if not Pixels.draw(render)then render()end
+ local own=false
+ for _,a in pairs(actors)do if a.instance then own=true;break end end
+ if not own and #Field.list==0 then if not Field.on then Pixels.release()end;return end
+ M.fieldDone=Field.pixels()
+ if (own or not M.fieldDone) and not Pixels.draw(render)then render()end
  for _,a in pairs(actors)do if a.drawn then
   V.require('ActorContact').draw(a.x,a.z,a.ground,a.lift,a.width)
  end end

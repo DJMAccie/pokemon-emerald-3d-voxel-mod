@@ -28,7 +28,7 @@ while true do
  if not job then break end
  local ok,out=pcall(function()
   local pack=assert(bytes(job.nat,job.variant,job.base),'no model')
-  local b=Bake.bake(pack,job.clip)
+  local b=Bake.bake(pack,job.clip,job.dive)
   local low,top,sum=math.huge,-math.huge,0
   local under,middle={},math.huge
   for i,y in ipairs(b.lows)do
@@ -38,7 +38,7 @@ while true do
   table.sort(under)
   -- rest: the ground for a body whose tail or claw goes deeper for a moment
   local rest=math.max(low,middle+under[math.ceil(#under/2)])
-  return {name=job.name,rows=b.rows,time=b.time,low=low,rest=rest,top=top,mean=sum/#b.lows,box=b.bounds,backs=b.backs,vertices=b.vertices,
+  return {name=job.name,rows=b.rows,time=b.time,low=low,rest=rest,top=top,mean=sum/#b.lows,box=b.bounds,seat=b.seat,vertices=b.vertices,
    pose=picture(b.width,b.rows,'rgba32f',b.pose,b.width*b.rows*16),paint=picture(b.paintWidth,b.paintHeight,'rgba8',b.paint,b.paintWidth*b.paintHeight*4),
    mesh=data(b.mesh,b.vertices*20),index=data(b.index,b.indices*2),bytes=b.width*b.rows*16+b.paintWidth*b.paintHeight*4+b.vertices*20+b.indices*2}
  end)
