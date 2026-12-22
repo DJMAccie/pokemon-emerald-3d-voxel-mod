@@ -522,7 +522,7 @@ local function build(req,cache,previous)
      or (c.primary=='general' and (mid==0x172 or mid==0x174))
      or (pair=='general__cave' and collision==7 and (mid==0x170 or mid==0x285 or mid==0x286 or mid==0x27D or mid==0x27E) and Pairs.outdoor(regionDef))
      or (pair=='general__mossdeep' and (mid==0x202 or mid==0x203))
-     or (pair=='general__mossdeep' and mid>=0x33B and mid<=0x33D)) then
+     or (pair=='general__mossdeep' and mid>=0x33B and mid<=0x33E)) then
      -- A raised coastal ridge belongs to the cliff mesh before loose rocks are grouped.
      local p=V.require('Gen3PinData').of(regionDef)
      local k=rx..':'..ry

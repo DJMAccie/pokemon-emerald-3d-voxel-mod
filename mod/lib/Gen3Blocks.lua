@@ -813,7 +813,7 @@ M.LEDGE_REACH=12
 M.LEDGE_VOTES=24
 local function shoreArt(c,mid)
  return c.primary=='general' and ((mid>=0x172 and mid<=0x17E) or mid==0x182 or mid==0x184
-  or (c.pair=='general__mossdeep' and (mid==0x202 or mid==0x203 or mid>=0x33B and mid<=0x33D)))
+  or (c.pair=='general__mossdeep' and (mid==0x202 or mid==0x203 or mid>=0x33B and mid<=0x33E)))
 end
 function M.ledgeFaceUV(c,cells,uvFor,lid)
  local slot=lid and 'lidCleanUV' or 'ledgeUV'
