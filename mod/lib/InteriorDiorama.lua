@@ -568,7 +568,7 @@ function M.draw(p)
   opened[math.abs(dx)>math.abs(dz) and (dx>0 and 2 or 4) or (dz<0 and 1 or 3)]=true
  end
  R.interiorClip(false)
- for side=1,inside and 6 or 5 do
+ for side=p.theme=='void' and 5 or 1,inside and 6 or 5 do -- (a void room draws its own walls: a black one hid the figure on its south row)
   local key=side..':'..tostring(opened[side] or false)
   if p.voidCells then key=key..(opened[1] and 'n' or '')..(opened[2] and 'e' or '')..(opened[3] and 's' or '')..(opened[4] and 'w' or '') end
   p.openedSides=opened

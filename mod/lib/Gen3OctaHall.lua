@@ -82,6 +82,8 @@ function M.append(c,cells,quad,uvFor)
    local door=back and DOOR[math.floor((p[1]+q[1])/32)] or WALL
    if not low then
     strip(p,q,TOPH,48,sub(uv(WALL[1]),0,4,16,16),shade)
+    local x=door==DOOR[5] and 0 or door==DOOR[7] and 15 -- the frame's outer corner has an empty pixel: the outline beside it goes on
+    if x then local e=x==0 and 1 or 14;strip({p[1]+x,p[2]+.05},{p[1]+x+1,q[2]+.05},24,23,sub(uv(door[3]),e,8,e+1,9),shade)end
     for r=2,4 do if door[r] or r<4 then strip(p,q,64-(r-1)*16,48-(r-1)*16,uv(door[r]),shade) elseif r==4 then strip(p,q,16,0,uv(WALL[4]),shade) end end
     for r=0,2 do strip(p,q,-r*16,-r*16-16,uv(WALL[4]),shade) end
    else strip(p,q,top,-D,sub(uv(WALL[4]),0,4,16,16),shade) end

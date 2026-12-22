@@ -3159,7 +3159,7 @@ function M.draw(game,vw,vh,cam)
     if not ok then error(err,0)end
    end)
   end
-  if built then actors(game,cam,R.draw)end
+  if built then R.interiorClip(false);actors(game,cam,R.draw);R.interiorClip(true)end -- a figure on the south row stands half past the room's edge
   -- A large legend between the lens and the player: the player shows through it.
   if built and cam.level~=6 and Player.isVisible() and not cam.replay and not flying then
    local x,z=(Player.px or 0)+(Player.spriteXOffset or 0)+8,(Player.py or 0)+16

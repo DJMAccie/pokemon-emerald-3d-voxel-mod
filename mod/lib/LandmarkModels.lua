@@ -61,6 +61,40 @@ do
  end
 end
 
+-- The ferry (S.S. Tidal): the drawing shows it from the south and from above, so a point y above the water and d behind
+-- the south side is on row 35-y-d. The four rows of spray below it are left out.
+local FERRY={width=96,relief=false,boxes={}}
+do
+ local function art(x,y,w,h) return {x=x,y=y,w=w or 1,h=h or 1} end
+ local red,grey,coral,white,pale,dark,gold=art(20,34),art(20,33),art(20,31),art(1,14),art(62,9),art(19,12),art(76,11)
+ local function box(x,X,y,Y,d,D,color,side,top)
+  FERRY.boxes[#FERRY.boxes+1]={x0=x,x1=X,y0=y,y1=Y,d0=d+4,d1=D+4,
+   paint={all=color,south=side and art(x,36-Y,X-x,Y-y),north=side and art(x,36-Y,X-x,Y-y),
+    top=top==true and art(x,36-Y-D,X-x,D-d) or top}}
+ end
+ -- hull: a raked round bow in the west, a round stern in the east
+ local WEST,EAST={[0]=5,3,1,[14]=1,[15]=3,[16]=5,[17]=7,[18]=9},{[15]=94,[16]=93,[17]=92,[18]=91}
+ for _,b in ipairs({{0,2,red,6},{2,3,grey,5},{3,6,coral,3},{6,8,grey,1},{8,9,white,0}})do
+  local y,Y,color,rake=b[1],b[2],b[3],b[4]
+  local bow,deck=rake>1 and 11 or 9,Y==9
+  if deck then box(9,18,y,Y,0,19,color,true,true);box(18,82,y,Y,0,19,color,true,pale);box(82,91,y,Y,0,19,color,true,true)
+  else box(bow,91,y,Y,0,19,color,true) end
+  for d=0,18 do
+   local x=(WEST[d] or 0)+rake
+   if x<bow then box(x,bow,y,Y,d,d+1,color,nil,deck) end
+   if d<18 then box(91,EAST[d] or 95,y,Y,d,d+1,color,nil,deck) end
+  end
+ end
+ -- cabin with sloping ends; the mast on its roof stands up, clean roof takes the place of its drawing
+ for y=9,16 do box(18+math.floor((y-9)*.8),69-(y-9),y,y+1,0,17,y>10 and y<14 and dark or pale,true) end
+ box(25,49,17,18,0,17,pale,true,true);box(49,57,17,18,0,17,pale,true,art(36,1,8,17));box(57,60,17,18,0,17,pale,true,true)
+ box(51,54,18,22,6,9,red);box(53,54,22,29,7,8,white)
+ -- two funnels
+ for d=0,12,12 do for _,s in ipairs({{0,1,73,80},{1,5,71,81},{5,6,73,80}})do
+  box(s[3],s[4],9,10,d+s[1],d+s[2],gold);box(s[3],s[4],10,11,d+s[1],d+s[2],red);box(s[3],s[4],11,13,d+s[1],d+s[2],gold,nil,true)
+ end end
+end
+
 local CUTTABLE_TREE={
  width=16,
  boxes={
@@ -162,6 +196,7 @@ local BIRCHS_BAG={
 
 local RECIPES={
  [94]=TRUCK,
+ [140]=FERRY,
  [82]=CUTTABLE_TREE,
  [86]=BREAKABLE_ROCK,
  [87]=PUSHABLE_BOULDER,
