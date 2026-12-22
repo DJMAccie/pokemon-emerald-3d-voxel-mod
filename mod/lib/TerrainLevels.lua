@@ -343,7 +343,8 @@ M.CORRIDOR=4
 function M.align(regions)
  for _,r in ipairs(regions)do r.floorOffset=nil end
  if regions[1]then regions[1].floorOffset=0 end
- -- The sea joins two maps: where both have water on the seam the water sets the offset, the land only on a dry seam.
+ -- The sea joins two maps: water on both sides sets the offset. Where a walked road crosses the same seam and says
+ -- something else, the road wins (Route 110 into Slateport): a step in the sea is small, a wall over the road is not.
  -- A map with no way across any seam (the sea floor beside a dive) takes its level from the open ground nobody can cross.
  local function difference(a,b,closed)
   local wet,dry={},{}
@@ -363,10 +364,15 @@ function M.align(regions)
     sample(x-a.x,a.y<b.y and a.h-1 or 0,x-b.x,a.y<b.y and 0 or b.h-1)
    end
   end
-  local best,count
   -- Ties go to the lower: pairs() order made seams differ per visit.
-  for d,n in pairs(next(wet) and wet or dry)do if not count or n>count or n==count and (math.abs(d)<math.abs(best) or math.abs(d)==math.abs(best) and d<best)then best,count=d,n end end
-  return best
+  local function most(counts)
+   local best,count
+   for d,n in pairs(counts)do if not count or n>count or n==count and (math.abs(d)<math.abs(best) or math.abs(d)==math.abs(best) and d<best)then best,count=d,n end end
+   return best
+  end
+  local road=most(dry)
+  if road~=nil then return road end
+  return most(wet)
  end
  local closed=false
  for _=1,#regions+1 do
