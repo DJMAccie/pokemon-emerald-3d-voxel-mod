@@ -582,6 +582,9 @@ function M.prepare(cells,def,claim,regions)
      -- Keep the moat outside the foundation, including the two projecting roof tips.
      elseif (name=='x_frontier_arena' and c.mid==0x2A6) or (name=='x_frontier_factory' and c.mid==0x2DC) then
       c.civic=nil;c.bldModel=nil;c.mid=0x170;c.shape={kind='water',river=true,reviewedSurface=true}
+     -- The top of its tower is drawn over the open sea behind it.
+     elseif name=='x_frontier_factory' and c.mid>=0x313 and c.mid<=0x317 then
+      c.civic=nil;c.bldModel=nil;c.mid=0x189;c.shape={kind='water',reviewedSurface=true}
      elseif name=='x_frontier_factory' and c.shape.kind=='water' then c.civic=nil;c.bldModel=nil
      elseif (c.shape and c.shape.kind=='tree' and not m.keepTrees) or c.cy<from or (m.claimBlocked and (c.collision or 0)~=7) then c.bldModel=nil;c.civic=nil else kept[#kept+1]=c end
     end
