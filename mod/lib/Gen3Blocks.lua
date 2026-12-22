@@ -1383,7 +1383,8 @@ local function appendRamp(c,cells,emit,uvFor)
     if i==1 then ax,az,bx,bz=x+16,z,x+16,z+16 elseif i==2 then ax,az,bx,bz=x,z+16,x,z elseif i==3 then ax,az,bx,bz=x+16,z+16,x,z+16 else ax,az,bx,bz=x,z,x+16,z end
     local qA,qB=h,h
     if n.ramp then qA,qB=n.ramp[NV[i][1]],n.ramp[NV[i][2]] end
-    rampWall(emit,fuv,M.SHADE[i],ax,az,bx,bz,r[RV[i][1]],r[RV[i][2]],qA,qB,n.blocks and true or false)
+    local wuv=V.require('Gen3Falls').is(n) and uvFor(n.ts,0x170) or fuv -- above the slope a fall shows its water
+    rampWall(emit,wuv,M.SHADE[i],ax,az,bx,bz,r[RV[i][1]],r[RV[i][2]],qA,qB,n.blocks and true or false)
     local fl=M.STAIR_SIDES and not n.blocks and stairFlight(n,cells)
     if fl then stairSide(emit,fuv,M.SHADE[i],n,fl,ax,az,bx,bz,r[RV[i][1]],r[RV[i][2]]) end
    end

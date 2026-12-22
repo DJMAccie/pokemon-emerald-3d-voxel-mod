@@ -38,6 +38,7 @@ function M.sheet(c,cells,x,z,lo,hi,quad,uvFor)
   if k==n and #t>1 then mid=t[#t]
   elseif k==1 then mid=t[1]
   else mid=t[math.max(1,math.min(#t-1,2+(k-2)%math.max(1,#t-2)))] end
+  if mid==0x0BB or mid==0x0BC then mid=0x0B3 end -- the lip without the shore corner
   local uv=uvFor(c.ts,mid);if not uv then return false end
   local y0=lo+(k-1)*ch
   local parts=k==n and 8 or 1
