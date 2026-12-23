@@ -105,7 +105,7 @@ def letters(out):
 def write(out):
     key = letters(out)
     with open(R + '/mod/data/trainer_bodies.lua', 'w') as o:
-        o.write('-- Lower bodies for the battle back pictures: drawn by Petya, written by tools/trainer_bodies.py. [gender][frame]=rows.\n')
+        o.write('-- Lower bodies for the battle back pictures: own drawings (tools/art), written by tools/trainer_bodies.py. [gender][frame]=rows.\n')
         o.write('return {w=%d,pal={%s},\n' % (W, ','.join("%s='%s'" % (k, h) for k, h in sorted((k, h) for h, k in key.items()))))
         for g in sorted(out):
             h, fs, feet = out[g]
