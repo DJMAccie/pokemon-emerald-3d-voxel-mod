@@ -42,8 +42,8 @@ Voxel3D.TREE_FORMAT = {
   {"VertexCanopy","float",3},
 }
 local battleCutScope
--- WORLD_LITE is the phone's variant: the parts our world never turns on (battle and foliage openings, breath light,
--- street lamps, the model shadow map, the shape views) are left out, and a pixel that is wholly lit or wholly in the
+-- WORLD_LITE is the phone's variant: the parts our world never turns on (battle and foliage openings, the
+-- model shadow map, the shape views) are left out, and a pixel that is wholly lit or wholly in the
 -- shade takes 5 looks at the shadow map instead of 9.
 local SHADER = [[
   varying float weatherDistance;
@@ -310,32 +310,10 @@ local SHADER = [[
   uniform vec3 fogColor;      // what the active map haze is made of
   uniform Image glassMask;    // opaque where the atlas texel is window glass
   uniform vec2 glassSize;     // the mask's dimensions: tc -> atlas texels
-  // TEST75: camera-relative, unshadowed local breath illumination.
-  uniform vec4 fireLightA;
-  uniform vec4 fireLightB;
-  uniform float fireLightPower;
-  float breathLight() {
-    vec3 segment=fireLightB.xyz-fireLightA.xyz;
-    float along=clamp(dot(vFoliageRay-fireLightA.xyz,segment)/max(dot(segment,segment),0.001),0.0,1.0);
-    vec3 delta=vFoliageRay-mix(fireLightA.xyz,fireLightB.xyz,along);
-    float radius=mix(fireLightA.w,fireLightB.w,along);
-    float f=max(0.0,1.0-length(delta)/max(radius,0.001));
-    return f*f*fireLightPower;
-  }
   uniform float interiorOn;
   uniform float interiorCut;
   uniform vec4 interiorBounds; // x/z bounds relative to the camera eye
   uniform float interiorFloor;
-  uniform float streetLampOn;
-  uniform vec3 streetLampA;
-  uniform vec3 streetLampB;
-  uniform vec3 streetLampC;
-  uniform vec3 streetLampD;
-  float streetPool(vec3 center) {
-    vec3 d=vFoliageRay-center;
-    float falloff=max(0.0,1.0-length(d.xz)/19.0);
-    return falloff*falloff*(1.0-smoothstep(0.5,5.0,abs(d.y)));
-  }
   uniform float glassNight;   // 0 = daylight .. 1 = the lamps are on
   uniform float glassPhase;   // the glint's phase: advances with TRAVEL
   uniform float glassGlint;   // and its strength: 0 while standing still
@@ -552,16 +530,6 @@ local SHADER = [[
       float side=1.0-smoothstep(0.0,55.0,max(0.0,edge.x));
       rgb+=p.rgb*vec3(0.15,0.105,0.045)*side;
     }
-#ifndef WORLD_LITE
-    if (fireLightPower > 0.001) {
-      rgb += p.rgb * vec3(1.65,0.90,0.23) * breathLight();
-    }
-    if (streetLampOn > 0.001) {
-      float pool=min(1.0,streetPool(streetLampA)+streetPool(streetLampB)
-        +streetPool(streetLampC)+streetPool(streetLampD));
-      rgb += p.rgb * vec3(0.65,0.42,0.17) * pool * streetLampOn;
-    }
-#endif
     // WINDOW GLASS, marked per atlas texel by the mask (see GlassMask).
     // By day a thin diagonal glint crosses the panes WHILE THE VIEW MOVES
     // -- the phase is fed by the camera's own travel and the strength dies
@@ -1106,13 +1074,6 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
     give(sh, "glassSize", { ok and mw or 1, ok and mh or 1 })
   end
   give(sh, "glassNight", Voxel3D.glassNight or 0)
-  local fire=slot=="battle" and Voxel3D.battleFireLight or nil
-  local fireEye=Voxel3D.eye or {0,0,0}
-  give(sh, "fireLightPower",fire and fire.strength or 0)
-  for _,item in ipairs({{"fireLightA",fire and fire.a},{"fireLightB",fire and fire.b}}) do
-    local p=item[2]
-    give(sh, item[1],p and {p[1]-fireEye[1],p[2]-fireEye[2],p[3]-fireEye[3],p[4]} or {0,0,0,1})
-  end
   local room=Voxel3D.interior
   give(sh, "interiorOn",room and 1 or 0)
   give(sh, "interiorCut",room and 1 or 0)
@@ -1120,14 +1081,6 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
     local b,e=room.bounds,Voxel3D.eye
     give(sh, "interiorBounds",{b[1]-e[1],b[2]-e[3],b[3]-e[1],b[4]-e[3]})
     give(sh, "interiorFloor",-e[2])
-  end
-  local lamps=Voxel3D.streetLamps
-  give(sh, "streetLampOn",lamps and (Voxel3D.glassNight or 0) or 0)
-  if lamps then
-    for i,name in ipairs({"streetLampA","streetLampB","streetLampC","streetLampD"}) do
-      local p=lamps[i];local e=Voxel3D.eye or {0,0,0}
-      give(sh, name,{p[1]-e[1],p[2]-e[2],p[3]-e[3]})
-    end
   end
   give(sh, "glassPhase", Voxel3D.glassPhase or 0)
   give(sh, "glassGlint", Voxel3D.glassGlint or 0)
@@ -1451,8 +1404,6 @@ end
 
 function Voxel3D.endScene()
   Voxel3D.interior = nil
-  Voxel3D.streetLamps = nil
-  Voxel3D.battleFireLight = nil
   if not active then return nil end
   love.graphics.setShader()
   love.graphics.setDepthMode()

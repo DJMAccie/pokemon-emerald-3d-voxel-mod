@@ -614,10 +614,6 @@ void effect() {
 #endif
 ]]
 
-local TorchLightingShader=require("mods.emerald_3d_voxel_mod.models.lib.torch_lighting_shader")
-SHADER=TorchLightingShader.apply(SHADER)
-MOBILE_SHADER=TorchLightingShader.apply(MOBILE_SHADER)
-
 local SHADOW_SHADER = [[
 varying float vDepth;
 #ifdef VERTEX
@@ -2808,11 +2804,6 @@ function Renderer:drawScene(pass, model, options)
       self.boundedTextureUV and 1 or 0)
     put(self.shader, "smoothTextureFiltering",
       self.smoothArenaTextures and 1 or 0)
-    put(self.shader, "fireflyEnabled",0)
-    put(self.shader, "localTorchEnabled",0)
-    -- Scene lighting is extra: a failure in it must not cost the model its
-    -- draw (drawScene's failure hides the battler).
-    if options.bindTorchLighting then pcall(options.bindTorchLighting, self.shader) end
     put(self.shader, "sunVP", "row", options.sunVP or identity())
     put(self.shader, "sunEnabled",
       options.sunMap and self.receiveModelSunShadows and 1 or 0)
@@ -3117,8 +3108,6 @@ function Renderer:renderToCanvas(width, height, options)
       put(self.shader, "textureScroll", { 0, 0, 0, 0 })
       put(self.shader, "alphaCutoff", 0.001)
       put(self.shader, "sceneTint", {1,1,1,1})
-      put(self.shader, "fireflyEnabled", 0)
-      put(self.shader, "localTorchEnabled", 0)
       put(self.shader, "flashAmount", 0)
       put(self.shader, "nativeModelColor", {0,0,0,0})
       put(self.shader, "effectIntensityMode", 0)
