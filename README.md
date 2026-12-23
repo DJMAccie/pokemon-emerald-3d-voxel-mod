@@ -80,7 +80,7 @@ not in this repository: the mod makes them on your computer from your own ROMs. 
 | Folder | What |
 |---|---|
 | `mod/` | The mod, installed in the game as `emerald_3d_voxel_mod`: `lib/` and `data/` build the voxel world, `models/` makes the 3D battle models, `wilds/` puts Pokémon in the overworld. |
-| `app/` | The Mac and Windows app: the launcher and the build scripts. |
+| `app/` | The app for Mac and Windows, and for Android and iPhone (not released yet): the launcher and the build scripts. |
 | `tools/` | Install and release scripts, QA capture scripts and drivers, height-map and tile-rule generators. |
 | `docs/` | Design rules and lessons (`docs/knowledge/`), and the hand-drawn height maps (`docs/elevation/`). |
 
@@ -94,3 +94,17 @@ You need a gen1recomp checkout next to the repo (or a path to one) and your own 
    `tools/qa_tryp.sh "Gen3Blocks.lua" /tmp/shots "{'EM_RUSTBORO_CITY',20,30}" 4`.
    The last line of `/tmp/shots/run.log` must say `fallback 0` (no map fell back to 2D).
 4. Install into your game with `tools/install.sh` (close the game first; `--check` only compares).
+
+## Building the app
+
+Every script builds from the committed engine tag and your work tree, and writes to `dist/`. The top of each script names what it needs.
+
+| Script | Makes |
+|---|---|
+| `app/build_mac.sh` | The Mac app. |
+| `app/build_win.sh` | The Windows app. |
+| `app/build_android.sh --release` | `Emerald-3D-android.apk`, signed with your own key. Without `--release`: a debug build, for tests only. |
+| `app/build_ios.sh` | `Emerald-3D-ios.ipa`, not signed: AltStore or SideStore signs it on the player's side. With `--device` and `--team` it installs on your own iPhone. |
+
+The phone apps are new: they ran in an Android emulator and not on a real phone yet. On a phone the world is drawn smaller when it
+cannot hold 60 frames a second (`mod/lib/PhoneScale.lua`), and the shadows of things that stand still are kept (`mod/lib/ShadowMap.lua`).
