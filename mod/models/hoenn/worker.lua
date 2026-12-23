@@ -4,6 +4,10 @@ local path, dropped = ... -- false: see resume()
 local MOD = "mods/emerald_3d_voxel_mod"
 local HERE = MOD .. "/models/hoenn/"
 local UNFINISHED = MOD .. "/colosseum/unfinished" -- holds the path of the disc while the job runs
+-- A phone cannot open a disc where it is, so the launcher makes this copy (app/src/launcher/Phone.lua). It goes away when the
+-- models are there. Its full path is not kept: an update of the app moves the folder on an iPhone.
+local COPY = MOD .. "/colosseum/disc.iso"
+local ROOT = love.filesystem.getSaveDirectory() .. "/"
 local Disc = love.filesystem.load(HERE .. "disc.lua")()
 local Hsd = love.filesystem.load(HERE .. "hsd.lua")()
 local Pack = love.filesystem.load(HERE .. "colo2dsm.lua")(Hsd)
@@ -22,7 +26,7 @@ end
 local function resume()
   local fs = love.filesystem
   local last = fs.read(UNFINISHED)
-  if last then return last end
+  if last then return last == COPY and ROOT .. COPY or last end
   if #fs.getDirectoryItems(MOD .. "/colosseum/normal") > 0 then return nil end
   for _, name in ipairs(fs.getDirectoryItems(MOD .. "/baseroms")) do
     local extension = name:lower():match("%.(%w+)$")
@@ -36,9 +40,8 @@ end
 -- The game may read at any moment: a file appears under its own name only when it is complete.
 local function save(name, bytes)
   local part = name .. ".part"
-  local root = love.filesystem.getSaveDirectory() .. "/"
   local ok, why = love.filesystem.write(part, bytes)
-  if ok and not os.rename(root .. part, root .. name) then -- Windows does not replace a file
+  if ok and not os.rename(ROOT .. part, ROOT .. name) then -- Windows does not replace a file
     ok, why = love.filesystem.write(name, bytes)
     love.filesystem.remove(part)
   end
@@ -82,7 +85,7 @@ local resumed, missing = not path, false
 local function run()
   love.filesystem.createDirectory(MOD .. "/colosseum/normal")
   love.filesystem.createDirectory(MOD .. "/colosseum/shiny")
-  love.filesystem.write(UNFINISHED, path)
+  love.filesystem.write(UNFINISHED, path == ROOT .. COPY and COPY or path)
   local file = io.open(path, "rb")
   local disc
   if file then
@@ -125,5 +128,6 @@ if not path then return end
 local ok, why = pcall(run)
 if why == "stopped" then return end
 if not (missing and resumed) then love.filesystem.remove(UNFINISHED) end
+if path == ROOT .. COPY then love.filesystem.remove(COPY) end
 if not ok then print("[colosseum] " .. tostring(why)) end
 tell(ok and "done" or "error: " .. tostring(why))

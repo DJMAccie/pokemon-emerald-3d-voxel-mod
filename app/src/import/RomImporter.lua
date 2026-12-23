@@ -9,6 +9,7 @@ local RequiredImports = require("src.mods.RequiredImports")
 local RomArchive = require("src.import.RomArchive")
 local RomSources = require("src.import.RomSources")
 local Newer = require("src.launcher.Newer")
+local Phone = require("src.launcher.Phone")
 local MOD = "mods/emerald_3d_voxel_mod"
 local Colosseum = require("mods.emerald_3d_voxel_mod.models.hoenn.job")
 local MB = 1024 * 1024
@@ -32,6 +33,7 @@ function Importer.new(onDone, opts)
   if self.opts.launcher then
     local n = require("src.launcher.OldSave").copy()
     if n > 0 then print("[old save] " .. n .. " files") end
+    if Phone.on then Phone.start() end
   end
   self:look()
   if self.opts.launcher then
@@ -142,6 +144,10 @@ end
 -- The models are made in a thread that goes on when the game starts. That thread opens the disc by itself, so first let go of it.
 function Importer:startColosseum(path, file)
   self.wrong.colosseum = nil
+  if Phone.on and not Colosseum.progress() then
+    path = Phone.keepDisc()
+    if not path then return self:fail("colosseum", "This file could not be read.") end
+  end
   self.disc = not Colosseum.progress() and function() return Colosseum.start(path, file) end
 end
 
@@ -165,8 +171,17 @@ function Importer:startData(data, kept)
   return true
 end
 
+-- On a phone the chosen file comes later: first the picker, then a copy. The copy is only needed while we read it.
+function Importer:updatePhone()
+  local path, why = Phone.poll()
+  if path then self:startPath(path, self.chosen); Phone.clear()
+  elseif why then self:fail(self.chosen or "emerald", why) end
+  self.copied = Phone.copying()
+end
+
 function Importer:update(dt)
   self.screen:update(dt or 0)
+  if Phone.on then self:updatePhone() end
   local stadium, job = self.jobs.stadium, self.jobs.emerald
   if stadium then                           -- heavy work on this thread: first let the screen show it
     stadium.wait = stadium.wait - 1
@@ -209,7 +224,12 @@ function Importer:draw()
       status = models and ("%d%%"):format(models * 100) or "Ready",
       hint = models and "You can play while this goes on." or "Optional: 3D models for Hoenn." },
   }
-  for _, row in ipairs(rows) do row.wrong = self.wrong[row.id] end
+  for _, row in ipairs(rows) do
+    row.wrong = self.wrong[row.id]
+    if self.copied and row.id == self.chosen and row.state == "missing" then
+      row.state, row.status, row.hint = "busy", ("%d MB"):format(self.copied / MB), "Copying the file."
+    end
+  end
   self.screen:draw(rows, self.ready and 1 or busy.emerald and self.progress or 0, self.ready and not next(busy), self.ready and self.stadium and (models or self.hoenn > 0), self.newer)
 end
 
@@ -217,12 +237,22 @@ function Importer:press(id)
   if not id or self.jobs[id] then return end
   if id == "newer" then return love.system.openURL(Newer.PAGE) end
   if id == "play" then return self.ready and not next(self.jobs) and self.onDone("emerald") end
+  if Phone.on then
+    if not KINDS[id] or self.copied then return end
+    self.chosen, self.wrong[id] = id, nil
+    return Phone.pick() or self:fail(id, "This phone cannot open a file.")
+  end
   local path = KINDS[id] and FilePicker.open("Choose your " .. KINDS[id].label .. " ROM", KINDS[id])
   if path then self:startPath(path, id) end
 end
 
 function Importer:mousemoved(x, y) self.screen.focus = self.screen:at(x, y) end
-function Importer:mousepressed(x, y, button) if button == 1 then self:press(self.screen:at(x, y)) end end
+function Importer:mousepressed(x, y, button)
+  if button ~= 1 then return end
+  if Phone.on then self.screen.focus = self.screen:at(x, y) end
+  self:press(self.screen:at(x, y))
+end
+function Importer:mousereleased() if Phone.on then self.screen.focus = nil end end   -- a finger that is gone points at nothing
 function Importer:keypressed(key)
   if key == "down" or key == "tab" then self.screen:move(1)
   elseif key == "up" then self.screen:move(-1)
@@ -232,7 +262,7 @@ function Importer:gamepadpressed(_, button)
   self:keypressed(({ dpdown = "down", dpup = "up", a = "return", start = "return" })[button])
 end
 
-for _, name in ipairs({ "textinput", "mousereleased", "touchpressed", "touchmoved", "touchreleased", "gamepadreleased",
+for _, name in ipairs({ "textinput", "touchpressed", "touchmoved", "touchreleased", "gamepadreleased",
   "gamepadaxis", "joystickpressed", "joystickreleased", "joystickaxis", "joystickhat", "wheelmoved", "focus" }) do
   Importer[name] = Importer[name] or function() end
 end

@@ -3033,6 +3033,12 @@ local function presentField(canvas,vw,vh)
  love.graphics.setBlendMode('alpha','premultiplied');love.graphics.draw(canvas,0,0,0,vw/canvas:getWidth(),vh/canvas:getHeight())
  love.graphics.pop()
 end
+-- The view behind the player: 62 degrees high. On a phone that stands up that is a narrow strip with the player's feet
+-- on the edge, so there it looks further up and down.
+function M.fieldOfView(vw,vh)
+ return 2*math.atan(math.tan(math.rad(31))*math.max(1,math.min(1.5,.7*vh/vw)))
+end
+
 function M.draw(game,vw,vh,cam)
  local Fly=V.require('Gen3FlyOver')
  local flying=Fly.active() and not cam.battle and not cam.replay
@@ -3152,7 +3158,7 @@ function M.draw(game,vw,vh,cam)
   end
   local fx,fz=cx+dx*focusDistance,cz+dz*focusDistance
   if walking and (rise>.01 or dist<75) then fy=ey+rise-(focusDistance+dist)*math.tan(lookAngle(rise,dist))end
-  R.camera={eye={cx-dx*dist,ey+rise,cz-dz*dist},focus={fx,fy,fz},fov=math.rad(62)}
+  R.camera={eye={cx-dx*dist,ey+rise,cz-dz*dist},focus={fx,fy,fz},fov=M.fieldOfView(vw,vh)}
   if cam.battle then
    local bc={dist=80,height=24,look=36,lookY=-8,fov=38,pitchUnits=40}
    local dist=cam.dist or bc.dist

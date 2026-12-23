@@ -1,5 +1,7 @@
 -- Emerald 3D: how the launcher looks and which part of it you point at. One screen, three files, one button. GPL-3.0.
 local Gem = require("src.launcher.Gem")
+local Phone = require("src.launcher.Phone")
+local SafeArea = require("src.core.SafeArea")
 local Screen = {}
 Screen.__index = Screen
 
@@ -20,7 +22,7 @@ local THEME = { ink = rgb("101010"), soft = rgb("636373"), line = rgb("cfd3da"),
 local WORD = { 0,0,10,1,12,0,4,1,21,0,4,1,27,0,10,1,39,0,11,1,57,0,5,1,68,0,4,5,80,0,11,1,102,0,11,1,116,0,11,1,0,1,4,1,12,1,5,1,20,1,5,1,27,1,4,1,39,1,4,2,47,1,4,2,56,1,7,1,80,1,4,4,88,1,4,1,110,1,4,1,116,1,4,4,124,1,4,1,0,2,9,1,12,2,13,1,27,2,9,1,55,2,4,1,60,2,4,1,89,2,4,2,104,2,9,1,125,2,4,2,0,3,4,2,12,3,4,3,17,3,3,1,21,3,4,3,27,3,4,2,39,3,11,1,54,3,4,1,61,3,4,1,110,3,4,2,18,4,1,1,39,4,4,2,46,4,4,1,54,4,11,1,88,4,4,1,124,4,4,1,0,5,10,1,27,5,10,1,47,5,4,1,53,5,4,1,62,5,4,1,68,5,10,1,80,5,11,1,102,5,11,1,116,5,11,1 }
 
 function Screen.new()
-  local font = love.graphics.newFont("assets/fonts/plainpixel/PlainPixel-Regular.ttf", 15, "mono")   -- 15 = whole pixels
+  local font = love.graphics.newFont("assets/fonts/plainpixel/PlainPixel-Regular.ttf", 15, "mono", 1)   -- 15 = whole pixels
   font:setFilter("nearest", "nearest")
   return setmetatable({ theme = THEME, font = font, yaw = .5, boxes = {}, focus = nil }, Screen)
 end
@@ -43,7 +45,7 @@ local function wall(t, w, h, turn)
   love.graphics.clear(t.wall)
   color(t.wall2)
   for y = 4, h, 8 do love.graphics.rectangle("fill", 0, y, w, 4) end
-  local R = h * .59
+  local R = math.min(h * .59, w * .8)
   color(t.slate)
   love.graphics.push()
   love.graphics.translate(0, h / 2); love.graphics.rotate(turn)
@@ -71,11 +73,13 @@ function Screen:text(text, x, y, c, scale)
 end
 
 -- A key: green when it is the next thing to do, else white. It is remembered so a click can find it.
-function Screen:button(id, label, right, y, strong, w)
+-- A finger is less precise than a mouse: on a phone everything `around` the key counts too.
+function Screen:button(id, label, right, y, strong, w, around)
   local t, text, h = self.theme, self.font:getWidth(label), w and 29 or 22
   w = w or text + 18
   local x = right - w
-  self.boxes[#self.boxes + 1] = { id = id, x = x, y = y, w = w, h = h }
+  self.boxes[#self.boxes + 1] = Phone.on and around or { id = id, x = x, y = y, w = w, h = h }
+  self.boxes[#self.boxes].id = id
   if self.focus == id then box(t.magenta, x - 2, y - 2, w + 4, h + 4) end
   box(t.slate, x, y, w, h)
   box(strong and t.green3 or t.key, x + 1, y + 1, w - 2, h - 2)
@@ -86,28 +90,36 @@ end
 
 -- rows: { id, name, hint, state = "missing"|"busy"|"ready", status, wrong }; play: may the game start?; complete: no more ROMs to ask for; newer: a version to get.
 function Screen:draw(rows, fill, play, complete, newer)
-  local W, H = love.graphics.getDimensions()
-  local s = math.min(W / 480, H / 340)
+  local X, Y, W, H = SafeArea.windowRect()   -- without the notch and the rounded corners of a phone
+  local dots = love.graphics.getDPIScale()   -- pixels of the screen in one unit: 1 on a computer, 2 to 4 on a phone
+  local s = (Phone.on and math.min(W / 350, H / 300) or math.min(W / 480, H / 340)) * dots
   if s > 1 then s = math.floor(s) end      -- whole pixels; a very small window shrinks everything
+  local small = math.max(math.min(1, s), s - 1) / dots
+  s = s / dots
+  X, Y = math.floor(X * dots + .5) / dots, math.floor(Y * dots + .5) / dots
   local w, h, t = W / s, H / s, self.theme
-  self.scale, self.boxes = s, {}
+  self.scale, self.boxes, self.x, self.y = s, {}, X, Y
   love.graphics.push("all")
   love.graphics.setFont(self.font)
   love.graphics.setLineStyle("rough")
   love.graphics.setLineWidth(1)
   love.graphics.scale(s)
-  wall(t, w, h, self.yaw * .25)
+  wall(t, love.graphics.getWidth() / s, love.graphics.getHeight() / s, self.yaw * .25)
+  love.graphics.origin()
+  love.graphics.translate(X, Y)
+  love.graphics.scale(s)
 
-  -- the red device: a dark screen with the gem (only when there is room) and a white card with the files
+  -- the red device: a dark screen with the gem (beside or above the card, only when there is room) and a white card with the files
   local ROW, PAD, SCREEN = 49, 11, 166
   local wide = w >= 548
   local column = math.min(300, w - 60)
   local cardW, cardH = column + 20, #rows * ROW + 44
-  local devW, devH = cardW + PAD * 2 + (wide and SCREEN + 9 or 0), cardH + PAD * 2 + 3
+  local above = not wide and h >= 520 and math.min(190, math.floor(h - 372)) or 0
+  local devW, devH = cardW + PAD * 2 + (wide and SCREEN + 9 or 0), cardH + PAD * 2 + 3 + (above > 0 and above + 9 or 0)
   local x0 = math.floor((w - devW) / 2)
   local top = math.max(8, math.floor((h - 26 - 34 - devH) / 2))
   local y0 = top + 34
-  local drop = complete and "" or "Drop your ROMs here"
+  local drop = complete and "" or Phone.on and "Tap to choose a ROM" or "Drop your ROMs here"
 
   box(t.slate, x0 + 2, top + 2, 282, 26)
   box(t.white, x0, top, 282, 26)
@@ -121,14 +133,15 @@ function Screen:draw(rows, fill, play, complete, newer)
   rect(t.red1, x0 + 3, y0 + 1, devW - 8, 1); rect(t.red1, x0 + 1, y0 + 3, 1, devH - 9)
 
   local cx, cy = x0 + PAD, y0 + PAD
-  if wide then
-    box(t.red4, cx - 2, cy - 2, SCREEN + 4, cardH + 4)
-    box(t.slate, cx, cy, SCREEN, cardH)
+  local gemW, gemH = wide and SCREEN or cardW, wide and cardH or above
+  if gemH > 0 then
+    box(t.red4, cx - 2, cy - 2, gemW + 4, gemH + 4)
+    box(t.slate, cx, cy, gemW, gemH)
     color(t.scan)
-    for y = 4, cardH - 5, 4 do love.graphics.rectangle("fill", cx + 2, cy + y, SCREEN - 4, 1) end
-    Gem.draw(cx + SCREEN / 2, cy + cardH / 2 - (drop ~= "" and 14 or 4), 7, self.yaw, fill, t.gem)
-    self:text(drop, cx + (SCREEN - self.font:getWidth(drop)) / 2, cy + cardH - 25, t.white)
-    cx = cx + SCREEN + 9
+    for y = 4, gemH - 5, 4 do love.graphics.rectangle("fill", cx + 2, cy + y, gemW - 4, 1) end
+    Gem.draw(cx + gemW / 2, cy + gemH / 2 - (drop ~= "" and 14 or 4), wide and 7 or gemH >= 180 and 6 or 5, self.yaw, fill, t.gem)
+    self:text(drop, cx + (gemW - self.font:getWidth(drop)) / 2, cy + gemH - 25, t.white)
+    if wide then cx = cx + gemW + 9 else cy = cy + gemH + 9 end
   end
   box(t.red4, cx - 2, cy - 2, cardW + 4, cardH + 4)
   box(t.white, cx, cy, cardW, cardH)
@@ -136,31 +149,34 @@ function Screen:draw(rows, fill, play, complete, newer)
   for i, row in ipairs(rows) do
     if i > 1 then rect(t.line, left, y, column, 1) end
     self:text(row.name, left, y + 11, t.ink)
-    if row.state == "missing" then self:button(row.id, "Choose", right, y + 14, row.needed)
+    if row.state == "missing" then self:button(row.id, "Choose", right, y + 14, row.needed, nil, { x = cx, y = y, w = cardW, h = ROW })
     else self:text(row.status, right - self.font:getWidth(row.status), y + 11, row.state == "ready" and t.green or t.soft) end
     self:text(row.wrong or row.hint, left, y + 28, row.wrong and t.wrong or t.soft)
     y = y + ROW
   end
   rect(t.line, left, y, column, 1)
-  if play then self:button("play", "Play", right, y + 7, true, column)
-  elseif not wide then self:text(drop, left + (column - self.font:getWidth(drop)) / 2, y + 16, t.ink)
+  if play then self:button("play", "Play", right, y + 7, true, column, { x = cx, y = y, w = cardW, h = 44 })
+  elseif gemH == 0 then self:text(drop, left + (column - self.font:getWidth(drop)) / 2, y + 16, t.ink)
   else self:text("You need your own games.", left + (column - self.font:getWidth("You need your own games.")) / 2, y + 16, t.soft) end
   if newer then
-    if wide then self:button("newer", "Get version " .. newer, x0 + devW, top + 2)
-    else self:button("newer", "Get version " .. newer, x0 + devW, y0 + devH + 7) end
+    local at = wide and top + 2 or y0 + devH + 7
+    self:button("newer", "Get version " .. newer, x0 + devW, at, false, nil, { x = x0 + devW - 150, y = at - 8, w = 158, h = 38 })
   end
 
-  local small = math.max(math.min(1, s), s - 1)
+  if above > 0 then small = s end            -- a standing phone has room for large letters on more lines
   love.graphics.scale(small / s)
-  local bottom, long = H / small, 0
-  for _, line in ipairs(CREDIT) do long = math.max(long, self.font:getWidth(line)) end
-  rect(t.slate, 0, bottom - 17 * #CREDIT - 7, long + 24, 17 * #CREDIT + 7)
-  for i, line in ipairs(CREDIT) do self:text(line, 12, bottom - 17 - (#CREDIT - i) * 17, t.white) end
+  local bottom, long, lines = H / small, 0, {}
+  for _, text in ipairs(CREDIT) do
+    local _, parts = self.font:getWrap(text, W / small - 24)
+    for _, part in ipairs(parts) do lines[#lines + 1] = part; long = math.max(long, self.font:getWidth(part)) end
+  end
+  rect(t.slate, -X / small, bottom - 17 * #lines - 7, long + 24 + X / small, 17 * #lines + 7 + love.graphics.getHeight() / small)
+  for i, line in ipairs(lines) do self:text(line, 12, bottom - 17 - (#lines - i) * 17, t.white) end
   love.graphics.pop()
 end
 
 function Screen:at(x, y)
-  x, y = x / (self.scale or 1), y / (self.scale or 1)
+  x, y = (x - (self.x or 0)) / (self.scale or 1), (y - (self.y or 0)) / (self.scale or 1)
   for _, b in ipairs(self.boxes) do
     if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then return b.id end
   end
