@@ -442,3 +442,19 @@ Fix: Make every shader with own attributes or an own matrix through mod/lib/NewS
 ### L-141 3D Pokemon do not fit in the pixel world
 Cause: Model textures are greyer than the sprites (Vigoroth), smooth shading and no outline; birds played one half of a beat back and forth; the depth of field blurred birds against sharp clouds; long bodies stood in furniture.
 Fix: One pass for field, battle and legends (Gen3FieldPixels, UNIT 1/3): colours of the battle picture (BodyPalette, gain), outline. Flight = one whole beat of the clip (sheets.FLIGHTS first,len; drift closes the loop), then a glide; banking (M.BANK); TiltShift spots keep birds sharp; room() steps back from walls.
+
+### L-142 Shaders: OpenGL ES (Android) reads pixel numbers at medium precision
+Cause: The pixel stage defaults to mediump and lowp samplers; world positions and depth lose their digits. The Mac never shows it, only a phone or the emulator does.
+Fix: Make every shader through NewShader.make: it names the precision. Look at a new shader once in the emulator (app/build_android.sh).
+
+### L-143 Phones have no Lua JIT: heavy per-frame loops cost 5-10x more
+Cause: LuaJIT is off on Android arm64 and absent on iPhone; per-frame tables and nested loops that the Mac hides take most of the frame.
+Fix: Flat loops, cache per species or per bone, no tables per frame; long jobs (the 251 models) go to worker threads (export_pool.lua: 2 on a phone), which took minutes at 8 fps down to 30 s.
+
+### L-144 Haze per vertex bends on long quads
+Cause: Fog worked out at the corners of a quad of many cells is wrong in the middle, seen as a band in the distance on a tall screen.
+Fix: Work the haze out per pixel from the distance to the eye (Voxel3D.lua airFog).
+
+### L-145 A battle on a standing screen lost a Pokemon at the side
+Cause: camera.fov in a battle belongs to the native 3:2 frame, not to the whole picture.
+Fix: Gen3Battle.pictureFov(fov, vw, vh) turns it into the field of view of the picture; M.fit measures with the shape of that picture.
