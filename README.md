@@ -106,5 +106,5 @@ Every script builds from the committed engine tag and your work tree, and writes
 | `app/build_android.sh --release` | `Emerald-3D-android.apk`, signed with your own key. Without `--release`: a debug build, for tests only. |
 | `app/build_ios.sh` | `Emerald-3D-ios.ipa`, not signed: AltStore or SideStore signs it on the player's side. With `--device` and `--team` it installs on your own iPhone. |
 
-The phone apps are new: they ran in an Android emulator and not on a real phone yet. On a phone the world is drawn smaller when it
-cannot hold 60 frames a second (`mod/lib/PhoneScale.lua`), and the shadows of things that stand still are kept (`mod/lib/ShadowMap.lua`).
+The phone apps are new. The Android app ran in an emulator only, and the iPhone app has not been started on a device yet.
+On a phone the world is drawn smaller when it cannot hold 60 frames a second (`mod/lib/PhoneScale.lua`), and the shadows of things that stand still are kept (`mod/lib/ShadowMap.lua`).
