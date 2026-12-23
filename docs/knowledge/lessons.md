@@ -406,3 +406,15 @@ Fix: compare the comm field of ps, not the full command line (tools/install.sh)
 ### L-132 Hot code swap gives false faults: reload the whole state, not the modules
 Cause: Swapping mod/lib modules in a running game while some modules stay loaded leaves shared tree meshes with an old atlas: big trees got a wrong picture, and pictures looked like new faults
 Fix: tools/em_server.py gives every code change a fresh Lua state in the same process (love.event.quit('restart'), 4 s); a mod that does not load returns its error, never a flat picture
+
+### L-133 Every hop was twice as high as in the 2D game
+Cause: spriteYOffset already holds the jump; Gen3Scene added jumpSpriteY() to it
+Fix: playerRise() takes one or the other, like the engine's field_view.lua
+
+### L-134 Stripes on the face of a 3D Pokemon (Kecleon, Torchic, Plusle)
+Cause: The converted Colosseum pack loses the material scale of an eye/mouth strip
+Fix: pack.lua FACE_FRAMES keeps the first frame (32 or 64 rows)
+
+### L-135 A mod module silently sees nil for a loaded engine module
+Cause: package.loaded in mod code is not the game's own table
+Fix: pcall(require,'src.core.game3.X')
