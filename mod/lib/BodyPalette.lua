@@ -1,7 +1,9 @@
 -- The colours of a Pokemon as the game itself draws it: the few colours of its battle picture in the player's own ROM.
 -- Gen3FieldPixels gives every texel of a 3D body one of these, so a body has the flat colours of the sprites round it.
+local V=...
+local Tries=V.require('Tries')
 local M={MOST=15,LEAST=.004,DIM=.92,LIFT=1.3} -- colours at most; the part of the picture a colour must have to count
-local known={}
+local known={} -- [dex number, below 0 = shiny]
 -- RGBA picture -> list of {r,g,b,cost}, 0..1, the most used first; cost: a rare colour (a tongue, a claw) only wins when it
 -- is really close.
 function M.fromPicture(rgba)
@@ -32,11 +34,12 @@ function M.gain(palette,bright)
 end
 -- National Dex number; nil when the ROM has no such picture (then the body keeps its own colours).
 function M.of(nat,shiny)
- local key=nat..(shiny and's'or'')
- if known[key]==nil then
-  known[key]=M.fromPicture(require('mods.emerald_3d_voxel_mod.models.lib.shiny').picture(nat,shiny and'front_shiny'or'front'))or false
+ local key=shiny and -nat or nat
+ if not known[key]and Tries.may(key)then
+  known[key]=M.fromPicture(require('mods.emerald_3d_voxel_mod.models.lib.shiny').picture(nat,shiny and'front_shiny'or'front'))
+  if not known[key]then Tries.failed(key)end
  end
- return known[key]or nil
+ return known[key]
 end
 -- For a body of the large renderer: its palette and its gain.
 local bright=setmetatable({},{__mode='k'})

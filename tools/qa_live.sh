@@ -8,7 +8,7 @@
 #   tools/qa_live.sh stop   <abs outdir>
 # Notes:
 #   - Uses tools/qa_tryp.sh with EM_DRIVER=em_live_driver.lua, EM_TOUR=1,
-#     QA_LIMIT=400, and QA_ENGINE=gen1recomp-0.4.20 by default.
+#     QA_LIMIT=400, and QA_ENGINE=the engine of the apps by default.
 #   - Pass QA_ENGINE= (empty) to select the default installed app engine.
 #   - Optional env: EM_IDLE (idle exit s, default 120), EM_HOUR, EM_NODARK,
 #     EM_TOUR, QA_LIMIT (max 400), QA_SRC, QA_ZOOM, QA_ONLY.
@@ -93,7 +93,7 @@ cmd_start(){
   if [ "${QA_ENGINE+x}" = "x" ]; then
     export QA_ENGINE
   else
-    export QA_ENGINE="gen1recomp-0.4.20"
+    QA_ENGINE=$("$E/app/assemble.sh" --tag); export QA_ENGINE="gen1recomp-${QA_ENGINE#v}"
   fi
   export EM_DRIVER="$DRIVER"
   export EM_TOUR="${EM_TOUR:-1}"

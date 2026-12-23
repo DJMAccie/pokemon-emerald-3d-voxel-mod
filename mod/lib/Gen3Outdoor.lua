@@ -915,25 +915,64 @@ function M.append(c,emit,uvFor,cells,emitLeaf)
  end
 end
 -- Never ship or read private imported pixels.
-function M.image(ts,frame)
- local old=images[ts.pair];if old and old.ts==ts and old.frame==frame then return old.image end
- if not ts.imageData then return end
- local data=ts.imageData:clone()
- local masks={}
- for k,v in pairs(plants)do masks[k]=v end
- for mid,ground in pairs(registered[ts.pair] or {})do masks[mid]=ground end
- for mid,ground in pairs(masks)do
-  local mask=M.mask(ts,mid,ground)
-  local at=ts.midToSlot[mid]
-  if mask and at then for y=0,15 do for x=0,15 do
-   local px,py=at%ts.cols*16+x,math.floor(at/ts.cols)*16+y
-   local r,g,b,a=pixel(ts,px,py)
-   if not mask[y*16+x]then a=0 end
-   data:setPixel(px,py,r,g,b,a)
-  end end end
+local function maskedTile(ts,mid,ground)
+ local mask,at=M.mask(ts,mid,ground),ts.midToSlot[mid]
+ if not (mask and at)then return end
+ local ox,oy=at%ts.cols*16,math.floor(at/ts.cols)*16
+ local tile=love.image.newImageData(16,16)
+ for y=0,15 do for x=0,15 do
+  local r,g,b,a=pixel(ts,ox+x,oy+y)
+  tile:setPixel(x,y,r,g,b,mask[y*16+x]and a or 0)
+ end end
+ return tile,ox,oy
+end
+-- The banks of the engine's tile animation that move a plant: {bank, its plants, [frame] = their tiles of before}.
+local function movingPlants(pair,masks)
+ local entry,list=require('src.core.game3.tileset_anim')._pairs[pair],{}
+ for _,bank in ipairs(entry and entry.banks or {})do if bank then
+  local mids={}
+  for _,row in ipairs({bank.row.mids or {},bank.row.overMids or {}})do for _,mid in ipairs(row)do
+   if masks[mid]then mids[#mids+1]=mid end
+  end end
+  if #mids>0 then list[#list+1]={bank=bank,mids=mids,frame=bank.frame,made={}}end
+ end end
+ return list
+end
+-- The tileset with only the plants of its plant tiles. The engine pastes each step of the flowers into the pixels of the
+-- tileset; the same tiles follow here, in the same picture.
+function M.image(ts)
+ local own=images[ts.pair]
+ if not (own and own.ts==ts)then
+  if not ts.imageData then return end
+  if own then own.image:release()end
+  local masks={}
+  for k,v in pairs(plants)do masks[k]=v end
+  for mid,ground in pairs(registered[ts.pair] or {})do masks[mid]=ground end
+  local data=ts.imageData:clone()
+  for mid,ground in pairs(masks)do
+   local tile,x,y=maskedTile(ts,mid,ground)
+   if tile then data:paste(tile,x,y,0,0,16,16);tile:release()end
+  end
+  local img=love.graphics.newImage(data);img:setFilter('nearest','nearest');data:release()
+  own={ts=ts,image=img,masks=masks,moving=movingPlants(ts.pair,masks)};images[ts.pair]=own
+  return img
  end
- local img=love.graphics.newImage(data);img:setFilter('nearest','nearest');data:release()
- if old then old.image:release()end;images[ts.pair]={ts=ts,image=img,frame=frame};return img
+ for _,m in ipairs(own.moving)do
+  local frame=m.bank.frame
+  if frame and frame~=m.frame then
+   m.frame=frame
+   local tiles=m.made[frame]
+   if not tiles then
+    tiles={};m.made[frame]=tiles
+    for _,mid in ipairs(m.mids)do
+     local tile,x,y=maskedTile(ts,mid,own.masks[mid])
+     if tile then tiles[#tiles+1]={tile,x,y}end
+    end
+   end
+   for _,t in ipairs(tiles)do own.image:replacePixels(t[1],1,1,t[2],t[3])end
+  end
+ end
+ return own.image
 end
 function M.release()
  for _,p in pairs(images)do p.image:release()end;images={}

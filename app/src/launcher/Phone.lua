@@ -44,16 +44,28 @@ function Phone.start()
 end
 
 -- Opens the picker. false: this phone has none.
+local asked                                                -- in this run of the app: then the native side always answers
 function Phone.pick()
   love.filesystem.remove(DONE); love.filesystem.remove(FAILED)
   local ok, opened = pcall(love.system.pickFile, "required_import", COPY)
-  return ok and opened ~= false
+  asked = ok and opened ~= false
+  return asked
 end
 
--- The size of what has been copied, while a copy is on its way.
+-- The size of what has been copied, while a copy is on its way. The copy of an earlier run can still be busy; when it does
+-- not grow it is dead, nobody will answer, and it must not keep the player from choosing again.
+local STALLED = 15                                         -- seconds; a file from the cloud comes in with pauses
+local size, since
 function Phone.copying()
-  local part = love.filesystem.getInfo(COPY .. ".part")
-  return part and part.size
+  local part, now = love.filesystem.getInfo(COPY .. ".part"), love.timer.getTime()
+  if not part then size = nil return end
+  if part.size ~= size then size, since = part.size, now
+  elseif not asked and now - since > STALLED then
+    size = nil
+    love.filesystem.remove(COPY .. ".part")
+    return
+  end
+  return part.size
 end
 
 -- Once per file: the path of the copy, or nil and a text for the player. A cancelled choice is no news.

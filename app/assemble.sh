@@ -3,7 +3,9 @@
 # = the pinned engine without its closed launcher (LICENSE.MD term 2) + our own files in app/src + the mod, built in.
 # Run it with: "$(tools/engine/runtime.sh)" --fused <folder>
 set -eu
-E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=v0.4.20; OUT=${1:?usage: $0 <new folder>}
+E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=v0.4.20   # the engine: the one place that says so
+[ "${1:-}" != --tag ] || { echo "$TAG"; exit 0; }                       # for the other scripts: app/assemble.sh --tag
+OUT=${1:?usage: $0 <new folder>}
 [ ! -e "$OUT" ] || { echo "$OUT exists already"; exit 2; }
 CLOSED=(src/import/LauncherView.lua src/import/LauncherSettings.lua src/import/OnlinePanel.lua src/import/CartLabelArt.lua
   src/import/CartShape.lua src/import/RomImporter.lua src/mods/LauncherMods.lua assets/launcher assets/labels)

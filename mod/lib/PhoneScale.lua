@@ -9,7 +9,8 @@ M.SETTLE = 1.5    -- after a new size, a new map or a pause nothing counts for t
 M.WAIT = 20       -- good seconds before a larger step is tried
 M.WAIT_MAX = 600  -- each time that step fails within TRIAL seconds the wait grows threefold, up to this
 M.TRIAL = 30
-M.HOLD = 60       -- smaller did not help (the time is not in the pixels): stay at the larger size this long
+M.HOLD = 60       -- smaller did not help (the time is not in the pixels): stay at the larger size this long, and three
+                  -- times as long after each next try on this map that did not help, up to WAIT_MAX
 M.PIXELS = 1.6e6  -- the first size has at most this many pixels, but is never below step FIRST
 M.FIRST = 3
 M.force = tonumber(os.getenv and os.getenv("EMERALD_PHONE_SCALE") or nil) -- a fixed scale, also on a computer: to look at it
@@ -17,12 +18,13 @@ M.force = tonumber(os.getenv and os.getenv("EMERALD_PHONE_SCALE") or nil) -- a f
 -- The step logic: no LÖVE, fed with frame times --------------------------------------------------------------------
 local function empty(s) s.time, s.n, s.a, s.b, s.c = 0, 0, 0, 0, 0 end
 function M.new(step)
-  local s = { step = step or 1, settle = M.SETTLE, good = 0, bad = 0, hold = 0, age = 1e9, long = 0, wait = {} }
+  local s = { step = step or 1, settle = M.SETTLE, good = 0, bad = 0, hold = 0, holdFor = M.HOLD, age = 1e9, long = 0, wait = {} }
   for i = 1, #M.STEPS do s.wait[i] = M.WAIT end
   empty(s)
   return s
 end
 function M.pause(s) s.settle = M.SETTLE; s.long = 0; empty(s) end
+function M.newMap(s) s.hold, s.holdFor = math.min(s.hold, M.HOLD), M.HOLD end
 function M.first(w, h)
   for i = 1, M.FIRST - 1 do
     if w * h * M.STEPS[i] ^ 2 <= M.PIXELS then return i end
@@ -43,7 +45,7 @@ local function lower(s, mean)
   local top, from = s.top, s.from
   s.top, s.from, s.bad = nil, nil, 0
   if top < s.step and mean > from * .95 then
-    s.hold = M.HOLD
+    s.hold, s.holdFor = s.holdFor, math.min(M.WAIT_MAX, s.holdFor * 3)
     return go(s, top)
   end
 end
@@ -70,6 +72,7 @@ function M.frame(s, dt, limit)
     s.bad = s.bad + (mean > limit * 1.15 and 2 or 1)
     return s.bad >= 2 and lower(s, mean) or false
   end
+  if s.top then s.holdFor = M.HOLD end -- smaller did help
   s.bad, s.top, s.from = 0, nil, nil
   if mean > limit * M.GOOD / M.LIMIT then return false end
   s.good = s.good + span
@@ -104,6 +107,7 @@ function M.size(w, h, place, own, skip)
   if not scale then
     local now = love.timer.getTime()
     if not state then state = M.new(M.first(w, h)) end
+    if place ~= lastPlace then M.newMap(state) end
     if skip or not last or w ~= lastW or h ~= lastH or place ~= lastPlace then M.pause(state)
     else
       local before = state.step

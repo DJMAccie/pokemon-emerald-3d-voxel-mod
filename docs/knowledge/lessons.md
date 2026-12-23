@@ -482,3 +482,11 @@ Fix: Tests use gen1recomp-0.4.20; at a new engine tag (app/assemble.sh) change t
 ### L-151 The kept shadows were drawn in every frame in towns with moving tiles
 Cause: The engine has two pictures of each tileset (ts.image/imageAlt, overImage) and swaps them at every step of the water, so comparing the picture always says changed; tileset_anim.counter stays 0 on Emerald and says nothing
 Fix: Compare the tileset (ts) for the lower picture, whose outline never changes; compare the picture only for overImage (flags, steam). Test: mod/tests/kept_shadow_test.lua
+
+### L-152 A key made of tostring(object) finds the wrong thing later
+Cause: The text of a table is its address. When the table is gone a new one gets the same address, so the cache gave the mesh of another sprite, and nothing in it was ever freed.
+Fix: Use the object itself as the key of a table with weak keys (Gen3Scene meshesOf), and release the meshes in M.release.
+
+### L-153 The 3D flowers never moved: tileset_anim.counter is always 0 in Emerald
+Cause: Emerald tiles move in TilesetAnim.stepRse, per bank (TilesetAnim._pairs[pair].banks[i].frame); the counter belongs to FireRed. The picture of the plants was made once and kept.
+Fix: Gen3Outdoor.image follows bank.frame of the banks that hold a plant and pastes only those 16x16 tiles in the same picture, so the kept shadows stay valid.

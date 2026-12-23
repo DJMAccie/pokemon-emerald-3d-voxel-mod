@@ -49,6 +49,11 @@ s = P.new(1); run(s, 20, function(k) return 125 * P.STEPS[k] end); assert(s.step
 s = P.new(2)
 assert(run(s, 14, flat(25)) == 3 and s.step == 2, "smaller did not help")
 assert(run(s, 50, flat(25)) == 0, "no second try within a minute")
+-- and it is tried ever more rarely: 3 changes per try, after 1, 3, 9 and then every 10 minutes
+n = run(s, 3600, flat(25)); assert(n >= 12 and n <= 27, "tried too often: " .. n)
+P.newMap(s); assert(s.hold <= P.HOLD and run(s, 90, flat(25)) >= 3, "a new map gets its own try")
+s = P.new(1); s.holdFor = 540; run(s, 30, function(k) return k >= 3 and 16.7 or 24 end)
+assert(s.step == 3 and s.holdFor == P.HOLD, "it helped: forget the failures")
 -- it helped but not enough: the smallest size stays
 s = P.new(2); run(s, 60, function(k) return 40 * P.STEPS[k] end); assert(s.step == 4)
 -- the player chose 30 frames a second

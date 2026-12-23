@@ -161,6 +161,7 @@ function M.newAtlas(sz)
   return aimage
  end
  function A.used()return acount,(sz/cell)^2 end
+ function A.release()if aimage then aimage:release()end;if adata then adata:release()end;aimage,adata=nil,nil end
  return A
 end
 local function bake(cells,w,h,A)

@@ -84,7 +84,7 @@ local function underBridges(cells,def)
  return low
 end
 function M.context()return Map.currentDef()end
-local cache,spriteMeshes={ },{}
+local cache={}
 local savedCanvas,saved=false,false
 local PROBE={}
 local function quad(v,i,p,uv,shade,anchor)
@@ -2601,7 +2601,7 @@ local function paintTerrain(draw)
    paint(draw,p.under,ts.image,panesOf(ts,ts.image),ts)
    if ts.overImage then paint(draw,p.over or p.under,ts.overImage,panesOf(ts,ts.overImage))end
    if p.canopy then paint(draw,p.canopy,ts.overImage or ts.image,nil,ts)end
-   if p.plants then paint(draw,p.plants,Outdoor.image(ts,math.floor((require('src.core.game3.tileset_anim').counter or 0)/16)) or ts.image,nil,ts)end
+   if p.plants then paint(draw,p.plants,Outdoor.image(ts) or ts.image,nil,ts)end
    if p.roof then
     local material=Roof.image(ts,p.secondary,Shapes.of,p.roofMids)
     paint(draw,p.roof,material or ts.image,nil,ts)
@@ -2663,7 +2663,15 @@ end
 M.ACTOR_DEPTH=2
 M.ACTOR_LEAN=.55
 M.FLAT_GFX={[141]=true}
-local flatMeshes={}
+-- [sprite] = {of = its picture, [mirrored] = {[frame] = mesh}}: the cards, the lying ones and the stacks. The sprite itself is
+-- the key: the text of its address goes to another sprite once this one is gone.
+local function weak()return setmetatable({},{__mode='k'})end
+local cards,flats,stacks=weak(),weak(),weak()
+local function meshesOf(list,spr,mirror)
+ local own=list[spr]
+ if not own or own.of~=spr.image then own={of=spr.image,[true]={},[false]={}};list[spr]=own end
+ return own[mirror and true or false]
+end
 function M.fastMesh(verts,map)
  if #verts==0 then return nil end
  local ok,mesh=pcall(love.graphics.newMesh,R.FORMAT,#verts,'triangles','static')
@@ -2674,15 +2682,14 @@ function M.fastMesh(verts,map)
 end
 -- SPRITE STACK option: an overworld Pokemon's frame as a puffy stack of slices (task 48f). The slices live
 -- in an atlas of their own, so the caller draws this mesh with monStackImage(); nil = keep the card.
-local stackMeshes,monAtlas={},nil
+local monAtlas
 M.MON_STACK_DEPTH=.6 -- depth of the puff, as a share of the frame width
 local function monStackImage()return monAtlas and monAtlas.image()end
 local function stackMesh(spr,frame,mirror)
  local data=spr.imageData;local q=spr.quads[frame]
  if not (data and q) then return end
- local padding=SpriteAnchor.framePadding(spr,frame)
- local key=tostring(spr)..':'..frame..':'..tostring(mirror)..':'..padding
- local mesh=stackMeshes[key]
+ local own=meshesOf(stacks,spr,mirror)
+ local mesh=own[frame]
  if mesh==nil then
   local qx,qy,qw,qh=q:getViewport()
   local N=V.require('NativeTreeArt')
@@ -2696,24 +2703,19 @@ local function stackMesh(spr,frame,mirror)
   mesh=false
   if quads then
    local v,i={},{}
-   N.appendStack(quads,v,i,0,0,-padding,0)
+   N.appendStack(quads,v,i,0,0,-SpriteAnchor.framePadding(spr,frame),0)
    mesh=R.newMesh(v,i) or false
   end
-  stackMeshes[key]=mesh
+  own[frame]=mesh
  end
  return mesh or nil
 end
-local cards=setmetatable({},{__mode='k'}) -- [sprite] = its cards of before, found without writing the long name again
 local function cardMesh(spr,frame,mirror)
  local q=spr.quads[frame];if not q then return end
- local padding=SpriteAnchor.framePadding(spr,frame)
- local own=cards[spr]
- if not own or own.image~=spr.image then own={image=spr.image,[true]={},[false]={}};cards[spr]=own end
- local kept=own[mirror and true or false][frame]
- if kept and kept.padding==padding then return kept.mesh end
- local key=tostring(spr)..':'..tostring(spr.image)..':'..frame..':'..tostring(mirror)..':'..padding
- local mesh=spriteMeshes[key]
+ local own=meshesOf(cards,spr,mirror)
+ local mesh=own[frame]
  if not mesh then
+  local padding=SpriteAnchor.framePadding(spr,frame)
   local qx,qy,qw,qh=q:getViewport();local iw,ih=spr.image:getDimensions()
   local l,r=qx/iw,(qx+qw)/iw;if mirror then l,r=r,l end
   local v,i={},{}
@@ -2743,9 +2745,8 @@ local function cardMesh(spr,frame,mirror)
     end
    end end
   end
-  mesh=M.fastMesh(v,i);spriteMeshes[key]=mesh
+  mesh=M.fastMesh(v,i);own[frame]=mesh
  end
- if mesh then own[mirror and true or false][frame]={mesh=mesh,padding=padding} end
  return mesh
 end
 M.cardMesh=cardMesh
@@ -2769,7 +2770,11 @@ local shown,contacts={},{}
 local reach={} -- [graphics id] = how far its sprite sticks out; nil = never made yet
 function M.forgetFigures()
  figures,figureCount,riders,shown,contacts,reach={},0,{{},{}},{},{},{}
- cards=setmetatable({},{__mode='k'})
+ for _,list in ipairs({cards,flats,stacks})do for spr,own in pairs(list)do
+  for _,side in ipairs({own[true],own[false]})do for _,mesh in pairs(side)do if mesh then mesh:release()end end end
+  list[spr]=nil
+ end end
+ if monAtlas then monAtlas.release();monAtlas=nil end
 end
 local function fill(f,gid,x,z,facing,phase,flip,who,mon,elevation,frame,bow,upright,depthOffset,lift)
  f.gid,f.x,f.z,f.facing,f.phase,f.flip,f.who,f.mon,f.elevation=gid,x,z,facing,phase,flip,who,mon,elevation
@@ -2787,13 +2792,13 @@ local function make(f,cam)
  if M.FLAT_GFX[number or -1] then
   local frame=Sprites.pose(spr,'down',0,false,f)
   local q=spr.quads[frame] or spr.quads[0];if not q then return false end
-  local key=tostring(spr.image)..':'..frame
-  local mesh=flatMeshes[key]
+  local own=meshesOf(flats,spr)
+  local mesh=own[frame]
   if not mesh then
    local qx,qy,qw,qh=q:getViewport();local iw,ih=spr.image:getDimensions()
    local v,i={},{}
    quad(v,i,{{-qw/2,0,-qh},{qw/2,0,-qh},{qw/2,0,0},{-qw/2,0,0}},{{qx/iw,qy/ih},{(qx+qw)/iw,qy/ih},{(qx+qw)/iw,(qy+qh)/ih},{qx/iw,(qy+qh)/ih}})
-   mesh=R.newMesh(v,i);flatMeshes[key]=mesh
+   mesh=R.newMesh(v,i);own[frame]=mesh
   end
   local floor=M.groundAt(x+8,z+16-.001,f.elevation)
   local c=inCell(x,z)
@@ -3212,6 +3217,7 @@ function M.draw(game,vw,vh,cam)
  local PhoneScale=V.require('PhoneScale') -- a phone that is too slow draws the 3D a little smaller; menus and text stay sharp
  if cam.battle then PhoneScale.size(width,height,nil,true)
  else renderWidth,renderHeight=PhoneScale.size(width,height,Map.current,false,flying or cam.replay)end
+ if not cam.replay then late.Tries.at(Map.current)end
  local def=M.sceneDef or Map.currentDef()
  if not def then return false end
  local indoor
@@ -3344,7 +3350,7 @@ function M.draw(game,vw,vh,cam)
    Legends.drawShadows();Bodies.drawShadows()
    Shadow.sprites(true);actors(game,cam,Shadow.draw);Shadow.sprites(false)
   end
-  Shadow.finish('firered')
+  Shadow.finish()
  end
  local room=not cam.battle and Interior.forMap(def,3) or nil
  Interior.setOpenings(room,cache.openings)
@@ -3467,8 +3473,7 @@ function M.release()
  if dustImage then dustImage:release();dustImage=nil end
  for _,c in pairs(effectCanvases)do c:release()end;effectCanvases={}
  stream:clear();cache={}
- for _,mesh in pairs(spriteMeshes)do if mesh then mesh:release() end end
- spriteMeshes={};M.forgetFigures()
+ M.forgetFigures();bigCanvas=nil -- not released: it may be the picture on the screen now
  Landmarks.release()
  Legends.release()
  Roof.release();Outdoor.release()

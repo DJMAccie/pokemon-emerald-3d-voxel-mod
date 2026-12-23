@@ -1,13 +1,13 @@
 #!/bin/bash
-# Make the Android app: app/build_android.sh [--release] -> dist/Emerald-3D-android.apk
+# Make the Android app: app/build_android.sh --release -> dist/Emerald-3D-android.apk
 # = love-android 11.5a of the engine (mobile/android at the tag) with our name, icon, manifest and game.love in it.
-# Without --release: a debug build, for tests only. --release: signed with the key that these four lines point to in
+# Without --release: a debug build, for tests only -> dist/Emerald-3D-android-debug.apk. --release: signed with the key that these four lines point to in
 #   ~/.config/emerald-3d/android-signing.env (outside the repo, never commit it): GEN1RECOMP_ANDROID_KEYSTORE=<file>,
 #   GEN1RECOMP_ANDROID_KEYSTORE_PASSWORD=, GEN1RECOMP_ANDROID_KEY_ALIAS=, GEN1RECOMP_ANDROID_KEY_PASSWORD=
 # Needs JDK 17 and the Android SDK with platform 36, build-tools 36.0.0 and NDK 25.2.9519653. JAVA_HOME and ANDROID_HOME take others.
 # dist/android-work stays, so the next build is quick (half a minute instead of 4). Full output: dist/android-work/gradle.log
 set -eu
-E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=v0.4.20; ID=com.petyabouianov.emerald3d
+E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=$("$E/app/assemble.sh" --tag); ID=com.petyabouianov.emerald3d
 VARIANT=debug; TASK=Debug; KEYS=~/.config/emerald-3d/android-signing.env
 case "${1:-}" in --release) VARIANT=release; TASK=Release ;; "") ;; *) echo "usage: $0 [--release]"; exit 2 ;; esac
 if [ $VARIANT = release ]; then
@@ -25,7 +25,7 @@ done
 VERSION=$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$E/mod/manifest.json")
 IFS=. read -r major minor patch <<< "$VERSION"; CODE=$((major * 10000 + minor * 100 + patch))
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
-B="$E/dist/android-work"; A="$WORK/mobile/android"; APK="$E/dist/Emerald-3D-android.apk"
+B="$E/dist/android-work"; A="$WORK/mobile/android"; APK="$E/dist/Emerald-3D-android$([ $VARIANT = release ] || echo -debug).apk"
 
 "$E/app/assemble.sh" "$WORK/game"
 git -C "$E/gen1recomp" archive "$TAG" mobile/android | tar -x -C "$WORK"

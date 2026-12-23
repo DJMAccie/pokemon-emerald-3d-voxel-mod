@@ -2,7 +2,7 @@
 -- finer than those of the sprites next to it so eyes and beaks stay sharp, and laid over the scene in the few colours of its own
 -- sprite (BodyPalette), with a dark line round it and where one part of the body stands before another. Every texel keeps its depth.
 local V=...
-local R,PixelCanvas=V.require('Voxel3D'),V.require('PixelCanvas')
+local R,PixelCanvas,Tries=V.require('Voxel3D'),V.require('PixelCanvas'),V.require('Tries')
 local M={
  UNIT=1/3,   -- world units per texel (sheet_worker.lua: the sprites have two pixels per unit)
  LINE=.3,    -- brightness of the line round a body, as in the sprites
@@ -79,6 +79,7 @@ vec4 effect(vec4 unused,Image model,vec2 uv,vec2 screen){
  return vec4(mix(paint*rest.r*tint,fogColor,rest.g),c.a);
 }
 ]]
+function M.works()return Tries.may('pixel look')and R.depthReadable()end
 function M.release()
  if colour then colour:release();more:release();colour,more=nil,nil end
  if depth then depth:release();depth=nil end
@@ -189,7 +190,7 @@ end
 -- Bodies of the large renderer (models/lib/model_api.lua): battles and legends. list: {instance, model = its matrix, fine,
 -- palette, gain, draw(camera matrix)}; sets top and bottom = where they stand in the picture, 0..1. Answers false when it does not work here: then draw them without this look.
 function M.bodies(list,tint)
- if M.off or not R.depthReadable()then return false end
+ if not M.works()then return false end
  local tiles={}
  for _,s in ipairs(list)do
   local b,m=s.instance:bounds(),s.model
@@ -214,7 +215,7 @@ function M.bodies(list,tint)
   s.draw(m)
  end,{tint=tint,bare=true})
  love.graphics.pop()
- if not ok then M.off=true;print('[field models] no pixel look: '..tostring(why))end
+ if not ok then Tries.failed('pixel look',why)end
  return ok
 end
 return M

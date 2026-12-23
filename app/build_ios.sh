@@ -5,7 +5,7 @@
 #   Xcode has no profile for the app yet? Add -allowProvisioningUpdates: that registers the app in the Apple account of the team.
 # Needs Xcode, python3 with Pillow and app/love-12-ios (see below). dist/ios-work stays, so the next build is quick. Full output: dist/ios-work/xcodebuild.log
 set -eu
-E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=v0.4.20; ID=com.petyabouianov.emerald3d
+E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=$("$E/app/assemble.sh" --tag); ID=com.petyabouianov.emerald3d
 LOVE=ffdd3f4816c99d2da6279851f38c69a0a20e3c4c; LIBS=a5522634f1e581a1ebab73bf3ab4bd7a853b7a3e; D="$E/app/love-12-ios"
 DEVICE=; TEAM=
 case "${1:-}" in

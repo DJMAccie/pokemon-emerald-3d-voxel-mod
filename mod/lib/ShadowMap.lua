@@ -5,6 +5,7 @@ local V = ...
 local Mat4 = V.require("Mat4")
 local Voxel = V.require("VoxelState")
 local Shadows = V.require("Shadows")
+local Tries = V.require("Tries")
 
 local ShadowMap = {}
 
@@ -89,13 +90,11 @@ local COPY = [[
 ]]
 
 local shader = nil -- nil = untried, false = unavailable
-local canvas = nil -- nil = untried, false = unavailable
+local canvas = nil
 local canvasRes = 0 -- the edge `canvas` was made at
-local canvasAllocations = 0
 local blank = nil -- 1x1 stand-in so the sampler is never unbound
 local drawing = false
 local ready = false
-local lastSig = nil
 local prevBlend, prevAlphaMode = nil, nil
 
 local IDENTITY = Mat4.identity()
@@ -111,7 +110,7 @@ ShadowMap.stillDraws = 0 -- how often the kept picture was drawn; for measuring
 local copyShader, copySheet = nil, nil -- nil = untried, false = unavailable
 local kept, keptRes = nil, 0
 local collecting = false
-local meshes, textures, outlines, models, count, drawnCount, changed = {}, {}, {}, {}, 0, 0, true
+local meshes, textures, outlines, models, count, drawnCount = {}, {}, {}, {}, 0, 0
 local room = nil
 local drawn = {} -- what the kept picture was drawn with; drawn.vp = nil: nothing usable in it
 
@@ -143,18 +142,17 @@ local function getShader()
 end
 
 local function getCanvas(res)
-  if canvas == false then return nil end
   if canvas and canvasRes == res then return canvas end
+  if not Tries.may("shadows") then return nil end
   local ok, c = V.require("PixelCanvas").new(res, res)
   if not (ok and c) then
-    canvas = false
+    Tries.failed("shadows", c or "no canvas")
     return nil
   end
   c:setFilter("nearest", "nearest")
   pcall(c.setWrap, c, "clamp", "clamp")
   if canvas and canvas.release then pcall(canvas.release, canvas) end
   canvas, canvasRes = c, res
-  canvasAllocations = canvasAllocations + 1
   ready = false
   return canvas
 end
@@ -162,7 +160,7 @@ end
 local function dropKept()
   if kept and kept.release then pcall(kept.release, kept) end
   kept, keptRes, collecting, room = nil, 0, false, nil
-  meshes, textures, outlines, models, count, drawnCount, changed = {}, {}, {}, {}, 0, 0, true
+  meshes, textures, outlines, models, count, drawnCount = {}, {}, {}, {}, 0, 0
   drawn = {}
 end
 
@@ -179,7 +177,7 @@ local function canKeep()
       if ok and sh and made and sheet then copyShader, copySheet = sh, sheet end
     end
   end
-  return copyShader and true or false
+  return copyShader and Tries.may("kept shadows")
 end
 
 local function getKept(res)
@@ -246,11 +244,11 @@ end
 
 function ShadowMap.active()
   if Shadows.off() then return false end
-  return ready and canvas ~= nil and canvas ~= false
+  return ready and canvas ~= nil
 end
 
 function ShadowMap.discard()
-  ready, lastSig = false, nil
+  ready = false
   if kept then dropKept() end
 end
 
@@ -379,7 +377,7 @@ function ShadowMap.begin(cx, cy, vw, vh, keep)
   if not c then collecting = false; return false end
   if collecting then
     prevBlend, prevAlphaMode = love.graphics.getBlendMode()
-    count, changed, room = 0, false, nil
+    count, room = 0, nil
     drawing, ready = true, false
     return true
   end
@@ -437,7 +435,7 @@ function ShadowMap.still(mesh, texture, model, outline)
   count = count + 1
   outline = outline or texture
   if meshes[count] ~= mesh or outlines[count] ~= outline or models[count] ~= model then
-    changed = true
+    drawn.vp = nil -- at once: after an error between here and settle the list is new and the picture is not
     meshes[count], outlines[count], models[count] = mesh, outline, model
   end
   textures[count] = texture
@@ -445,7 +443,7 @@ end
 
 local function keptIsGood(eye, facing, cut)
   local vp, now = drawn.vp, ShadowMap.clipVP
-  if changed or count ~= drawnCount or not vp then return false end
+  if count ~= drawnCount or not vp then return false end
   if drawn.cut ~= cut or drawn.facing ~= facing then return false end
   -- the box is worked out from the walker's place: its last digits differ from step to step
   for i = 1, 16 do if math.abs(vp[i] - now[i]) > 1e-9 then return false end end
@@ -503,15 +501,14 @@ function ShadowMap.settle(cut)
   local ok, err = pcall(settle, cut)
   if ok then return true end
   -- This frame has no shadows; from the next one on everything is drawn every frame.
-  print("[emerald-3d] kept shadows: " .. tostring(err))
-  copyShader = false
+  Tries.failed("kept shadows", err)
   dropKept()
-  ShadowMap.finish(nil)
+  ShadowMap.finish()
   ready = false
   return false
 end
 
-function ShadowMap.finish(sig)
+function ShadowMap.finish()
   if not drawing then return end
   drawing = false
   love.graphics.setShader()
@@ -519,13 +516,14 @@ function ShadowMap.finish(sig)
   love.graphics.setCanvas()
   love.graphics.setBlendMode(prevBlend or "alpha", prevAlphaMode)
   love.graphics.setColor(1, 1, 1, 1)
-  lastSig = sig
   ready = true
 end
 
 function ShadowMap.invalidate()
+  if canvas then pcall(canvas.release, canvas) end
+  if blank then pcall(blank.release, blank) end
   canvas, canvasRes, blank = nil, 0, nil
-  drawing, ready, lastSig = false, false, nil
+  drawing, ready = false, false
   dropKept()
 end
 

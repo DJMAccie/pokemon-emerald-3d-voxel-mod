@@ -3,7 +3,7 @@
 -- An actor without a model that is ready keeps its sprite.
 local V=...
 local R,Shadow,Mat=V.require('Voxel3D'),V.require('ShadowMap'),V.require('Mat4')
-local Pixels,Palette=V.require('Gen3FieldPixels'),V.require('BodyPalette')
+local Pixels,Palette,Tries=V.require('Gen3FieldPixels'),V.require('BodyPalette'),V.require('Tries')
 local M={LIMIT=150*1024*1024,bytes=0,list={}}
 local FOLDER='mods/emerald_3d_voxel_mod/lib/'
 local FORMAT={{'VertexPosition','float',2},{'VertexTexCoord','float',2},{'VertexColor','byte',4}}
@@ -187,15 +187,23 @@ function M.release()
  if depth then depth:release();depth=nil end
  Pixels.release()
 end
+local closes
 local function start()
  if thread then
   if thread:isRunning()then return true end
-  print('[field models] the thread stopped: '..tostring(thread:getError()));M.off=true;return false
+  Tries.failed('field models',thread:getError());thread,waiting=nil,0
+  for name,s in pairs(sets)do if s=='busy'then sets[name]=nil end end
  end
+ if not Tries.may('field models')then return false end
  thread=love.thread.newThread(FOLDER..'field_model_worker.lua')
  channel('jobs'):clear();channel('made'):clear();thread:start()
  -- a thread that still runs keeps the game from closing well
- require('src.core.SessionLifecycle').registerProcessShutdown(function()channel('jobs'):clear();channel('jobs'):push(false);thread:wait()end)
+ if not closes then
+  closes=true
+  require('src.core.SessionLifecycle').registerProcessShutdown(function()
+   if thread then channel('jobs'):clear();channel('jobs'):push(false);thread:wait()end
+  end)
+ end
  return true
 end
 -- Where the models of #1-251 are: the storage of this mod in the save game (src/mods/Storage.lua).
@@ -247,11 +255,11 @@ function M.begin(outdoors)
  delta=math.min(.1,math.max(0,now-clock));clock=now;frame=frame+1
  M.list={};M.outdoors=outdoors
  local e=V.mod and V.mod.exports
- M.on=not M.off and e and e.fieldModel and e.models and (not e.modelsEnabled or e.modelsEnabled())and R.depthReadable~=nil
+ M.on=Tries.may('field models')and e and e.fieldModel and e.models and (not e.modelsEnabled or e.modelsEnabled())and R.depthReadable~=nil
  if M.on then
   if not shader then
    local ok,s=pcall(V.require("NewShader").make,PIXEL,VERTEX)
-   if not ok then print('[field models] '..tostring(s));M.off=true;M.on=false;return end
+   if not ok then Tries.failed('field models',s);M.on=false;return end
    shader=s
   end
   local ok,why=pcall(receive);if not ok then print('[field models] '..tostring(why))end
@@ -436,7 +444,7 @@ local function pass(run)
  love.graphics.push('all')
  local ok,why=pcall(run)
  love.graphics.pop()
- if not ok then print('[field models] '..tostring(why));M.off=true end
+ if not ok then Tries.failed('field models',why)end
  return ok
 end
 function M.drawShadows()
@@ -447,9 +455,9 @@ function M.drawShadows()
  end)
  for _,s in ipairs(M.list)do s.cast=ok end
 end
--- With the pixel look of the sprites. False = it does not work here: M.render, or M.off after an error.
+-- With the pixel look of the sprites. False = it does not work here: M.render.
 function M.pixels()
- if #M.list==0 or Pixels.off or not R.depthReadable()then return false end
+ if #M.list==0 or not Pixels.works()then return false end
  local tiles={}
  for _,s in ipairs(M.list)do
   local t=Pixels.place(s.x,s.ground+s.lift+s.height/2,s.z,s.reach)
@@ -459,7 +467,7 @@ function M.pixels()
  local ok,why=pcall(Pixels.draw,tiles,function()view(R.vp);send('split',1)end,function(s,sheet)shader:send('sheet',sheet);body(s)end,
   {tint=R.tint,fogColor=R.fog and R.fog.color})
  love.graphics.pop()
- if not ok then Pixels.off=true;print('[field models] no pixel look: '..tostring(why))end
+ if not ok then Tries.failed('pixel look',why)end
  for _,s in ipairs(M.list)do s.drawn=ok end
  return ok
 end
