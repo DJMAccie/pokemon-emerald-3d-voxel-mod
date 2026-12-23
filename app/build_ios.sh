@@ -3,15 +3,20 @@
 # = LÖVE 12 + the file picker of the engine (mobile/ios at the tag) with our name, icon, plist, launch screen and game.love in it.
 # app/build_ios.sh --device <udid> --team <id> [options for xcodebuild]: signs with that team and installs on that iPhone, makes no ipa.
 #   Xcode has no profile for the app yet? Add -allowProvisioningUpdates: that registers the app in the Apple account of the team.
+# app/build_ios.sh --testflight <file> [build number]: signs for the App Store and sends it to App Store Connect, for INTERNAL testers only.
+#   <file> sets TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH (API key, role App Manager). The app must exist in App Store Connect.
+#   The upload is signed with the Apple ID that is signed in to Xcode. Same version again? Give a build number that is not used yet, like 302.1
 # Needs Xcode, python3 with Pillow and app/love-12-ios (see below). dist/ios-work stays, so the next build is quick. Full output: dist/ios-work/xcodebuild.log
 set -eu
 E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=$("$E/app/assemble.sh" --tag); ID=com.petyabouianov.emerald3d
 LOVE=ffdd3f4816c99d2da6279851f38c69a0a20e3c4c; LIBS=a5522634f1e581a1ebab73bf3ab4bd7a853b7a3e; D="$E/app/love-12-ios"
-DEVICE=; TEAM=
+DEVICE=; TEAM=; ASC=; BUILD=; USAGE="usage: $0 [--device <udid> --team <id> [options for xcodebuild] | --testflight <file> [build number]]"
 case "${1:-}" in
-  --device) [ $# -ge 4 ] && [ "$3" = --team ] || { echo "usage: $0 [--device <udid> --team <id> [options for xcodebuild]]"; exit 2; }
+  --device) [ $# -ge 4 ] && [ "$3" = --team ] || { echo "$USAGE"; exit 2; }
     DEVICE=$2; TEAM=$4; shift 4 ;;
-  "") ;; *) echo "usage: $0 [--device <udid> --team <id> [options for xcodebuild]]"; exit 2 ;;
+  --testflight) [ -f "${2:-}" ] || { echo "$USAGE"; exit 2; }
+    ASC=$2; BUILD=${3:-}; . "$ASC"; TEAM=$TEAM_ID; : "$ASC_KEY_ID" "$ASC_ISSUER_ID"; [ -f "$ASC_KEY_PATH" ] ;;
+  "") ;; *) echo "$USAGE"; exit 2 ;;
 esac
 at() { [ "$(git -C "$1" rev-parse --show-toplevel 2>/dev/null)" = "$1" ] && [ "$(git -C "$1" rev-parse HEAD)" = "$2" ]; }
 at "$D/love" $LOVE && at "$D/love-apple-dependencies" $LIBS || { cat <<HELP
@@ -21,7 +26,7 @@ app/love-12-ios needs LÖVE 12 and its libraries at these two commits:
 HELP
 exit 1; }
 VERSION=$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$E/mod/manifest.json")
-IFS=. read -r major minor patch <<< "$VERSION"; CODE=$((major * 10000 + minor * 100 + patch))
+IFS=. read -r major minor patch <<< "$VERSION"; CODE=${BUILD:-$((major * 10000 + minor * 100 + patch))}
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 B="$E/dist/ios-work"; I="$B/ios"; X="$I/love-src/platform/xcode"; LOG="$B/xcodebuild.log"; IPA="$E/dist/Emerald-3D-ios.ipa"
 
@@ -47,7 +52,9 @@ patch $PY '    ("GRHealthBridge.swift", ID_FILE_HEALTH, ID_BUILD_HEALTH, "source
 patch $PY "            '\\t\\t\\t\\tCODE_SIGN_ENTITLEMENTS = \"ios/native/love-ios.entitlements\";\\n'
 " ''
 python3 -I "$I/$PY"
-python3 -I "$E/app/ios/project.py" "$X/love.xcodeproj/project.pbxproj"
+OURS=(game.love PrivacyInfo.xcprivacy LICENSE.MD LICENSES-Emerald-3D.md license.txt)
+python3 -I "$E/app/ios/project.py" "$X/love.xcodeproj/project.pbxproj" "${OURS[@]}"
+cp "$E/app/ios/PrivacyInfo.xcprivacy" "$WORK/game/LICENSE.MD" "$WORK/game/LICENSES-Emerald-3D.md" "$I/love-src/license.txt" "$X/ios/"
 cp "$E/app/ios/Info.plist" "$X/ios/love-ios.plist"; cp "$E/app/ios/Launch Screen.xib" "$X/ios/"
 
 # our icon: one square picture without alpha, on the colour of its own card; Xcode makes the other sizes
@@ -64,21 +71,47 @@ echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","si
 
 (cd "$WORK/game" && zip -qr9 -X "$X/ios/game.love" .)
 
+SET=(PRODUCT_BUNDLE_IDENTIFIER=$ID MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$CODE" IPHONEOS_DEPLOYMENT_TARGET=15.0 ONLY_ACTIVE_ARCH=NO)
+check() { for f in "${OURS[@]}"; do cmp "$X/ios/$f" "$1/$f"; done
+  for s in pickFile createFile; do strings -a "$1/Emerald3D" | grep -x $s >/dev/null || { echo "no $s in the app: patch_love_src.py did not work"; exit 1; }; done; }
+
+if [ -n "$ASC" ]; then
+  ARCHIVE="$B/Emerald3D.xcarchive"; OUT="$B/testflight"; rm -rf "${ARCHIVE:?}" "${OUT:?}"
+  auth=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+  xcodebuild -project "$X/love.xcodeproj" -scheme love-ios -configuration Release -destination generic/platform=iOS -archivePath "$ARCHIVE" \
+    -derivedDataPath "$B/derived" "${auth[@]}" "${SET[@]}" CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" archive > "$LOG" 2>&1 \
+    || { grep -E 'error:|FAILED' "$LOG" | head -20; echo "the archive failed, see $LOG"; exit 1; }
+  check "$ARCHIVE"/Products/Applications/*.app
+  # testFlightInternalTestingOnly: Apple refuses this build for outside testers and for the App Store
+  cat > "$B/export.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>method</key><string>app-store-connect</string><key>destination</key><string>export</string>
+  <key>teamID</key><string>$TEAM</string><key>signingStyle</key><string>automatic</string>
+  <key>manageAppVersionAndBuildNumber</key><false/><key>testFlightInternalTestingOnly</key><true/>
+</dict></plist>
+PLIST
+  xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportOptionsPlist "$B/export.plist" -exportPath "$OUT" -allowProvisioningUpdates >> "$LOG" 2>&1 \
+    || { grep -E '^error|EXPORT FAILED' "$LOG" | tail -5; echo "signing for the App Store failed, see $LOG"; exit 1; }
+  echo "$OUT: version $VERSION ($CODE), signed; now to App Store Connect"
+  xcrun altool --upload-app -f "$OUT"/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" > "$OUT/upload.log" 2>&1 \
+    || { grep ERROR "$OUT/upload.log" | tail -5; echo "the upload failed, see $OUT/upload.log"; exit 1; }
+  echo "sent: Apple needs some minutes before it is in TestFlight"; exit 0
+fi
+
 SIGN=(CODE_SIGNING_ALLOWED=NO)
 [ -z "$DEVICE" ] || SIGN=(CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" "$@")
 APP="$B/build/Release-iphoneos/love.app"; rm -rf "${APP:?}"
 xcodebuild -project "$X/love.xcodeproj" -target love-ios -configuration Release -sdk iphoneos -destination generic/platform=iOS \
-  SYMROOT="$B/build" OBJROOT="$B/build/obj" PRODUCT_BUNDLE_IDENTIFIER=$ID MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION=$CODE \
-  IPHONEOS_DEPLOYMENT_TARGET=15.0 ONLY_ACTIVE_ARCH=NO "${SIGN[@]}" > "$LOG" 2>&1 \
+  SYMROOT="$B/build" OBJROOT="$B/build/obj" "${SET[@]}" "${SIGN[@]}" > "$LOG" 2>&1 \
   || { grep -E 'error:|FAILED' "$LOG" | head -20; echo "xcodebuild failed, see $LOG"; exit 1; }
-cmp "$X/ios/game.love" "$APP/game.love"
-for s in pickFile createFile; do strings -a "$APP/Emerald3D" | grep -x $s >/dev/null || { echo "no $s in the app: patch_love_src.py did not work"; exit 1; }; done
+check "$APP"
 
 if [ -n "$DEVICE" ]; then
   xcrun devicectl device install app --device "$DEVICE" "$APP"
   echo "$APP is on the iPhone, version $VERSION ($CODE)"; exit 0
 fi
 mkdir "$WORK/Payload"; cp -R "$APP" "$WORK/Payload/Emerald3D.app"; rm -f "$IPA"
-cp "$WORK/game/LICENSE.MD" "$WORK/game/LICENSES-Emerald-3D.md" "$I/love-src/license.txt" "$WORK/Payload/Emerald3D.app/"
 (cd "$WORK" && zip -qr9 -X "$IPA" Payload)
 echo "$IPA: $(du -h "$IPA" | cut -f1), version $VERSION ($CODE), NOT signed: AltStore or SideStore does that"
