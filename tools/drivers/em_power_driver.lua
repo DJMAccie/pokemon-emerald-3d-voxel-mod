@@ -397,7 +397,7 @@ return function(game)
   Water = 'GPU resources + uses V.mod',
   WorldUnderlay = 'GPU resources',
   -- Sub-table / factory return values cached as top-level upvalues in callers:
-  DrawUniforms = 'DrawUniforms.new() cached in Voxel3D',
+  DrawUniforms = 'give, put and list cached in Voxel3D, Water and the model renderer',
   Gen3ShapesByMap = '.shapes sub-table cached in Gen3Scene:394',
   Gen3TreeStamps = '.PINE.lavaridge sub-table cached in Gen3AshPine:4',
   Mat4 = 'Mat4.identity() cached in ShadowMap/TowerGraveMist/Voxel3D',
