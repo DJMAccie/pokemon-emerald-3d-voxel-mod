@@ -3095,7 +3095,7 @@ local function actors(game,cam,draw)
  if not collecting then paintFigures(draw)end
 end
 -- Drawing these never advances their timers or script state.
-local effectCanvases={}
+local effectCanvases,effectMeshes={},{}
 local function fieldEffects(draw,cam)
  local g=love.graphics
  local function effect(name,w,h,paint,verts,base)
@@ -3105,7 +3105,9 @@ local function fieldEffects(draw,cam)
   local ok,err=pcall(paint);g.pop();if not ok then error(err,0)end
   local v,i={},{};quad(v,i,verts,{{0,0},{1,0},{1,1},{0,1}})
   Elevation.lift(v,0,base or 0)
-  local mesh=R.newMesh(v,i);draw(mesh,c);mesh:release()
+  local mesh=effectMeshes[name] -- one for each effect: no pass keeps it, so new corners are all it takes
+  if mesh then mesh:setVertices(v)else mesh=R.newMesh(v,i);effectMeshes[name]=mesh end
+  draw(mesh,c)
  end
  local fx=require('src.core.game3.field_effects')
  for i,a in ipairs(fx._anims or {})do if a.kind=='dust' then
@@ -3472,6 +3474,7 @@ function M.release()
  if dustMesh then dustMesh:release();dustMesh=nil end
  if dustImage then dustImage:release();dustImage=nil end
  for _,c in pairs(effectCanvases)do c:release()end;effectCanvases={}
+ for _,m in pairs(effectMeshes)do m:release()end;effectMeshes={}
  stream:clear();cache={}
  M.forgetFigures();bigCanvas=nil -- not released: it may be the picture on the screen now
  Landmarks.release()

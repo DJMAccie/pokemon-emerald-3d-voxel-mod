@@ -164,6 +164,13 @@ local function dropKept()
   drawn = {}
 end
 
+-- Nobody reads the depth of a finished map. A phone draws in tiles and would write it to memory for nothing: as much as
+-- the map itself. (The copy in settle costs no more than any second pass over the map: a copy of only the places of the
+-- figures was measured and gains nothing.)
+local function depthIsDone()
+  if love.graphics.discard then pcall(love.graphics.discard, false, true) end
+end
+
 -- Can this machine keep a picture? Else every frame draws everything, as before.
 local function canKeep()
   if copyShader == nil then
@@ -475,6 +482,7 @@ local function settle(cut)
     g.clear(1, 1, 0, 1, true, true)
     casterState(sh)
     for i = 1, count do ShadowMap.draw(meshes[i], textures[i], models[i]) end
+    depthIsDone()
     for i = count + 1, drawnCount do meshes[i], textures[i], outlines[i], models[i] = nil, nil, nil, nil end
     drawnCount = count
     drawn.cut, drawn.facing, drawn.x, drawn.z = cut, facing, eye[1], eye[3]
@@ -511,6 +519,7 @@ end
 function ShadowMap.finish()
   if not drawing then return end
   drawing = false
+  depthIsDone()
   love.graphics.setShader()
   love.graphics.setDepthMode()
   love.graphics.setCanvas()

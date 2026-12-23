@@ -311,24 +311,25 @@ local function wings(s,set,rate,rest,hold)
  w.at=w.at+step
  return w.at
 end
+local function solid(map,i,j)
+ if not (map and map.collAt and i>=0 and j>=0 and i<map.width and j<map.height)then return 0 end
+ local ok,c=pcall(map.collAt,map,i,j);return ok and c and c~=0 and 1 or 0
+end
+local function away(a,b,look,over)
+ if a+b==2 then if over==0 or math.abs(look)<.7 then return 0 end;return look>0 and -over-3 or over+3 end
+ return (a-b)*over
+end
 -- A body can be longer or wider than its tile. Next to a wall or furniture it moves to the free side, so that a head
 -- or a tail is not in it: x and z of that step, for a body that reaches hx and hz from its middle. Between two walls
 -- the face goes first: it steps back from what it looks at (the Vigoroth at the TV in May's house).
 local function room(s,x,z,hx,hz)
  local cx,cz=math.floor(x/16),math.floor(z/16)
- local def=require('src.core.game3.map').currentDef();local map=def and def.midLayout
- local at=('%s:%d:%d'):format(def and def.id or'',cx,cz)
- if s.at~=at then
-  s.at=at
-  local function solid(i,j)
-   if not (map and map.collAt and i>=0 and j>=0 and i<map.width and j<map.height)then return 0 end
-   local ok,c=pcall(map.collAt,map,i,j);return ok and c and c~=0 and 1 or 0
-  end
-  s.free={solid(cx-1,cz),solid(cx+1,cz),solid(cx,cz-1),solid(cx,cz+1)}
- end
- local function away(a,b,look,over)
-  if a+b==2 then if over==0 or math.abs(look)<.7 then return 0 end;return look>0 and -over-3 or over+3 end
-  return (a-b)*over
+ local def=require('src.core.game3.map').currentDef()
+ local id=def and def.id
+ if not s.free or s.cx~=cx or s.cz~=cz or s.map~=id then
+  local map=def and def.midLayout
+  s.cx,s.cz,s.map=cx,cz,id
+  s.free={solid(map,cx-1,cz),solid(map,cx+1,cz),solid(map,cx,cz-1),solid(map,cx,cz+1)}
  end
  local f=s.free
  return away(f[1],f[2],math.sin(s.turn),math.max(0,math.min(8,hx-8))),away(f[3],f[4],math.cos(s.turn),math.max(0,math.min(8,hz-8)))
@@ -372,8 +373,7 @@ function M.add(def,gid,who,x,floor,z,lift,facing,size)
   s.px,s.pz=s.px+(px-s.px)*ease,s.pz+(pz-s.pz)*ease
   x,z=x+s.px,z+s.pz
  end
- s.model=Mat.mul(Mat.mul(Mat.translate(x,floor+rise,z),Mat.rotateY(s.turn)),Mat.mul(Mat.mul(Mat.rotateZ(lean),Mat.rotateX(def.dive or 0)),
-  Mat.mul(Mat.scale(k,k,k),Mat.translate(-(seat and seat.x or(box.minX+box.maxX)/2),-feet,-(seat and seat.z or(box.minZ+box.maxZ)/2)))))
+ s.model=Mat.body(x,floor+rise,z,s.turn,lean,def.dive or 0,k,seat and seat.x or(box.minX+box.maxX)/2,feet,seat and seat.z or(box.minZ+box.maxZ)/2)
  s.back=rise+(beat(s,set,def.clip and def.clip.loop and wings(s,set,1,who.heading and not who.moving))-feet)*k
  s.place={k,def.cut and floor+def.cut or -1e6,swims and floor or -1e6,0}
  s.set,s.gid,s.frame,s.cast,s.drawn=set,gid,frame,false,false

@@ -40,6 +40,21 @@ function Mat4.place(x, y, z, yaw, tilt, size)
            0, 0, 0, 1 }
 end
 
+-- translate(x,y,z) * rotateY(yaw) * rotateZ(lean) * rotateX(tilt) * scale(size,size,size) * translate(-ox,-oy,-oz)
+-- in one table: a body of a model, with the point o of its own at x,y,z.
+function Mat4.body(x, y, z, yaw, lean, tilt, size, ox, oy, oz)
+  local c, s = math.cos(yaw) * size, math.sin(yaw) * size
+  local cl, sl = math.cos(lean), math.sin(lean)
+  local ct, st = math.cos(tilt), math.sin(tilt)
+  local a, b, d = c * cl, s * st - c * sl * ct, s * ct + c * sl * st
+  local e, f, g = sl * size, cl * ct * size, -cl * st * size
+  local h, i, j = -s * cl, c * st + s * sl * ct, c * ct - s * sl * st
+  return { a, b, d, x - a * ox - b * oy - d * oz,
+           e, f, g, y - e * ox - f * oy - g * oz,
+           h, i, j, z - h * ox - i * oy - j * oz,
+           0, 0, 0, 1 }
+end
+
 function Mat4.translate(x, y, z)
   return { 1, 0, 0, x,
            0, 1, 0, y,

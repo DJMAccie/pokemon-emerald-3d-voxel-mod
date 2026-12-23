@@ -31,14 +31,16 @@ vec3 snap(vec3 c){
  return mix(best,c,own);
 }
 ]]
-local colour,more,depth,shader
-local COMPOSITE=[[
+-- Three steps for each body: its samples (colour, more, depth), its texels (cells, cellDepth: each is worked out once,
+-- however large it is on the screen), its blocks on the screen.
+local colour,more,depth,cells,cellDepth,shader,blocks
+local TEXELS=[[
 #pragma language glsl3
 uniform Image modelDepth;
 uniform Image extra;   // brightness of the shadow on the body, haze, 1 = edge of the water
 uniform float bare;    // 1 = nothing is written there
-uniform vec4 from;     // where the tile starts on the screen, screen pixels per texel, samples per texel along one side
-uniform vec4 tile;     // where it starts on the sheet, size in texels
+uniform float samples; // per texel, along one side
+uniform vec4 tile;     // where it starts on the sheets, size in texels
 uniform float line;    // brightness of the outline
 uniform vec3 lens;     // depth -> distance; how much deeper is a fold
 uniform vec3 tint;
@@ -48,7 +50,7 @@ uniform vec3 fogColor;
 vec4 cell(Image model,ivec2 at,out float near,out vec4 rest){
  near=1.0;rest=vec4(1.0,0.0,0.0,1.0);
  if(at.x<0||at.y<0||at.x>=int(tile.z)||at.y>=int(tile.w))return vec4(0.0);
- int n=int(from.w);float hit=0.0;vec4 sum=vec4(0.0),other=vec4(0.0);
+ int n=int(samples);float hit=0.0;vec4 sum=vec4(0.0),other=vec4(0.0);
  for(int y=0;y<n;y++)for(int x=0;x<n;x++){
   ivec2 p=ivec2(tile.xy)+at*n+ivec2(x,y);
   vec4 c=texelFetch(model,p,0);
@@ -60,7 +62,7 @@ vec4 cell(Image model,ivec2 at,out float near,out vec4 rest){
 }
 float distance1(float d){return lens.y/(d*2.0-1.0-lens.x);}
 vec4 effect(vec4 unused,Image model,vec2 uv,vec2 screen){
- ivec2 at=ivec2(floor((gl_FragCoord.xy-from.xy)/from.z));
+ ivec2 at=ivec2(gl_FragCoord.xy)-ivec2(tile.xy);
  ivec2 side[4]=ivec2[4](ivec2(0,-1),ivec2(-1,0),ivec2(1,0),ivec2(0,1));
  float near,other;vec4 rest,spare;
  vec4 c=cell(model,at,near,rest);
@@ -79,10 +81,25 @@ vec4 effect(vec4 unused,Image model,vec2 uv,vec2 screen){
  return vec4(mix(paint*rest.r*tint,fogColor,rest.g),c.a);
 }
 ]]
+local BLOCKS=[[
+#pragma language glsl3
+uniform Image cellDepth;
+uniform vec3 from;     // where the tile starts on the screen, screen pixels per texel
+uniform vec4 tile;
+vec4 effect(vec4 unused,Image cells,vec2 uv,vec2 screen){
+ ivec2 at=ivec2(floor((gl_FragCoord.xy-from.xy)/from.z));
+ if(at.x<0||at.y<0||at.x>=int(tile.z)||at.y>=int(tile.w))discard;
+ at+=ivec2(tile.xy);
+ vec4 c=texelFetch(cells,at,0);
+ if(c.a==0.0)discard;
+ gl_FragDepth=texelFetch(cellDepth,at,0).r;
+ return c;
+}
+]]
 function M.works()return Tries.may('pixel look')and R.depthReadable()end
 function M.release()
- if colour then colour:release();more:release();colour,more=nil,nil end
- if depth then depth:release();depth=nil end
+ for _,c in pairs{colour,more,depth,cells,cellDepth}do c:release()end
+ colour,more,depth,cells,cellDepth=nil,nil,nil,nil,nil
 end
 -- The colours of a body for `snap`; palette and gain: from BodyPalette, nil = its own colours, its own light.
 function M.colours(to,palette,gain)
@@ -95,10 +112,13 @@ local function canvas()
  c:setFilter('nearest','nearest');return c
 end
 local function targets()
- shader=shader or V.require("NewShader").make(COMPOSITE)
- if colour then return end
- colour,more=canvas(),canvas()
+ local make=V.require('NewShader').make
+ shader,blocks=shader or make(TEXELS),blocks or make(BLOCKS)
+ if cellDepth then return end
+ M.release()
+ colour,more,cells=canvas(),canvas(),canvas()
  depth=assert(R.newDepth(M.SHEET,M.SHEET),'no readable model depth')
+ cellDepth=assert(R.newDepth(M.SHEET,M.SHEET),'no readable model depth')
 end
 -- The part {left,top,wide,high} of the picture (w by h) that a ball round x,y,z can touch, nil = none of it.
 function M.area(x,y,z,r,w,h)
@@ -171,17 +191,27 @@ function M.draw(tiles,open,body,look)
    g.setScissor(t.at[1],t.at[2],t.cols*t.n,t.rows*t.n)
    body(t.s,{w*zoom/size,h*zoom/size,2*(t.at[1]+(w/2-t.x)*zoom)/size-1,2*(t.at[2]+(h/2-t.y)*zoom)/size-1})
   end
-  g.pop()
-  g.push('all')
-  g.origin();g.setScissor();g.setShader(shader);g.setMeshCullMode('none');g.setDepthMode('lequal',true)
-  g.setBlendMode('alpha','alphamultiply');g.setColor(1,1,1,1)
+  g.setCanvas{cells,depthstencil=cellDepth};g.setScissor();g.clear(0,0,0,0,true,true)
+  g.origin();g.setShader(shader);g.setMeshCullMode('none');g.setDepthMode('always',true)
+  g.setBlendMode('replace','premultiplied');g.setColor(1,1,1,1)
   shader:send('modelDepth',depth);shader:send('extra',more);shader:send('bare',look.bare and 1 or 0)
   shader:send('tint',look.tint);shader:send('fogColor',look.fogColor or{0,0,0})
   for k=i,last do
    local t=tiles[k]
-   shader:send('from',{t.x,t.y,t.step,t.n});shader:send('tile',{t.at[1],t.at[2],t.cols,t.rows});shader:send('line',t.line)
+   t.box={t.at[1],t.at[2],t.cols,t.rows}
+   shader:send('samples',t.n);shader:send('tile',t.box);shader:send('line',t.line)
    shader:send('lens',{a,b,t.fold});M.colours(shader,t.palette,t.gain)
-   g.draw(colour,t.x,t.y,0,t.cols*t.step/size,t.rows*t.step/size)
+   g.draw(colour,t.at[1],t.at[2],0,t.cols/size,t.rows/size)
+  end
+  g.pop()
+  g.push('all')
+  g.origin();g.setScissor();g.setShader(blocks);g.setMeshCullMode('none');g.setDepthMode('lequal',true)
+  g.setBlendMode('alpha','alphamultiply');g.setColor(1,1,1,1)
+  blocks:send('cellDepth',cellDepth)
+  for k=i,last do
+   local t=tiles[k]
+   blocks:send('from',{t.x,t.y,t.step});blocks:send('tile',t.box)
+   g.draw(cells,t.x,t.y,0,t.cols*t.step/size,t.rows*t.step/size)
   end
   g.pop()
   i=last+1
