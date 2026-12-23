@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Lint the shipped Lua, then run every tests/*_test.lua from the mod root; any failure fails the run.
-#   usage: tools/run_tests.sh [engine-root]   (engine root = ../gen1recomp, for tests.modkit and src/)
+#   usage: tools/run_tests.sh [engine-root]   (engine root = ../gen1recomp-0.4.20, for tests.modkit and src/)
 set -u
+export LC_ALL=C   # else awk stops at the first byte that is not UTF-8 and the lint skips the rest of that file
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root" || exit 2
 engine="${1:-}"

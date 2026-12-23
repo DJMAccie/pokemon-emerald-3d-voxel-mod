@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Run every tests/*_test.lua; any failure fails the run.
-#   usage: mod/models/tools/run_tests.sh [engine-root]   (default ../../../gen1recomp)
+#   usage: mod/models/tools/run_tests.sh [engine-root]   (default ../../../gen1recomp-0.4.20)
 # The tests require mods.emerald_3d_voxel_mod.models.*, so this builds a temp root: the engine's files plus
 # mods/emerald_3d_voxel_mod -> the mod root. ROM tests read STADIUM2_ROM (default: the ROM the game imported).
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"     # mod/models
 modroot="$(cd "$here/.." && pwd)"                            # mod
-engine="$(cd "${1:-$modroot/../gen1recomp}" && pwd)" || exit 2
+engine="$(cd "${1:-$modroot/../gen1recomp-0.4.20}" && pwd)" || exit 2
 : "${STADIUM2_ROM:=$HOME/Library/Application Support/pokemon-love2d/mods/emerald_3d_voxel_mod/baseroms/stadium2.z64}"
 export STADIUM2_ROM
 root=$(mktemp -d); trap 'rm -rf "$root"' EXIT

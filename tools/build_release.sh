@@ -10,8 +10,8 @@ VER="${2:-$(sed -n 's/.*"version": *"\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' "$E/mod/
 [ -n "$VER" ] || { echo "no version in mod/manifest.json (or pass x.y.z)"; exit 1; }
 # No release from a red tree: lint + mod tests (2 s), then the battle-model tests (~50 s). EM_SKIP_TESTS=1 skips.
 if [ -z "${EM_SKIP_TESTS:-}" ]; then
-  out=$(cd "$E/mod" && tools/run_tests.sh "$E/gen1recomp" 2>&1) || { printf '%s\n' "$out" | grep -Ev '^PASS'; exit 1; }
-  out=$("$E/mod/models/tools/run_tests.sh" "$E/gen1recomp" 2>&1) || { printf '%s\n' "$out" | grep -Ev '^PASS'; exit 1; }
+  out=$(cd "$E/mod" && tools/run_tests.sh "$E/gen1recomp-0.4.20" 2>&1) || { printf '%s\n' "$out" | grep -Ev '^PASS'; exit 1; }
+  out=$("$E/mod/models/tools/run_tests.sh" "$E/gen1recomp-0.4.20" 2>&1) || { printf '%s\n' "$out" | grep -Ev '^PASS'; exit 1; }
 fi
 OUT="${1:-$E/release/$ID-$VER.zip}"; mkdir -p "$(dirname "$OUT")"
 OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"

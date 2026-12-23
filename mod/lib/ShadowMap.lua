@@ -102,7 +102,8 @@ local IDENTITY = Mat4.identity()
 
 -- The kept picture of everything that stands still. MARGIN: the light's box is this part larger, and moves in
 -- steps of it; the map gets as many texels more, so a texel stays as large as it was.
--- EYE_STEP: trees turn to the lens. A phone lets it move this far (world pixels) before it draws them again.
+-- EYE_STEP: trees turn to the lens. It may move this far (world pixels) before they are drawn again: at 0 the
+-- picture is drawn in every frame of a walk, and keeping it gains nothing.
 local MARGIN = 1 / 16
 local DEPTH_STEP = 64
 ShadowMap.EYE_STEP = 6
@@ -110,7 +111,6 @@ ShadowMap.stillDraws = 0 -- how often the kept picture was drawn; for measuring
 local copyShader, copySheet = nil, nil -- nil = untried, false = unavailable
 local kept, keptRes = nil, 0
 local collecting = false
-local eyeStep = nil
 local meshes, textures, models, count, drawnCount, changed = {}, {}, {}, 0, 0, true
 local room = nil
 local drawn = {} -- what the kept picture was drawn with; drawn.vp = nil: nothing usable in it
@@ -449,12 +449,8 @@ local function keptIsGood(eye, facing, a, b)
   if (was and true or false) ~= (room and true or false) then return false end
   if room then for i = 1, 4 do if was[i] ~= room[i] then return false end end end
   if facing then
-    if not eyeStep then
-      local known, os = pcall(function() return love.system.getOS() end)
-      eyeStep = known and (os == "Android" or os == "iOS") and ShadowMap.EYE_STEP or 0
-    end
     local dx, dz = eye[1] - drawn.x, eye[3] - drawn.z
-    if dx * dx + dz * dz > eyeStep * eyeStep then return false end
+    if dx * dx + dz * dz > ShadowMap.EYE_STEP ^ 2 then return false end
   end
   return true
 end

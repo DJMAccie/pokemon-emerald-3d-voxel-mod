@@ -470,3 +470,11 @@ Fix: BuildBudget collects in small rounds of 1-2 ms; the app raises the ceiling 
 ### L-148 A speed profile of the world measured a battle
 Cause: A trainer saw the player, or the battle of the last test was still on
 Fix: Switch the sight of trainers off and print Battle.isActive() with every number; measure wall time, not instructions
+
+### L-149 The lint skipped the end of four files without saying so
+Cause: awk in a UTF-8 locale stops at the first byte that is not UTF-8
+Fix: run_tests.sh sets LC_ALL=C; after a change to the lint, put a misspelt name at the end of a file and see it reported
+
+### L-150 Tests ran on another engine than the one in the apps
+Cause: install.sh and build_release.sh named gen1recomp/, a checkout of 0.3.52
+Fix: Tests use gen1recomp-0.4.20; at a new engine tag (app/assemble.sh) change the folder in install.sh, build_release.sh and both run_tests.sh

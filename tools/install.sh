@@ -31,9 +31,11 @@ if [ "${1:-}" = "--check" ]; then
   exit $bad
 fi
 # Geen installatie met rode tests of lint (2 s). EM_SKIP_TESTS=1 slaat dit over.
-if [ -z "${EM_SKIP_TESTS:-}" ] && [ -d "$E/gen1recomp" ]; then
-  out=$(cd "$E/mod" && tools/run_tests.sh "$E/gen1recomp" 2>&1) || {
-    printf '%s\n' "$out" | grep -Ev '^PASS'; echo "Tests rood: niet geinstalleerd (cd mod && tools/run_tests.sh ../gen1recomp)."; exit 1; }
+ENG="$E/gen1recomp-0.4.20"   # de engine die in de apps zit (TAG in app/assemble.sh)
+if [ -z "${EM_SKIP_TESTS:-}" ] && [ ! -d "$ENG" ]; then echo "Geen $ENG: tests overgeslagen."
+elif [ -z "${EM_SKIP_TESTS:-}" ]; then
+  out=$(cd "$E/mod" && tools/run_tests.sh "$ENG" 2>&1) || {
+    printf '%s\n' "$out" | grep -Ev '^PASS'; echo "Tests rood: niet geinstalleerd (cd mod && tools/run_tests.sh ../gen1recomp-0.4.20)."; exit 1; }
 fi
 # Een testrun in een eigen kopie (identiteit pokemon-love2d-rseqa-p<N>) schrijft nooit in deze mappen terug.
 for p in $(pgrep -f "MacOS/love" || true); do
