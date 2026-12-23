@@ -430,3 +430,7 @@ Fix: One floor metatile = one height: list the cells of that metatile per map (t
 ### L-138 Underwater maps are pits: exact corners from the tile art
 Cause: The pins only read the south rims (0x20x-0x22x) of the seabed as edges, so the pits of the dive maps came out as raised rims
 Fix: Under water the north rims (0x21E/0x284 bands) and the dark tile families are edges too: every darker family lies one or more courses lower. The 12 maps are exact: q tokens with four corners, no repairs (Gen3PinData). In STEPS mode c.ramp is nil: use c.arrow and c.base
+
+### L-139 Trousers under a battle torso look loose
+Cause: Trouser tops were 2-4 px wider than the shirt hem, and an arm outline went out-in-out; at game size both read as broken. The legs were judged alone, not with the torso.
+Fix: Draw trousers as one body between four smooth contours that start one pixel inside the hem; draw an arm as one straight taper. Judge torso and legs together, enlarged.
