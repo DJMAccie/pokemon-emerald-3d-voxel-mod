@@ -3,6 +3,7 @@
 -- An actor without a model that is ready keeps its sprite.
 local V=...
 local R,Shadow,Mat=V.require('Voxel3D'),V.require('ShadowMap'),V.require('Mat4')
+local Pixels,Palette=V.require('Gen3FieldPixels'),V.require('BodyPalette')
 local M={LIMIT=150*1024*1024,bytes=0,list={}}
 local FOLDER='mods/emerald_3d_voxel_mod/lib/'
 local FORMAT={{'VertexPosition','float',2},{'VertexTexCoord','float',2},{'VertexColor','byte',4}}
@@ -98,6 +99,8 @@ vec4 position(mat4 unused,vec4 v){
 }
 ]]
 local PIXEL=SHARED..[[
+uniform Image MainTex;
+uniform float split;     // 1 = Gen3FieldPixels makes the colour: shadow and haze go to the second canvas
 uniform Image sunMap;
 uniform vec4 sun;        // bias, darkness, texel; darkness 0 = no shadow
 uniform vec3 tint;
@@ -130,16 +133,18 @@ float lightness(vec3 p){
  for(int i=0;i<4;i++){vec4 c=Texel(sunMap,p.xy+o[i]*sun.zw);lit+=p.z-sun.x<=c.r+c.g/255.0?1.0:0.0;}
  return 1.0-sun.y*(1.0-lit*.25);
 }
-vec4 effect(vec4 colour,Image paint,vec2 unused,vec2 screen){
+]]..Pixels.SNAP..[[
+void effect(){
+ vec4 colour=VaryingColor;
  if(vWorld.y<place.y)discard;
  bool card=fLook.z>0.5&&fLook.z<2.5; // a flame or a cloud
- vec4 a=card?smooth4(paint,fRect,vFirst,fLook.x):take(paint,fRect,vFirst,fLook.x),c;
+ vec4 a=card?smooth4(MainTex,fRect,vFirst,fLook.x):take(MainTex,fRect,vFirst,fLook.x),c;
  if(card){
   c=vec4(mix(fEnv.rgb,fPrim.rgb,a.r)*colour.rgb,(fLook.z<1.5?a.r:a.a)*fPrim.a*colour.a);
   if(c.a<(fLook.z<1.5?0.75:0.4))discard;
   c.a=1.0;
  }else{
-  vec4 b=fLook.w<0.0?a:take(paint,fOther,vSecond,fLook.y);
+  vec4 b=fLook.w<0.0?a:take(MainTex,fOther,vSecond,fLook.y);
   if(fLook.z>2.5){
    vec3 m=clamp((b.rgb-fPrim.rgb)*fEnv.a+a.rgb,0.0,1.0);
    c=vec4(mix(fEnv.rgb,fPrim.rgb,m),mix(a.a,b.a,fEnv.a)*fPrim.a);
@@ -152,18 +157,19 @@ vec4 effect(vec4 colour,Image paint,vec2 unused,vec2 screen){
  if(caster>0.5){
   if(c.a<0.5)discard;
   float d=clamp(vSun.z,0.0,1.0)*255.0;
-  return vec4(floor(d)/255.0,fract(d),1.0,1.0);
+  love_Canvases[0]=vec4(floor(d)/255.0,fract(d),1.0,1.0);
+  return;
  }
- float see=lightness(vSun);
+ float dark=1.0;
  if(fLit>0.5){
   vec3 n=normalize(vNormal);
-  float s=clamp(.7725+n.x*.06+n.y*.225+n.z*.11,.30,1.0);
-  c.rgb*=.30+(s-.30)*see;
+  c.rgb*=clamp(.86+n.x*.10+n.y*.26+n.z*.12,.45,1.08);
+  dark=.35+.65*lightness(vSun);
  }
- if(abs(vWorld.y-place.z)<0.45)c.rgb=vec3(.87,.95,1.0);
- c.rgb*=tint;
- c.rgb=mix(c.rgb,fogColor,vFog);
- return c;
+ float edge=abs(vWorld.y-place.z)<0.45?1.0:0.0;
+ if(split>0.5){love_Canvases[0]=c;love_Canvases[1]=vec4(dark,vFog,edge,1.0);return;}
+ c.rgb=edge>0.5?vec3(.87,.95,1.0):snap(c.rgb)*dark;
+ love_Canvases[0]=vec4(mix(c.rgb*tint,fogColor,vFog),c.a);
 }
 ]]
 local shader,thread,depth
@@ -179,7 +185,7 @@ function M.release()
  for name,s in pairs(sets)do if type(s)=='table'then drop(name)end end
  M.list={}
  if depth then depth:release();depth=nil end
- V.require('Gen3FieldPixels').release()
+ Pixels.release()
 end
 local function start()
  if thread then
@@ -268,29 +274,78 @@ function M.has(gid,who,draw)
 end
 function M.collect()end -- only the name of a pass, as Shadow.draw and R.draw are
 -- Which two key poses this body is between; answers the height of the seat on its back (Gen3FieldBake, saddle).
-local function beat(s,set)
- local at=((clock+s.off)/set.time%1)*set.rows
+local function beat(s,set,turn)
+ local at=((turn or(clock+s.off)/set.time)%1)*set.rows
  local a=math.floor(at);local b=(a+1)%set.rows;a=a%set.rows
  s.beat={a,b,at%1,clock%64}
  local tops=set.seat.tops
  return tops[a+1]+(tops[b+1]-tops[a+1])*(at%1)
+end
+-- A bird with real wing beats (Gen3FieldBake, loop): beats, and now and then it glides on its open wings, its
+-- first pose. `rate`: beats faster or slower; `rest`: it may glide, `hold` seconds at a time (nil = as long as it may).
+M.BANK=-.9
+M.BEATS,M.GLIDE=4,1.8 -- under the player: this many beats, then so long
+local function wings(s,set,rate,rest,hold)
+ local many=hold and M.BEATS or 1
+ local w=s.wings or{at=love.math.random(),go=1,left=many};s.wings=w
+ if w.hold then
+  w.hold=w.hold+delta
+  if rest and w.hold<(hold or math.huge)then return w.at+.035*math.sin(w.hold*2*math.pi/M.GLIDE)end -- the wings give a little
+  w.hold,w.go,w.left=nil,0,many
+ end
+ w.go=math.min(1,w.go+delta/.2)
+ local step=delta*rate/set.time*w.go
+ if rest then
+  local still=math.ceil(w.at+1e-6)-w.at -- until the wings are out
+  if w.left<=1 then step=step*math.max(.2,math.min(1,still/.35))end
+  if step>=still then w.left=w.left-1;if w.left<=0 then w.at,w.hold=w.at+still,0;return w.at end end
+ else w.left=many end
+ w.at=w.at+step
+ return w.at
+end
+-- A body can be longer or wider than its tile. Next to a wall or furniture it moves to the free side, so that a head
+-- or a tail is not in it: x and z of that step, for a body that reaches hx and hz from its middle. Between two walls
+-- the face goes first: it steps back from what it looks at (the Vigoroth at the TV in May's house).
+local function room(s,x,z,hx,hz)
+ local cx,cz=math.floor(x/16),math.floor(z/16)
+ local def=require('src.core.game3.map').currentDef();local map=def and def.midLayout
+ local at=('%s:%d:%d'):format(def and def.id or'',cx,cz)
+ if s.at~=at then
+  s.at=at
+  local function solid(i,j)
+   if not (map and map.collAt and i>=0 and j>=0 and i<map.width and j<map.height)then return 0 end
+   local ok,c=pcall(map.collAt,map,i,j);return ok and c and c~=0 and 1 or 0
+  end
+  s.free={solid(cx-1,cz),solid(cx+1,cz),solid(cx,cz-1),solid(cx,cz+1)}
+ end
+ local function away(a,b,look,over)
+  if a+b==2 then if over==0 or math.abs(look)<.7 then return 0 end;return look>0 and -over-3 or over+3 end
+  return (a-b)*over
+ end
+ local f=s.free
+ return away(f[1],f[2],math.sin(s.turn),math.max(0,math.min(8,hx-8))),away(f[3],f[4],math.cos(s.turn),math.max(0,math.min(8,hz-8)))
 end
 -- x, floor, z: the middle of the tile; lift: how far the engine raises the actor; size: 1 = as large as the species is.
 function M.add(def,gid,who,x,floor,z,lift,facing,size)
  local set,k=sets[def.name],def.scale*(size or 1)
  local s=states[who]
  local want=who.heading or YAW[facing]or 0
- if not s then s={turn=want,walk=0,off=love.math.random()*64,x=x,z=z};states[who]=s end
- local dx,dz=x-s.x,z-s.z
+ if not s then s={turn=want,walk=0,off=love.math.random()*64,tx=x,tz=z};states[who]=s end
+ local dx,dz=x-s.tx,z-s.tz
  local step=math.sqrt(dx*dx+dz*dz)
- if step>24 then s.turn,step=want,0 end -- another place: no turn, no step
- s.x,s.z=x,z
+ if step>24 then s.turn,step,s.px=want,0,nil end -- another place: no turn, no step
+ s.tx,s.tz=x,z
  s.walk=(step<.01 and math.floor(s.walk+.5)or s.walk+step/16)%2
+ local old=s.turn
  s.turn=s.turn+((want-s.turn+math.pi)%(2*math.pi)-math.pi)*(1-math.exp(-delta/.05))
  local box=set.box
  local swims,flies=def.sunk,def.raise or def.dive
  local hop,lean=0,0
  if not (swims or flies)then local a=math.sin(math.pi*s.walk);hop,lean=math.abs(a)*.8,a*.07 end
+ if who.heading then -- a bird in the sky leans into its turn
+  local want=delta>0 and math.max(-.5,math.min(.5,(s.turn-old)/delta*M.BANK))or 0
+  s.bank=(s.bank or 0)+(want-(s.bank or 0))*(1-math.exp(-delta/.5));lean=s.bank
+ end
  local high,wide=(box.maxY-box.minY)*k,(box.maxX-box.minX)*k
  local float=def.hovers and not flies and wide>2*high and 5 or 0 -- a gull with its wings out does not lie on its belly
  -- Who floats or flies moves up and down in its clip: the lowest pose touches the ground or stays above the water,
@@ -300,26 +355,37 @@ function M.add(def,gid,who,x,floor,z,lift,facing,size)
  local rise=lift+hop+float-(deep or 0)+(def.raise or 0)
  -- who carries the player has its seat above the middle of the tile, not the middle of its body
  local seat=who.carries and set.seat
+ if not (swims or flies or who.carries)then
+  local long=(box.maxZ-box.minZ)*k
+  local side=math.abs(math.sin(s.turn))>.7
+  local px,pz=room(s,x,z,(side and long or wide)/2,(side and wide or long)/2)
+  local ease=s.px and 1-math.exp(-delta/.12)or 1
+  s.px,s.pz=s.px or 0,s.pz or 0
+  s.px,s.pz=s.px+(px-s.px)*ease,s.pz+(pz-s.pz)*ease
+  x,z=x+s.px,z+s.pz
+ end
  s.model=Mat.mul(Mat.mul(Mat.translate(x,floor+rise,z),Mat.rotateY(s.turn)),Mat.mul(Mat.mul(Mat.rotateZ(lean),Mat.rotateX(def.dive or 0)),
   Mat.mul(Mat.scale(k,k,k),Mat.translate(-(seat and seat.x or(box.minX+box.maxX)/2),-feet,-(seat and seat.z or(box.minZ+box.maxZ)/2)))))
- s.back=rise+(beat(s,set)-feet)*k
+ s.back=rise+(beat(s,set,def.clip and def.clip.loop and wings(s,set,1,who.heading and not who.moving))-feet)*k
  s.place={k,def.cut and floor+def.cut or -1e6,swims and floor or -1e6,0}
  s.set,s.gid,s.frame,s.cast,s.drawn=set,gid,frame,false,false
- s.ground,s.lift,s.height,s.width=floor,rise,high,wide
+ s.palette=Palette.of(def.nat,def.variant=='shiny');s.gain=Palette.gain(s.palette,set.bright)
+ s.x,s.z,s.ground,s.lift,s.height,s.width=x,z,floor,rise,high,wide
  s.reach=math.max(s.height,s.width,(box.maxZ-box.minZ)*k)+4
  s.water=swims or def.raise
  s.large=s.height>LARGE or s.width>LARGE
+ s.sky=who.heading~=nil
  M.list[#M.list+1]=s
 end
 -- How high above the floor the back of this body is now; nil when it is not a model.
 function M.seat(who)local s=states[who];return s and s.frame==frame and s.back or nil end
 -- The Pokemon that flies with the player on its back (Gen3FlyOver): `wide` = its longest side at most. Answers how far its back
--- is above y; the seat stays there, the body beats its wings round it.
-function M.fly(def,who,x,y,z,turn,pitch,wide)
+-- is above y; the seat stays there, the body beats its wings round it. `rate`, `rest`: see wings.
+function M.fly(def,who,x,y,z,turn,pitch,wide,rate,rest)
  local set=M.on and ask(def);if not (set and set.name)then return end
  local s=states[who]or{off=0};states[who]=s
  local box=set.box
- local back,mean=beat(s,set),0
+ local back,mean=beat(s,set,def.clip and def.clip.loop and wings(s,set,rate or 1,rest,M.GLIDE)),0
  local seat=set.seat -- in the body as it leans
  for _,b in ipairs(seat.tops)do mean=mean+b/set.rows end
  -- a tall bird on long legs gets smaller: the player sits at most TALL above its feet
@@ -329,16 +395,27 @@ function M.fly(def,who,x,y,z,turn,pitch,wide)
   Mat.mul(Mat.translate(-seat.x,-back,-seat.z),Mat.rotateX(def.dive or 0))))
  s.place={k,-1e6,-1e6,0}
  s.set,s.frame,s.cast,s.drawn,s.air,s.water=set,frame,false,false,true,true
+ s.palette=Palette.of(def.nat,def.variant=='shiny');s.gain=Palette.gain(s.palette,set.bright)
  s.x,s.z,s.ground,s.lift,s.height,s.width,s.reach=x,z,y,0,(box.maxY-box.minY)*k,wide,wide+8
  M.list[#M.list+1]=s
  return s.back
+end
+-- Where the birds in the sky are in the picture (middle and reach, 0..1): TiltShift keeps them sharp.
+function M.spots()
+ local out,w,h={},R.size()
+ for _,s in ipairs(M.list)do if s.sky and s.drawn then
+  local x,y=R.project(s.x,s.ground+s.lift+s.height/2,s.z)
+  local _,top=R.project(s.x,s.ground+s.lift+s.height/2+s.reach/2,s.z)
+  if x and top and x>0 and x<w and y>0 and y<h then local r=math.max(4,y-top);out[#out+1]={x/w,y/h,r/w,r/h}end
+ end end
+ return out
 end
 function M.drawn(who)local s=states[who];return s and s.frame==frame and s.drawn end
 local function send(name,...)if shader:hasUniform(name)then shader:send(name,...)end end
 local function view(camera,caster,mirror)
  local look=Mat.lookAt(R.eye,R.focus,{0,1,0})
  love.graphics.setShader(shader);love.graphics.setMeshCullMode('none');love.graphics.setColor(1,1,1,1)
- send('camera','row',camera);send('sheet',{1,1,0,0});send('sunVP','row',caster and Shadow.clipVP or Shadow.uvVP);send('caster',caster and 1 or 0)
+ send('camera','row',camera);send('sheet',{1,1,0,0});send('sunVP','row',caster and Shadow.clipVP or Shadow.uvVP);send('caster',caster and 1 or 0);send('split',0)
  send('right',{look[1],look[2],look[3]});send('up',{look[5],look[6],look[7]});send('eye',R.eye)
  send('mirror',mirror and{1,mirror}or{0,0})
  local lit=not caster and Shadow.active()
@@ -350,33 +427,11 @@ local function view(camera,caster,mirror)
  send('openAir',M.outdoors and 1 or 0)
 end
 local function body(s,model)
+ Pixels.colours(shader,s.palette,s.gain)
  shader:send('pose',s.set.pose);shader:send('body','row',model or s.model);shader:send('beat',s.beat);shader:send('place',s.place)
  love.graphics.draw(s.set.mesh)
 end
--- The part of the picture (w by h) a body can touch, nil = none of it.
-local function area(s,w,h)
- local m,x,y,z,r=R.vp,s.x,s.ground+s.lift+s.height/2,s.z,s.reach
- local far=m[13]*x+m[14]*y+m[15]*z+m[16]
- if far<-r then return end
- if far<2*r then return {0,0,w,h}end
- local function span(i,size)
-  local c=(m[i]*x+m[i+1]*y+m[i+2]*z+m[i+3])/far
-  local e=r*(math.sqrt(m[i]^2+m[i+1]^2+m[i+2]^2)+math.abs(c))/(far-r)
-  local from,to=math.max(0,math.floor((c-e+1)/2*size)),math.min(size,math.ceil((c+e+1)/2*size))
-  return from,to-from
- end
- local left,wide=span(1,w)
- local top,high=span(5,h)
- return wide>0 and high>0 and{left,top,wide,high}or nil
-end
--- The middle of a body on the screen and the screen pixels per world unit there.
-local function middle(s,w,h)
- local m,x,y,z=R.vp,s.x,s.ground+s.lift+s.height/2,s.z
- local far=m[13]*x+m[14]*y+m[15]*z+m[16]
- if far<8 then return w/2,h/2,h/64 end -- the lens is in the body
- return ((m[1]*x+m[2]*y+m[3]*z+m[4])/far+1)/2*w,((m[5]*x+m[6]*y+m[7]*z+m[8])/far+1)/2*h,
-  math.sqrt(m[1]^2+m[2]^2+m[3]^2)*w/2/far
-end
+local function area(s,w,h)return Pixels.area(s.x,s.ground+s.lift+s.height/2,s.z,s.reach,w,h)end
 local function pass(run)
  love.graphics.push('all')
  local ok,why=pcall(run)
@@ -394,15 +449,15 @@ function M.drawShadows()
 end
 -- With the pixel look of the sprites. False = it does not work here: M.render, or M.off after an error.
 function M.pixels()
- local Pixels=V.require('Gen3FieldPixels')
  if #M.list==0 or Pixels.off or not R.depthReadable()then return false end
- local tiles,w,h={},R.size()
+ local tiles={}
  for _,s in ipairs(M.list)do
-  local a=area(s,w,h)
-  if a then local t=Pixels.tile(a,middle(s,w,h));t.s=s;tiles[#tiles+1]=t end
+  local t=Pixels.place(s.x,s.ground+s.lift+s.height/2,s.z,s.reach)
+  if t then t.s,t.palette,t.gain=s,s.palette,s.gain;tiles[#tiles+1]=t end
  end
  love.graphics.push('all')
- local ok,why=pcall(Pixels.draw,tiles,function()view(R.vp)end,function(s,sheet)shader:send('sheet',sheet);body(s)end)
+ local ok,why=pcall(Pixels.draw,tiles,function()view(R.vp);send('split',1)end,function(s,sheet)shader:send('sheet',sheet);body(s)end,
+  {tint=R.tint,fogColor=R.fog and R.fog.color})
  love.graphics.pop()
  if not ok then Pixels.off=true;print('[field models] no pixel look: '..tostring(why))end
  for _,s in ipairs(M.list)do s.drawn=ok end

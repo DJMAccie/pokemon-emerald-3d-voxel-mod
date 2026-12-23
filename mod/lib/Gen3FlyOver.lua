@@ -560,6 +560,7 @@ local function stepRider(s,dt)
  if not e then return end
  local T=s.phase=='fly' and s.T or s.phase=='mount' and Path.MOUNT or Path.DISMOUNT
  local mult,glide=Path.beatRate(s.phase,s.t,T,s.h or 0,s.H)
+ s.rate,s.rest=mult,glide
  local cycle=M.BEAT_CYCLE*math.sqrt(Path.mountScale(e.height))
  s.beat=s.beat or {beat=0}
  local row=M.ROWS[s.row or 'up'] or 3
@@ -760,7 +761,7 @@ local function mountWidth(sheet)return M.MOUNT_W*Path.mountScale(sheet.height)/M
 function M.collect(Bodies)
  local s=S;local m=s and s.mount;if not (m and m.def and s.pose and s.pose.monVisible)then return end
  local p=s.pose.mon
- local back=Bodies.fly(m.def,s,p[1],p[2]+(s.bob or 0),p[3],math.pi-s.yaw,s.pitch or 0,mountWidth(m.sheet))
+ local back=Bodies.fly(m.def,s,p[1],p[2]+(s.bob or 0),p[3],math.pi-s.yaw,s.pitch or 0,mountWidth(m.sheet),s.rate,s.rest)
  if back then s.seat=back-M.SIT end
 end
 function M.drawRider(draw,cam)

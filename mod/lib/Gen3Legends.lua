@@ -1,7 +1,7 @@
 -- Real models share the field camera and depth buffer. The event or wild row still owns all gameplay.
 local V=...
 local R,Shadow,Mat=V.require('Voxel3D'),V.require('ShadowMap'),V.require('Mat4')
-local Pixels=V.require('Gen3LegendPixels')
+local Pixels,Palette=V.require('Gen3FieldPixels'),V.require('BodyPalette')
 local Field=V.require('Gen3FieldModels')
 local M={}
 -- Emerald's resolved object graphics IDs include the still, sleeping and side-view story poses.
@@ -26,7 +26,7 @@ local function release(a)
 end
 function M.release()
  for row,a in pairs(actors)do release(a);actors[row]=nil end
- Pixels.release();Field.release()
+ Field.release()
 end
 function M.update(dt)
  clock=clock+math.max(0,dt or 0)
@@ -191,42 +191,39 @@ function M.drawShadows()
   a.cast=ok and cast
  end end
 end
-local function draw(a)
- light.direction=Shadow.sunDir()
- local tint=R.tint
- local options={modelMatrix=a.model,pass='opaque',disableCulling=true,flipWinding=true,
-  camera={viewProjection=R.vp,view=Mat.lookAt(R.eye,R.focus,{0,1,0})},light=light,
-  tint={.5+.5*tint[1],.5+.5*tint[2],.5+.5*tint[3],1}}
+local function options(pass,vp,tint)
+ local o={modelMatrix=nil,pass=pass,disableCulling=true,flipWinding=true,skipHandlers=pass=='additive'or nil,
+  camera={viewProjection=vp,view=Mat.lookAt(R.eye,R.focus,{0,1,0})},light=light,tint=tint}
  if Shadow.active() then
-  options.shadow={map=Shadow.texture(),viewProjection=Shadow.uvVP,bias=Shadow.bias,
+  o.shadow={map=Shadow.texture(),viewProjection=Shadow.uvVP,bias=Shadow.bias,
    darkness=R.SHADOW_ALPHA,texel={1/Shadow.res,1/Shadow.res}}
  end
- if not a.instance:draw(options)then return false end
- options.pass='additive'
- options.skipHandlers=true
- a.instance:draw(options)
- return true
+ return o
 end
-local function render()
- local all=false
- for _,a in pairs(actors)do if a.instance then
-  all=true
-  local ok,drawn=pcall(draw,a)
-  a.drawn=ok and drawn
-  if not a.drawn then failed(a)end
- end end
- local areas=not M.fieldDone and Field.render()or nil
- return not all and areas or nil
+local function draw(a,pass,vp,tint)
+ local o=options(pass,vp,tint);o.modelMatrix=a.model
+ local ok,drawn=pcall(a.instance.draw,a.instance,o)
+ if pass=='opaque'then a.drawn=ok and drawn;if not a.drawn then a.broken=true end end
 end
 function M.draw()
- local own=false
- for _,a in pairs(actors)do if a.instance then own=true;break end end
- if not own and #Field.list==0 then if not Field.on then Pixels.release()end;return end
- M.fieldDone=Field.pixels()
- if (own or not M.fieldDone) and not Pixels.draw(render)then render()end
- for _,a in pairs(actors)do if a.drawn then
-  V.require('ActorContact').draw(a.x,a.z,a.ground,a.lift,a.width)
+ local list={}
+ for _,a in pairs(actors)do if a.instance then
+  local palette,gain=Palette.body(a.instance,a.dex,a.variant=='shiny')
+  list[#list+1]={actor=a,instance=a.instance,model=a.model,palette=palette,gain=gain,draw=function(vp)draw(a,'opaque',vp)end}
  end end
+ if #list==0 and #Field.list==0 then return end
+ if not Field.pixels()then Field.render()end
+ if #list>0 then
+  light.direction=Shadow.sunDir()
+  local tint={.5+.5*R.tint[1],.5+.5*R.tint[2],.5+.5*R.tint[3],1}
+  if not Pixels.bodies(list,R.tint)then for _,s in ipairs(list)do draw(s.actor,'opaque',R.vp,tint)end end
+  for _,s in ipairs(list)do local a=s.actor
+   if a.drawn then
+    draw(a,'additive',R.vp,tint)
+    V.require('ActorContact').draw(a.x,a.z,a.ground,a.lift,a.width)
+   elseif a.broken then a.broken=nil;failed(a)end
+  end
+ end
  Field.contacts()
 end
 -- Extend the player's sharp band to the head and feet of visible models. A tall

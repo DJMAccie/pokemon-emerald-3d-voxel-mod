@@ -434,3 +434,11 @@ Fix: Under water the north rims (0x21E/0x284 bands) and the dark tile families a
 ### L-139 Trousers under a battle torso look loose
 Cause: Trouser tops were 2-4 px wider than the shirt hem, and an arm outline went out-in-out; at game size both read as broken. The legs were judged alone, not with the torso.
 Fix: Draw trousers as one body between four smooth contours that start one pixel inside the hem; draw an arm as one straight taper. Judge torso and legs together, enlarged.
+
+### L-140 LOVE 12 (iPhone) draws 3D wrong with shaders of LOVE 11.5
+Cause: Own vertex attributes get places from 0 and hit VertexPosition/TexCoord/Color; in a canvas y of the clip space points up.
+Fix: Make every shader with own attributes or an own matrix through mod/lib/NewShader.lua (make); mod/tests/new_shader_test.lua checks it.
+
+### L-141 3D Pokemon do not fit in the pixel world
+Cause: Model textures are greyer than the sprites (Vigoroth), smooth shading and no outline; birds played one half of a beat back and forth; the depth of field blurred birds against sharp clouds; long bodies stood in furniture.
+Fix: One pass for field, battle and legends (Gen3FieldPixels, UNIT 1/3): colours of the battle picture (BodyPalette, gain), outline. Flight = one whole beat of the clip (sheets.FLIGHTS first,len; drift closes the loop), then a glide; banking (M.BANK); TiltShift spots keep birds sharp; room() steps back from walls.

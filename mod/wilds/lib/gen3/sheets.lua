@@ -2,7 +2,7 @@
 -- The game renders the model here, one row per frame of the game; sheet_worker.lua (a thread) turns the
 -- renders into small sprites and saves them in sprites/<version>/ of this mod's save folder.
 return function(mod)
- local VERSION='v4' -- another look or another size? Then another version: the old sheets go away.
+ local VERSION='v5' -- another look or another size? Then another version: the old sheets go away.
  local FOLDER='mods/emerald_3d_voxel_mod/sprites/'
  local Sizes=assert((loadstring or load)(assert(mod:read('wilds/lib/gen3/sheet_sizes.lua')),'@wilds/gen3/sheet_sizes'))()
  local SAMPLES=8 -- the same as in sheet_worker.lua
@@ -11,13 +11,14 @@ return function(mod)
  local TURN,BACK,LEFT=-.22,math.pi-.22,-math.pi/2
  local ROWS={{TURN,0},{BACK,0},{LEFT,0},{TURN,.25,.07,1},{TURN,.75,-.07,0},{BACK,.25,.07,1},{BACK,.75,-.07,0},{LEFT,.25,0,1},{LEFT,.75,0,0}}
  -- Birds that stand in their idle clip get a sheet of their own for the air: the clip to take instead, its
- -- frames with the wings out, up and down, and how far the body leans forward. The rows are the same, so the
- -- standing rows glide and the steps beat the wings. No clip = idle, which only needs the lean (Charizard,
- -- Dragonite, Flygon). Who is not here flies in the idle clip already.
+ -- frames with the wings out, up and down, how far the body leans forward, and the stretch of the clip that is one
+ -- whole beat (first frame, how many). The rows are the same, so the standing rows glide and the steps beat the
+ -- wings. No stretch = the model goes from up to down and back. No clip = idle, which only needs the lean
+ -- (Charizard, Dragonite, Flygon). Who is not here flies in the idle clip already.
  local FLIGHTS={
-  [16]={5,60,52,62,.5},[17]={5,60,52,62,.5},[18]={4,10,12,6,.5},[21]={3,3,5,7,.5},[22]={1,20,16,22,.3},[83]={4,42,46,50,.5},
-  [163]={4,34,28,42,.3},[164]={2,64,60,90,.4},[176]={3,72,82,76,.5},[198]={5,68,66,70,.6},[227]={3,6,4,10,.4},
-  [276]={6,10,16,22,.6},[277]={7,122,120,124,.6},[178]={7,3,1,5,.6},[334]={5,66,70,56,.2},
+  [16]={3,52,48,55,.75,43,14},[17]={3,52,48,55,.75,43,14},[18]={3,52,48,55,.75,43,14},[21]={1,49,47,43,.5,42,8},[22]={1,19,13,27,.1,13,25},
+  [83]={5,21,18,23,.5,14,10},[163]={4,34,28,42,.3},[164]={7,25,32,27,.55,25,10},[176]={2,19,17,21,.5,17,8},[198]={6,76,75,78,.6,74,8},
+  [227]={8,10,16,12,.65,9,8},[276]={7,19,18,21,.6,14,8},[277]={5,68,66,60,.7,59,12},[178]={7,3,1,5,.6},[334]={10,12,2,20,.2,0,36},
   [6]={nil,0,.25,.75,.6},[149]={nil,0,.25,.75,.8},[330]={nil,0,.25,.75,.8},[249]={nil,0,.25,.75,.5},
  }
  -- Snorlax sleeps on its back in the idle clip: the clip and the frames in which it stands, first and second step
@@ -80,7 +81,7 @@ return function(mod)
   local variant=shiny and'shiny'or'normal'
   local name=('%03d-%s%s'):format(nat,variant,flight and'-fly'or'')
   if not models[name]then
-   local clip=flight and flight[1]and{anim=flight[1],beat={flight[3],flight[4]}}or not flight and stand and{anim=stand[1],beat={stand[2],stand[4]},least=2}or nil
+   local clip=flight and flight[1]and{anim=flight[1],beat={flight[3],flight[4]},loop=flight[6]and{flight[6],flight[7],flight[2]}}or not flight and stand and{anim=stand[1],beat={stand[2],stand[4]},least=2}or nil
    models[name]={name=name,nat=nat,variant=variant,scale=Sizes[nat][1],clip=clip,dive=flight and flight[5]}
   end
   return models[name]

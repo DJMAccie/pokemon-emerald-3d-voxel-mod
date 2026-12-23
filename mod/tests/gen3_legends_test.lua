@@ -1,10 +1,11 @@
 -- Real-time field actors own their model while the event is visible, including across water and shadow passes.
 local Mat=dofile('lib/Mat4.lua')
-local R={eye={20,30,80},focus={0,10,0},vp=Mat.identity(),tint={1,1,1},SHADOW_ALPHA=.4,
+local R={eye={20,30,80},focus={0,10,0},vp=Mat.identity(),tint={1,1,1},SHADOW_ALPHA=.4,depthReadable=function()return false end,
  size=function()return 320,180 end,project=function(x,y)return x,160-y*2 end}
 local S={active=function()return true end,sunDir=function()return {0,-1,0}end,
  texture=function()return 'depth' end,snug=function(m)return m end,uvVP={},clipVP={},res=512,bias=.001}
-local V=dofile('tests/modload.lua').namespace({Voxel3D=R,ShadowMap=S,ActorContact={draw=function()end}})
+local V=dofile('tests/modload.lua').namespace({Voxel3D=R,ShadowMap=S,ActorContact={draw=function()end},
+ BodyPalette={of=function()end,gain=function()return 1 end,body=function()return nil,1 end}})
 local L=V.require('Gen3Legends')
 local enabled,pack,broken=true,'ready',nil
 local made,freed,attempts,updates,paints=0,0,0,0,0
@@ -120,6 +121,11 @@ for _,fault in ipairs({'update','bounds','draw'})do
  broken=fault;L.update(3);prepare({row});L.draw()
  assert(made==freed and not L.replaced(row,false))
 end
-broken=nil;L.update(3);show(row,249);L.release();L.release()
+broken=nil;L.update(3);show(row,249)
+-- The same pixel look as every other body: the pass gets the body with its colours and draws it once.
+local Pixels=V.require('Gen3FieldPixels');local plain,given=Pixels.bodies,0
+Pixels.bodies=function(list)for _,s in ipairs(list)do given=given+1;assert(s.model and s.gain==1);s.draw(R.vp)end;return true end
+local before=paints;show(row,249);assert(given==1 and paints==before+1);Pixels.bodies=plain
+L.release();L.release()
 assert(made==freed and not L.replaced(row,false) and not L.focusRange())
 print('Field models OK',made,'owned instances released')

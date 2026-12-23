@@ -1,10 +1,11 @@
 -- Stadium 2 models inside native Gen 3 battles
 local V=...
-local M={owned={},drawing=false,active=false}
+local M={FINE=.2,owned={},drawing=false,active=false}
 local StadiumModels=V.require('StadiumModels')
 local BattleSpecies=V.require('BattleSpecies')
 local Mat4=V.require('Mat4')
 local R=V.require('Voxel3D')
+local Pixels,Palette=V.require('Gen3FieldPixels'),V.require('BodyPalette')
 local adapter
 
 local function battler(st,id)
@@ -160,6 +161,41 @@ local function modelTint(t)
  if not t then return {1,1,1} end
  return {1-(1-(t[1] or 1))*.5,1-(1-(t[2] or 1))*.5,1-(1-(t[3] or 1))*.5}
 end
+-- The solid part of the bodies with the pixel look of the world (FINE: world units per texel; a body is smaller here).
+-- Without the colours of its sprite while a flash or a ball colours it.
+local sharp,eased
+local function solid(placements,context,owned)
+ local list={}
+ for side,p in pairs(placements)do
+  if p.flightHidden then owned[side]=true
+  elseif p.instance then
+   local a=p.actor
+   local plain=context.flashing or (a.flash or 0)>0 or p.release or p.plasma or type(p.intake)=='table'and p.intake.active
+   local palette,gain=Palette.body(p.instance,a.dex,a.variant=='shiny')
+   list[#list+1]={instance=p.instance,model=p.modelMatrix,fine=M.FINE,palette=not plain and palette or nil,gain=gain,
+    draw=function(vp)
+     owned[side]=StadiumModels.draw(p,{viewProjection=vp,view=context.view,light=context.light,flashing=context.flashing},'opaque')or nil
+    end}
+  end
+ end
+ local ok=Pixels.bodies(list,context.tint)
+ sharp=nil
+ for _,s in ipairs(list)do if s.top then
+  sharp=sharp or{1,0};sharp[1],sharp[2]=math.min(sharp[1],s.top-.03),math.max(sharp[2],s.bottom+.02)
+ end end
+ return ok
+end
+-- The part of the picture (0..1) with the battling bodies, which stays sharp; it glides along when one jumps.
+function M.focusRange()
+ local want=M.active and next(M.owned)and sharp
+ if not want then eased=nil;return end
+ local t=love.timer.getTime()
+ local k=eased and 1-math.exp(-math.min(.1,math.max(0,t-eased[3]))/.08)or 1
+ eased=eased or{want[1],want[2]}
+ for i=1,2 do eased[i]=math.max(0,math.min(1,eased[i]+(want[i]-eased[i])*k))end
+ eased[3]=t
+ return eased[1],eased[2]
+end
 function M.draw(game,cam,cx,cz,groundAt)
  local b=M.active and M.battle()
  if not b then M.owned={} return end
@@ -182,8 +218,10 @@ function M.draw(game,cam,cx,cz,groundAt)
     if placement.contact then contactShadow(placement.contact,context.light.direction) end
    end
   end
-  for side,placement in pairs(placements)do
-   if StadiumModels.draw(placement,context,pass) then owned[side]=true end
+  if pass~='opaque' or not solid(placements,context,owned) then
+   for side,placement in pairs(placements)do
+    if StadiumModels.draw(placement,context,pass) then owned[side]=true end
+   end
   end
  end
  M.owned=owned

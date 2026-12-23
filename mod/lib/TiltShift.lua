@@ -19,10 +19,16 @@ local SHADER = [[
   uniform float spacing;   // gap between taps at full blur, in texels
   uniform float boost;     // 0 = plain blur pass, 1 = final pass (color pop)
   uniform float saturation;
+  uniform vec4 spots[8];   // what stays sharp outside the band: middle and reach, 0..1
+  uniform float many;
   vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
     float d = abs(tc.y - focusY) - band;
     float s = clamp(d / range, 0.0, 1.0);
     s = s * s;             // ease in, so the band edge has no visible seam
+    for (int i = 0; i < 8; i++) {
+      if (float(i) >= many) break;
+      s *= smoothstep(1.0, 2.0, length((tc - spots[i].xy) / spots[i].zw));
+    }
     // 9 taps a small step apart: dense enough that even the strongest
     // preset blurs smoothly instead of ghosting into streaks
     vec2 o = dir * (s * spacing);
@@ -76,7 +82,8 @@ function TiltShift.setLevel(level)
   TiltShift.level = level
 end
 
-function TiltShift.apply(canvas, sharpTop, sharpBottom)
+TiltShift.SPOTS = 8
+function TiltShift.apply(canvas, sharpTop, sharpBottom, spots)
   local preset = TiltShift.PRESETS[TiltShift.level]
   if not (preset and canvas) then return canvas end
   local sh = getShader()
@@ -101,6 +108,9 @@ function TiltShift.apply(canvas, sharpTop, sharpBottom)
   pcall(sh.send, sh, "focusY", focus)
   pcall(sh.send, sh, "band", band)
   pcall(sh.send, sh, "range", preset.range)
+  local many = math.min(TiltShift.SPOTS, spots and #spots or 0)
+  pcall(sh.send, sh, "many", many)
+  if many > 0 then pcall(sh.send, sh, "spots", unpack(spots, 1, many)) end
   pcall(sh.send, sh, "spacing", spacing)
   pcall(sh.send, sh, "saturation", preset.saturation)
 

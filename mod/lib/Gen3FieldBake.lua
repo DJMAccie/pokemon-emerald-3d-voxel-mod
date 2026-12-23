@@ -2,7 +2,8 @@
 -- textures in one atlas, one static mesh. Runs in the thread of Gen3FieldModels (field_model_worker.lua).
 local LIB='mods.emerald_3d_voxel_mod.models.lib.'
 local Pack,Renderer,Sampler=require(LIB..'pack'),require(LIB..'renderer'),require(LIB..'sampler')
-local Shiny=require(LIB..'shiny')
+local Shiny,Skin=require(LIB..'shiny'),require(LIB..'skin')
+local material=Skin.material
 local Effects,Dynamic=require(LIB..'effect_renderer'),require(LIB..'effects.dynamic_object')
 local ffi=require('ffi')
 local floor,min,max,abs=math.floor,math.min,math.max,math.abs
@@ -10,6 +11,7 @@ local M={RATE=15,MOST=48,PART=8} -- key poses per second and at most; texels per
 local ATLAS=256
 local BIAS,DECAL=4/65535,.5 -- decals lie this much closer to the eye, a later one a little more
 local SLOTS=10 -- gas clouds per emitter
+local NONE={0,0,0}
 
 local function normal(x,y,z)
  local s=abs(x)+abs(y)+abs(z);if s<1e-6 then x,y,z,s=0,1,0,1 end
@@ -17,11 +19,16 @@ local function normal(x,y,z)
  if z<0 then x,y=(1-abs(y))*(x<0 and-1 or 1),(1-abs(x))*(y<0 and-1 or 1)end
  return floor((x*.5+.5)*4095+.5)*4096+floor((y*.5+.5)*4095+.5)
 end
-local function wraps(s,t)return Sampler.wrapCode(s)+4*Sampler.wrapCode(t)end
 
 -- The frames of the clip to take, in order, and the seconds they last together.
 local function frames(model,clip)
  local list,anim={},nil
+ if clip and clip.loop then -- real wing beats: a stretch of the clip, from the frame with the wings out
+  local from,len,out=clip.loop[1],clip.loop[2],clip.loop[3]
+  local n=max(12,min(24,len))
+  for i=0,n-1 do list[i+1]=from+(out-from+i*len/n)%len end
+  return list,max(.42,min(1.1,1.25*len/Pack.FPS))
+ end
  if clip and clip.beat then -- from one frame to another and back
   anim=model.anims[clip.anim or Pack.contextIndex(model,'idle')or 1]
   local a,b=clip.beat[1],clip.beat[2]
@@ -35,47 +42,6 @@ local function frames(model,clip)
  local n=max(1,min(M.MOST,floor(count*M.RATE/Pack.FPS+.5)))
  for i=0,n-1 do list[i+1]=i*count/n end
  return list,count/Pack.FPS
-end
-
--- What the shader needs of one part: textures, colours, how they mix. The rare two-texture materials of the
--- disc all come down to `mix(a,b,m)*prim+add`, or the lava of Slugma's kin (mode 3).
-local function material(r,part)
- local prim,model=part.prim,r.model
- local mt,site,state=r:currentMaterial(prim),prim.callbackOffset,r.handlerState or{}
- local set=r:callbackUsesMaterialFx(prim)and site and state.textureSetBySite and state.textureSetBySite[site]or nil
- local attribute=site and state.attributesBySite and state.attributesBySite[site]
- local colour=attribute and attribute.color or mt and mt.primitiveColor or{1,1,1,1}
- local env=mt and mt.environmentColor or{1,1,1,1}
- local tex=r:currentTexture(prim)
- local owned=set and r:callbackOwnsTexture(prim)or false
- local wrapS,wrapT=Renderer.callbackPrimaryWrap(prim,mt,set,owned)
- local s,t=1,1
- if set then s,t=Renderer.callbackTextureCoordinateScale(model,prim,tex,set.samplers and set.samplers[1])end
- local a,b=nil,nil
- if set then a,b=Renderer.callbackTextureScroll(set,owned);if not set[2]then a=set.scroll and set.scroll[1]end end
- local look=Renderer.primitiveRenderState(model,prim,{disableCulling=true})
- local one={tex=tex,wrap=wraps(wrapS,wrapT),s=s,t=t,scroll=a}
- local out={first=one,mode=0,prim=colour,env={0,0,0,0},mix=-1,lit=Renderer.surfaceLit(look,model,mt),gen=look.textureGenEnabled}
- local two
- if set and set[2]then
-  local s2,t2=Renderer.callbackTextureCoordinateScale(model,prim,set[2],set.samplers and set.samplers[2])
-  two={tex=set[2],wrap=wraps(Renderer.callbackSecondaryWrap(set)),s=s2,t=t2,scroll=b}
- end
- local c=mt and mt.phase5 and mt.combiner
- if c and two and c.color1[1]==3 then out.mode,out.second,out.mix,out.env=3,two,env[4],env
- elseif c and c.color1[4]==3 then
-  out.env,out.prim=colour,{1,1,1,1}
-  if two and c.color0[4]==2 then out.first=two end
- elseif two then
-  out.second,out.mix=two,c and env[4]or set.mix or 100/255
-  if c then out.prim={1,1,1,1}end
- end
- if c then -- an intensity texture of the disc has its coverage in red
-  local i,j=Renderer.phase5IntensityAlpha(mt,set,model,tex)
-  if i then one.wrap=one.wrap+16 end;if j and two then two.wrap=two.wrap+16 end
- end
- if prim.effect=='fire'then out.mode,out.env=2,env elseif mt and mt.intensity then out.mode,out.env=1,env end
- return out
 end
 
 -- Width and height of the flame card, as sendFlameBillboard of the renderer has it.
@@ -176,13 +142,16 @@ local function saddle(pose,width,rows,parts,lean)
  return out
 end
 -- `shiny`: the change of colour of a model without shiny colours of its own (models/lib/shiny.lua).
--- `clip`: nil = the idle clip; {anim=n, beat={from,to}, least=seconds}; `lean`: see saddle
+-- `clip`: nil = the idle clip; {anim=n, beat={from,to}, least=seconds} or {anim=n, loop={from,frames,start}};
+-- `lean`: see saddle
 function M.bake(bytes,clip,lean,shiny)
  local model=assert(Pack.parse(bytes))
  Shiny.recolour(model,shiny)
  local r=assert(Renderer.new(model,{anchorTravel=true}))
  local list,time=frames(model,clip)
  if clip and clip.anim then r.animIndex=clip.anim end
+ r:updatePose(true)
+ local bright=Skin.bright(r)
  local parts,vertices,opaque={},0,0
  for _,part in ipairs(r.parts)do
   if Renderer.primitiveRenderState(model,part.prim).drawStatic and #part.prim.idx>0 then
@@ -215,6 +184,18 @@ function M.bake(bytes,clip,lean,shiny)
  local pose=ffi.new('float[?]',width*rows*4)
  local used,kept={},{}
  local function put(row,x,a,b,c,d)local i=(row*width+x)*4;pose[i],pose[i+1],pose[i+2],pose[i+3]=a or 0,b or 0,c or 0,d or 0 end
+ -- a stretch does not end exactly as it starts: what is left goes into all its frames, a little each
+ local drift
+ if clip and clip.loop then
+  local function pose(frame)
+   advance(frame,0)
+   local out={}
+   for p,entry in ipairs(parts)do local at={};out[p]=at;for i=1,entry.count do local v=entry.part.rows[i];at[i]={v[1],v[2],v[3]}end end
+   return out
+  end
+  drift=pose(clip.loop[1]+clip.loop[2])
+  for p,first in ipairs(pose(clip.loop[1]))do for i,v in ipairs(first)do local e=drift[p][i];e[1],e[2],e[3]=v[1]-e[1],v[2]-e[2],v[3]-e[3]end end
+ end
  local bounds
  local lows,middles,quads={},{},{}
  for row=0,rows-1 do
@@ -237,7 +218,10 @@ function M.bake(bytes,clip,lean,shiny)
      for i=0,entry.count-1 do put(row,entry.first+i,x,y,z,0)end
      look.card={w,-w/2,-h,h}
     else
-     for i=1,entry.count do local v=part.rows[i];sum=sum+v[2];put(row,entry.first+i-1,v[1],v[2],v[3],normal(v[6],v[7],v[8]))end
+     local share=drift and(list[row+1]-clip.loop[1])/clip.loop[2]or 0
+     for i=1,entry.count do local v,e=part.rows[i],drift and drift[p][i]or NONE
+      sum=sum+v[2];put(row,entry.first+i-1,v[1]+e[1]*share,v[2]+e[2]*share,v[3]+e[3]*share,normal(v[6],v[7],v[8]))
+     end
      n=n+entry.count
     end
    else
@@ -328,6 +312,6 @@ function M.bake(bytes,clip,lean,shiny)
  end
  local order=ffi.new('uint16_t[?]',#index);for i,v in ipairs(index)do order[i-1]=v end
  return {pose=pose,width=width,rows=rows,time=time,paint=paint,paintWidth=aw,paintHeight=ah,mesh=mesh,vertices=vertices,
-  index=order,indices=#index,bounds=bounds,lows=lows,middles=middles,seat=saddle(pose,width,rows,parts,lean or 0),parts=solid}
+  index=order,indices=#index,bounds=bounds,lows=lows,middles=middles,seat=saddle(pose,width,rows,parts,lean or 0),parts=solid,bright=bright}
 end
 return M

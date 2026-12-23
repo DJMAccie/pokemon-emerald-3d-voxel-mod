@@ -772,7 +772,7 @@ return function(game)
  for n in ([[BattleShots CameraSettings Gen3Battle Gen3Integration Gen3SceneOptions ModSetting RenderDistance Shadows
   TreePresentation UiBackplates Water DebugWalk Gen3BattleHud Gen3FlyOver Gen3FlyGround Gen3Recap Gen3SpriteLight
   Gen3StadiumModels StadiumModels Gen3SurfMount Gen3FieldModels Gen3FieldBake field_model_worker TourMode DayNight
-  Generation RenderRecovery BuildBudget Gen3Legends Gen3LegendPixels Gen3BattleStage Voxel3D Sky ShadowMap DrawUniforms
+  Generation RenderRecovery BuildBudget Gen3Legends Gen3BattleStage Voxel3D Sky ShadowMap DrawUniforms
   Mat4 FlatMesh PixelCanvas TiltShift ModelInstances ForestAtmos TowerGraveMist WorldUnderlay CanopyBillboard
   BattleOcclusion]]):gmatch('%S+') do KEEP_MODULES[n] = true end
  local pastTables = {} -- name -> weak list of every table this module ever returned

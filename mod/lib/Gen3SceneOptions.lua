@@ -82,7 +82,9 @@ function M.finish(canvas,w,h)
  Tour.update(DebugWalk.on())
  TiltShift.setLevel(V.require('Gen3Integration').level==6 and 0 or 2)
  focusTrack()
- canvas=TiltShift.apply(canvas,V.require('Gen3Legends').focusRange())
+ local top,bottom=V.require('Gen3StadiumModels').focusRange()
+ if not top then top,bottom=V.require('Gen3Legends').focusRange()end
+ canvas=TiltShift.apply(canvas,top,bottom,V.require('Gen3FieldModels').spots())
  Tour.overlay(canvas,w,h)
  return canvas
 end

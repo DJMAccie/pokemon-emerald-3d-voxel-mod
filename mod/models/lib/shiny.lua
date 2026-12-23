@@ -112,18 +112,19 @@ function Shiny.recolour(model, rows)
   return true
 end
 
--- The two pictures of National Dex number `nat` from the player's own ROM.
-function Shiny.fromRom(nat)
-  local ok, rows = pcall(function()
+-- One picture (RGBA) of National Dex number `nat` from the player's own ROM; kind: front, front_shiny. Nil = not there.
+function Shiny.picture(nat, kind)
+  local ok, rgba = pcall(function()
     local Pokemon = require("src.core.game3.pokemon")
     local root = (require("src.core.game3.cache_paths").CACHE_ROOT or "data/generated/gba") .. "/pokemon/"
     local cache = Pokemon._cache
     if not (cache and cache.read) then cache = require("src.core.game3.dataset").cache() end
-    local species = Pokemon.speciesFromNational(nat)
-    local function read(kind) return cache:read(root .. kind .. "/" .. species .. ".rgba") end
-    return Shiny.pairs(read("front"), read("front_shiny"))
+    return cache:read(root .. kind .. "/" .. Pokemon.speciesFromNational(nat) .. ".rgba")
   end)
-  return ok and rows or nil
+  return ok and type(rgba) == "string" and rgba or nil
+end
+function Shiny.fromRom(nat)
+  return Shiny.pairs(Shiny.picture(nat, "front"), Shiny.picture(nat, "front_shiny"))
 end
 
 return Shiny
