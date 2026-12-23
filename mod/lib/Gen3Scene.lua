@@ -2876,6 +2876,13 @@ local function legendPosition(eo,gid)
  local support,offset=Furniture.support(cache.cells,gid,px,pz,not eo.moving)
  return x,floor,z+back+(offset or 0),support-(eo.raiseY or 0)
 end
+-- How far the engine lifts the player above the ground. A jump is already in spriteYOffset; adding
+-- jumpSpriteY to it made every hop twice as high (field_view.lua takes the one or the other).
+local function playerRise()
+ local y=Player.spriteYOffset or 0
+ if y==0 and Player.jumpSpriteY then y=Player.jumpSpriteY() or 0 end
+ return -y
+end
 -- The player and the Pokemon that carries them. `again` draws them a second time: no contact shadow.
 local function playerActors(game,cam,draw,again)
   -- the player's own Pokemon carries them over the water (Gen3SurfMount)
@@ -2885,9 +2892,10 @@ local function playerActors(game,cam,draw,again)
    actor(mount,mx,mz,Player.facing,Player.walkPhase(),Player.drawFlip(),
     {who=Surf,mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull,again=again},cam,draw)
   end
+  local inside,most=Landmarks.inside(Player.px or 0,Player.py or 0) -- still in the back of the moving truck
   actor(Sprites.playerGraphicsId(game),(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0,
    Player.facing,Player.walkPhase(),Player.drawFlip(),
-   {again=again,fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,depthOffset=back,lift=(mount and seat or 0)-(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)},cam,draw)
+   {again=again,fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,depthOffset=inside or back,pull=inside and 0 or nil,lift=(mount and seat or 0)+math.min(playerRise(),most or math.huge)},cam,draw)
 end
 local function actors(game,cam,draw)
  if cam.replay then
@@ -3086,8 +3094,7 @@ function M.draw(game,vw,vh,cam)
   local ground=M.groundAt(cx,cz-camBack+8-.001,Player.elevation)
   local ey=48+ground
   if cam.level==6 then
-   ey=ground+SpriteAnchor.eyeHeight(Sprites.getDraw(Sprites.playerGraphicsId(game)))
-     -(Player.spriteYOffset or 0)-(Player.jumpSpriteY and Player.jumpSpriteY()or 0)
+   ey=ground+SpriteAnchor.eyeHeight(Sprites.getDraw(Sprites.playerGraphicsId(game)))+playerRise()
   end
   local exports=game and game.mods and game.mods.exports
   local ride=exports and exports.DRAMATIC_SKY_RIDE

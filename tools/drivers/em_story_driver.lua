@@ -182,6 +182,7 @@ return function(game)
  local inShot, MAXMSG = false, tonumber(os.getenv('EM_STORY_MSGSHOTS')) or 6
  -- cells between the player and the edge of the built 3D world; nil = no world built for this map
  local function sceneMargin()
+  if not Scene then return nil end
   local P, b = require('src.core.game3.player'), Scene.distance and Scene.distance.bounds
   if not b or not Scene.readyFor(S.mapNow()) then return nil end
   local x, y = (P.px or 0) / 16, (P.py or 0) / 16
@@ -368,7 +369,7 @@ return function(game)
    local mirror = { ['8, 3'] = '2, 3', ['5, 2'] = '3, 2', ['7, 2'] = '1, 2', ['8, 7'] = '2, 7', ['14, 9'] = '5, 9',
     ['2, 3'] = '8, 3', ['5, 3'] = '3, 3', ['1, 2'] = '7, 2', ['2, 7'] = '8, 7' }
    local function swap(a, b) src = src:gsub(a, '\1'):gsub(b, a):gsub('\1', b) end
-   src, n = src:gsub('shot%("05_gender_menu"%)', 'U.tap(game, "down") U.wait(10) shot("05_gender_menu")')
+   src, n = src:gsub('shot%("05_gender_menu"%)', 'U.tap(game, "down") U.wait(120) shot("05_gender_menu")')
    assert(n == 1, 'em_story_opening.lua changed: gender menu not found')
    src, n = src:gsub('session%.gender == 0', 'session.gender == 1')
    assert(n == 1, 'em_story_opening.lua changed: gender check not found')

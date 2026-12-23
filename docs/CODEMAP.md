@@ -11,15 +11,15 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3Elevation` 764: Physical support from native stair topology and reviewed source surfaces
   - keep@8 isExit@24 daisAt@74 daisPrepare@78 daisSettle@89 field@110 [inside field, first calls: Pairs.resolve@117 Budget.check@119 Levels.build@453] cell@545 at@548 supportFill@549 patch@588 isle@597 bind@598 lift@755 invalidate@762
 - `Gen3EmeraldInteriors` 251: Emerald interior profiles, keyed by the pret tileset the importer named the pair after
-- `Gen3EmeraldShapes` 527: Emerald metatile recipes for the Gen 3 scene
+- `Gen3EmeraldShapes` 529: Emerald metatile recipes for the Gen 3 scene
   - set@19 span@20 building@92 secondary@137 claimed@175 isSurfable@201 jumpSouth@208 tree@210 floor@281 of@295
 - `Gen3Integration` 231: FireRed's native display bypasses Pipelines
-- `Gen3Outdoor` 938: Reviewed General outdoor metatiles
-  - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@260 hasEdge@283 groundProps@296 isGreen@337 profile@342 capPixel@378 sideProfile@388 sideLedge@417 ownsFaces@477 ledgeFloor@485 turnLedge@505 cornerLedge@543 ledge@599 hsh@686 tuftInfo@687 blades@735 tufts@750 append@781 image@914 release@934
+- `Gen3Outdoor` 942: Reviewed General outdoor metatiles
+  - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@264 hasEdge@287 groundProps@300 isGreen@341 profile@346 capPixel@382 sideProfile@392 sideLedge@421 ownsFaces@481 ledgeFloor@489 turnLedge@509 cornerLedge@547 ledge@603 hsh@690 tuftInfo@691 blades@739 tufts@754 append@785 image@918 release@938
 - `Gen3PinData` 274: Height pins for the current layout, including changes made by map scripts.
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 3308: Native FireRed art in the depth/shadow renderer
-  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@285 tileIdentity@309 tilesetsReady@328 camSettle@350 walkGate@361 directNeighbours@364 tourWorld@371 tourBounds@383 request@391 shiftedLathe@438 seaAround@455 openSky@461 firstArea@464 build@465 [inside build, first calls: Pairs.outdoor@481 Budget.tick@483 Pairs.resolve@505 Tiles.get@576 SceneCache.key@580 Budget.check@583 BuildingModels.prepare@622 Elevation.daisPrepare@647 Decks.prepare@648 Stairs.flatten@651 Furniture.extract@652 Shapes.layout@661 Interior.fitWall@662 Interior.paintWall@663 Interior.forMap@665 Outdoor.groundProps@677 Elevation.bind@683 Decks.settle@836 Mass.prepare@885 Reef.settle@968 BattleClear.ground@970 Mass.append@1000 Stairs.append@1066 Lamp.is@1073 Stairs.appendWall@1078 Fence.append@1393 Gate.append@1431 Reef.append@1479 Mass.ground@1511 Terrain.append@1656 VoxelBuildings.append@1854 Roof.sideVisible@1963 Elevation.lift@2090 Furniture.append@2276 BuildingModels.mesh@2295 CamClear.addQuads@2314 CamClear.addTrees@2369] aheadRequest@2382 aheadHooks@2425 warmAhead@2436 pinTilesets@2473 prepare@2485 panesOf@2546 ink@2551 eyeUnderCrown@2564 terrain@2575 waterMeshes@2614 rideDust@2624 fastMesh@2651 monStackImage@2663 stackMesh@2664 cardMesh@2690 standing@2731 actor@2742 debugRaw@2807 builtBounds@2808 readyFor@2809 groundAt@2810 deckCut@2824 onCutDeck@2849 objectGraphics@2856 legendPosition@2867 playerActors@2880 actors@2892 fieldEffects@2945 restore@3006 presentField@3017 draw@3024 blowUp@3276 invalidate@3290 release@3291
+- `Gen3Scene` 3315: Native FireRed art in the depth/shadow renderer
+  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@285 tileIdentity@309 tilesetsReady@328 camSettle@350 walkGate@361 directNeighbours@364 tourWorld@371 tourBounds@383 request@391 shiftedLathe@438 seaAround@455 openSky@461 firstArea@464 build@465 [inside build, first calls: Pairs.outdoor@481 Budget.tick@483 Pairs.resolve@505 Tiles.get@576 SceneCache.key@580 Budget.check@583 BuildingModels.prepare@622 Elevation.daisPrepare@647 Decks.prepare@648 Stairs.flatten@651 Furniture.extract@652 Shapes.layout@661 Interior.fitWall@662 Interior.paintWall@663 Interior.forMap@665 Outdoor.groundProps@677 Elevation.bind@683 Decks.settle@836 Mass.prepare@885 Reef.settle@968 BattleClear.ground@970 Mass.append@1000 Stairs.append@1066 Lamp.is@1073 Stairs.appendWall@1078 Fence.append@1393 Gate.append@1431 Reef.append@1479 Mass.ground@1511 Terrain.append@1656 VoxelBuildings.append@1854 Roof.sideVisible@1963 Elevation.lift@2090 Furniture.append@2276 BuildingModels.mesh@2295 CamClear.addQuads@2314 CamClear.addTrees@2369] aheadRequest@2382 aheadHooks@2425 warmAhead@2436 pinTilesets@2473 prepare@2485 panesOf@2546 ink@2551 eyeUnderCrown@2564 terrain@2575 waterMeshes@2614 rideDust@2624 fastMesh@2651 monStackImage@2663 stackMesh@2664 cardMesh@2690 standing@2731 actor@2742 debugRaw@2807 builtBounds@2808 readyFor@2809 groundAt@2810 deckCut@2824 onCutDeck@2849 objectGraphics@2856 legendPosition@2867 playerRise@2881 playerActors@2887 actors@2900 fieldEffects@2953 restore@3014 presentField@3025 draw@3032 blowUp@3283 invalidate@3297 release@3298
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 94: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 287: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
@@ -71,7 +71,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3VoxelBuildings` 227: Emerald buildings as pixel voxels
 - `InteriorDiorama` 581: Shared presentation-only room framing
   - profile@69 texture@200 surroundColour@209 surroundTexture@242 geometry@247 forMap@426 fitWall@467 paintWall@488 setOpenings@535 camera@543 configure@554 draw@557
-- `LandmarkModels` 259: Landmarks
+- `LandmarkModels` 268: Landmarks
 - `RoofEaves` 29: Closed, thin roof projections
 ### Objects, trees, props
 - `CanopyBillboard` 44: Camera-facing foliage, anchored where it meets the independent trunk
@@ -189,7 +189,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `mod_lifecycle` 97: Older hosts do not expose a mod-unload callback. Observe their real teardown boundaries with reversible patche
 - `model_api` 375: 
 - `model_handlers` 685: 
-- `pack` 574: 
+- `pack` 601: 
 - `palette` 290: 
 - `patch_scope` 48: Own direct engine replacements, including raw/inherited fields and sentinels. A later mod may wrap ours: retai
 - `render_contract` 52: Renderer-facing state that is part of Stadium's model format contract. Keep it separate from the drawing imple

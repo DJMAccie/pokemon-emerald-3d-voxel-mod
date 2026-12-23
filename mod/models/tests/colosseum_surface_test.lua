@@ -50,4 +50,24 @@ local function petal(i) return rose.textures[rose.prims[i].tex].rgba:byte(1, 3) 
 r, g, b = petal(6); ok(r > b and b > g and rose.prims[7].tex == rose.prims[6].tex, "the right rose is red")
 r, g, b = petal(8); ok(b > g and g > r and rose.prims[9].tex == rose.prims[8].tex, "the left rose is blue")
 ok(rose.prims[1].tex == 1 and rose.texCount == 4, "the body keeps its picture")
+-- A strip of four eyes (64 rows each) on a face that uses the whole strip.
+local function reads(t, v) return t.rgba:byte(math.floor(v * t.h) * 4 + 1) end
+local strip = model(352, { .2, -.02, .3, .99 })
+strip.textures[1] = { w = 1, h = 1, rgba = "\1\1\1\255" }
+strip.textures[2] = strip.textures[1]
+do
+  local rows = {}
+  for frame = 1, 4 do rows[frame] = string.char(frame, 0, 0, 255):rep(64) end
+  strip.textures[3] = { w = 1, h = 256, rgba = table.concat(rows) }
+end
+strip.prims[1].tex = 3
+Pack.colosseumSurfaces(strip)
+local eye, at = strip.textures[3], strip.prims[1].uv
+ok(eye.h == 128 and #eye.rgba == 128 * 4, "the strip becomes the first frame with a margin")
+ok(reads(eye, at[2]) == 1 and reads(eye, at[4]) == 1, "the whole face shows the first eye")
+local done = model(352, { .2, .01, .3, .24 })
+done.textures[3] = { w = 1, h = 256, rgba = ("\1\0\0\255"):rep(256) }
+done.prims[1].tex = 3
+Pack.colosseumSurfaces(done)
+ok(done.textures[3].h == 256 and done.prims[1].uv[4] == .24, "a face with its scale stays")
 print("colosseum_surface_test ok")

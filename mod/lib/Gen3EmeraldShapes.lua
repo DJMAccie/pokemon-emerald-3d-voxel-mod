@@ -352,6 +352,8 @@ function M.of(primary,secondary,mid,behavior,collision)
   if mid==0x319 then return {kind='water',river=true,groundMid=0x0A1,reviewedSurface=true} end
  end
  if secondary=='lavaridge' and (mid==0x214 or mid==0x3A3) then return {kind='flat',groundMid=0x3A4,reviewedSurface=true} end -- a strip of the lava below is on their edge
+ -- The south edge of long grass (Routes 119 and 120, Faraway Island) is the foot of the standing grass.
+ if secondary=='fortree' and mid==0x208 then return {kind='grass',foot=0x015,ground=ground,height=8} end
  if secondary=='dewford' then
   if mid==0x208 then return {kind='flat',groundMid=0x124,reviewedSurface=true} end
   if mid==0x210 then return {kind='sign',gymSign=true,height=12,ground=0x124} end

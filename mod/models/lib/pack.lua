@@ -401,6 +401,32 @@ local function paintRoses(m)
   m.texCount = #m.textures
 end
 
+-- Eyes and mouths are strips of frames, one below the other. The disc shows one frame with a scale on
+-- the material; the pack lost that scale for these, so the whole strip was squeezed on the face.
+-- [species] = { [texture] = rows of one frame }. The picture becomes the first frame with half a frame
+-- of the strip above and below it, because the corners go a little past the frame.
+local FACE_FRAMES = {
+  [255] = { [5] = 32 }, [272] = { [7] = 32 }, [275] = { [14] = 64 }, [311] = { [4] = 32, [5] = 64 }, [312] = { [4] = 32, [5] = 64 },
+  [330] = { [12] = 64 }, [349] = { [5] = 64 }, [352] = { [3] = 64 }, [357] = { [6] = 64 },
+}
+local function firstFrame(m, index, rows)
+  local t, top = m.textures[index], 0
+  if not t or t.h < rows * 3 then return end
+  for _, prim in ipairs(m.prims) do if prim.tex == index then
+    for k = 1, prim.nverts do top = math.max(top, prim.uv[k * 2]) end
+  end end
+  if top <= 0.5 then return end -- the scale is there already
+  local out, line = {}, t.w * 4
+  for y = -rows / 2, rows * 1.5 - 1 do
+    local at = math.max(0, y) * line
+    out[#out + 1] = t.rgba:sub(at + 1, at + line)
+  end
+  t.rgba, t.h = table.concat(out), rows * 2
+  for _, prim in ipairs(m.prims) do if prim.tex == index then
+    for k = 1, prim.nverts do prim.uv[k * 2] = (math.max(-0.5, math.min(1.5, prim.uv[k * 2])) + 0.5) / 2 end
+  end end
+end
+
 -- Colosseum draws ice and metal with a picture of a ball that follows the normals, and the
 -- pack has the same corner for every vertex there (0,1). Lay the picture on by the normal.
 function Pack.colosseumSurfaces(m)
@@ -418,6 +444,7 @@ function Pack.colosseumSurfaces(m)
     end
   end
   if m.species == 315 then paintRoses(m) end
+  for index, rows in pairs(FACE_FRAMES[m.species] or {}) do firstFrame(m, index, rows) end
   local tint = SKIN_TINT[m.species]
   if not tint then return end
   for _, texture in ipairs(m.textures) do

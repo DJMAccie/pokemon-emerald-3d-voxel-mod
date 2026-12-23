@@ -4,59 +4,54 @@ local SpriteVoxel=V.require('SpriteVoxel')
 local M={log=false}
 local built={}
 
+-- The moving truck, pixel for pixel the 2D drawing: one voxel per pixel. The drawing shows the roofs from above
+-- (16 rows = 16 deep) and the south side under them, so a point y above the ground on that side is on row 47-y.
 local TRUCK={width=48,relief=false,boxes={}}
 do
  local function art(x,y,w,h) return {x=x,y=y,w=w or 1,h=h or 1} end
- local ink,rubber,steel,silver,white,light=art(5,30),art(9,42),art(6,30),art(5,27),art(6,16),art(4,16)
- local function box(x,X,y,Y,d,D,color,side,top)
-  local boxes=TRUCK.boxes
-  boxes[#boxes+1]={x0=x,x1=X,y0=y,y1=Y,d0=d,d1=D,
-   paint={all=color,south=side,north=side,top=top}}
+ local ink,night,navy,steel,silver,white,shine=art(17,45),art(6,29),art(3,27),art(5,39),art(6,27),art(6,16),art(4,16)
+ local purple,blue,light=art(17,25),art(17,9),art(1,42)
+ local function box(x,X,y,Y,d,D,color,side,top,west)
+  TRUCK.boxes[#TRUCK.boxes+1]={x0=x,x1=X,y0=y,y1=Y,d0=d,d1=D,
+   paint={all=color,south=side and art(x,48-Y,X-x,Y-y),north=side and art(x,48-Y,X-x,Y-y),top=top,west=west}}
  end
-
- -- Keep the sprite's roof and both profiles at one texel per voxel.
- box(16,48,6,24,0,16,art(17,25),art(16,24,32,18),art(16,8,32,16))
- box(4,16,6,21,0,16,steel,art(4,27,12,15),white)
- box(1,4,6,13,0,16,white,art(1,35,3,7),white)
- box(1,47,4,6,3,13,ink)
- -- Raked glass, pillars and reflected sky.
- for i=0,1 do
-  local x,y=2+i,13+3*i
-  box(x,4,y,y+3,0,16,white)
-  box(x,x+1,y,y+3,1,15,ink)
-  box(x,x+1,y,y+3,2,14,art(8,33))
-  box(x,x+1,y,y+3,4+i*2,6+i*2,steel)
- end
- box(3,5,19,21,0,16,white)
- box(0,2,5,7,0,16,steel)
- box(0,2,7,8,0,16,silver)
- box(1,2,8,12,4,12,ink)
- for y=8,10,2 do box(1,2,y,y+1,5,11,steel) end
- -- Double doors inside the rear frame.
+ -- chassis; the wheels, the step and its two struts stand out from it
+ box(5,47,2,6,3,13,ink)
+ box(8,47,5,6,0,16,ink)
+ box(17,33,3,4,0,1,silver,true)
+ box(17,33,3,4,15,16,silver,true)
+ for _,x in ipairs({19,28}) do box(x,x+2,4,6,0,1,steel,true);box(x,x+2,4,6,15,16,steel,true) end
+ -- the box and the cab
+ box(16,48,6,24,0,16,purple,true,art(16,8,32,16))
+ box(5,16,6,21,0,16,steel,true,art(5,12,11,15),white)
+ box(4,7,3,6,0,16,steel,true)
+ -- the raked windscreen: white pillars on both sides, dark glass with one bright stripe
+ box(4,5,6,20,0,16,white,true,shine)
+ box(3,4,6,17,0,16,white,true,ink)
+ box(4,5,11,19,2,14,night)
+ box(3,4,11,17,2,14,night)
+ for i=0,3 do box(4,5,15+i,16+i,4+i,6+i,steel) end
+ for i=0,3 do box(3,4,11+i,12+i,3+i,5+i,steel) end
+ -- the nose: white on top, lamps on both corners, a dark grille and the bumper
+ box(0,3,3,11,0,16,steel,true,white,white)
+ box(0,1,6,9,3,13,night)
+ box(0,1,7,8,4,12,steel)
+ box(0,1,3,4,0,16,navy,true)
+ for _,d in ipairs({1,12}) do box(0,1,4,6,d,d+3,light) end
+ -- double doors in the rear frame
  box(47,48,6,23,1,15,ink)
- box(46,48,5,7,0,16,steel)
- for _,d in ipairs({1,12}) do
-  box(0,2,9,12,d,d+3,steel)
-  box(0,1,10,12,d,d+3,light)
-  local a=d==1 and 2 or 8
-  box(47,48,8,22,a,a+6,art(17,25))
-  box(47,48,9,21,a+1,a+5,art(17,8))
-  box(47,48,12,14,d==1 and 6 or 9,d==1 and 7 or 10,silver)
+ box(47,48,4,6,1,15,steel)
+ for _,a in ipairs({2,8}) do
+  box(47,48,8,22,a,a+6,purple)
+  box(47,48,9,21,a+1,a+5,blue)
  end
-
- -- Flush tyre faces replace the lower body pixels at each wheel arch.
- for _,cx in ipairs({10,36}) do
+ box(47,48,12,14,6,7,silver)
+ box(47,48,12,14,9,10,silver)
+ -- wheels: 10 wide, the top goes into the arch; the hubs are the drawn ones
+ for _,x in ipairs({6,32}) do
   for _,d in ipairs({0,12}) do
-   for y=0,8 do
-    local r=math.floor(math.sqrt(20-(y-4)^2))
-    box(cx-r,cx+r+1,y,y+1,d,d+4,rubber)
-   end
-   for y=2,6 do
-    local r=math.abs(y-4)==2 and 1 or 2
-    box(cx-r,cx+r+1,y,y+1,d,d+4,steel)
-   end
-   box(cx-1,cx+2,3,6,d,d+4,silver)
-   box(cx,cx+1,4,5,d,d+4,ink)
+   for y,cut in ipairs({2,1,0,0,0,1}) do box(x+cut,x+10-cut,y-1,y,d,d+4,ink) end
+   box(x+2,x+8,1,5,d,d+4,ink,true)
   end
  end
 end
@@ -220,7 +215,21 @@ function M.mesh(gid,spr)
  return mesh
 end
 
-M.SCALE={[94]=1.4}
+M.SCALE={} -- [graphics id] = times the size of the sprite; none now: the truck has the size of the 2D game
+-- The new player waits in the back of the truck (the 2D game draws the truck over them) and hops out
+-- through the rear doors. Returns how far (px, to the north) to set a player at px,py back and
+-- how high the hop may be there (the cap must not come through the roof), or nil.
+M.REAR,M.LOAD=24,-11
+function M.inside(px,py)
+ local ok,Objects=pcall(require,'src.core.game3.objects')
+ for _,lid in ipairs(ok and Objects._order or {})do
+  local eo=Objects._byId and Objects._byId[lid]
+  if eo and tonumber(eo.graphicsId)==94 and eo.visible and not eo.hidden and math.abs((eo.cellY or -9)*16-py)<8 then
+   local out=(eo.cellX or 0)*16+M.REAR+8-px -- left to go until the whole sprite is past the doors
+   if out>0 and out<=M.REAR*2 then return M.LOAD*math.min(1,out/4),2+math.max(0,8-out) end
+  end
+ end
+end
 M.SOLID_CELLS={[94]={{-1,0},{1,0}}}
 local held={} -- [index] = original collision value
 local heldGrid
