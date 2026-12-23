@@ -981,7 +981,7 @@ end
 
 -- Phones: the vertex stage poses the body. The points stay as they are in the mesh and only the bones go to the shader:
 -- writing and uploading all points each frame took half of a battle frame there. OpenGL ES promises 256 vec4 for a
--- vertex stage; a slot (one bone) takes three.
+-- vertex stage; a slot (one bone) takes three. All bodies get the same number, so that they share one shader.
 local GPU_SLOTS = 60
 local BONE_FORMAT = { { "Bone", "float", 1 } }
 for i = #Renderer.FORMAT, 1, -1 do table.insert(BONE_FORMAT, 1, Renderer.FORMAT[i]) end
@@ -1006,13 +1006,21 @@ vec3 boneNormal(vec3 n) {
 }
 ]]
 
-function Renderer.bonedSource(source, slots)
+function Renderer.bonedSource(source)
   local n
   source, n = source:gsub("vec4%s+position%s*%(%s*mat4%s+transform_projection%s*,%s*vec4%s+vertex_position%s*%)%s*{", function(head)
-    return (BONE_STAGE:gsub("BONES", tostring(slots * 3))) .. head .. "\n  vertex_position = bonePoint(vertex_position);"
+    return (BONE_STAGE:gsub("BONES", tostring(GPU_SLOTS * 3))) .. head .. "\n  vertex_position = bonePoint(vertex_position);"
   end)
   if n ~= 1 then return nil end
   return (source:gsub("normalMatrix%s*%*%s*VertexNormal", "normalMatrix * boneNormal(VertexNormal)"))
+end
+
+-- A compile takes some 10 ms and all bodies need the same few, so they share them. Nobody releases one.
+local shaders = {}
+local function shaderFor(source)
+  local shader = shaders[source] or NewShader.make(source)
+  shaders[source] = shader
+  return shader
 end
 
 local function makeDynamicMesh()
@@ -1517,43 +1525,40 @@ function Renderer.new(model, options)
     -- Stadium fields require the ROM's general two-cycle combiner. The small
     -- Pokemon-only mobile shader intentionally omits that machinery, so use
     -- the mediump-compatible full path for arenas on GLES as well.
-    local shaderSource,shaderTier
-    if isArenaModel(model) then
-      shaderSource,shaderTier=Renderer.shaderSource(Renderer.isMobileGraphics()),
-        "arena-combiner"
+    local arena = isArenaModel(model)
+    local source, tier
+    if arena then
+      source, tier = Renderer.shaderSource(Renderer.isMobileGraphics()), "arena-combiner"
     else
-      shaderSource,shaderTier=Renderer.activeShaderSource(options)
+      source, tier = Renderer.activeShaderSource(options)
     end
-    local ok, shader = pcall(NewShader.make,shaderSource)
-    if ok and shader then
-      self.shader, self.shaderTier = shader,shaderTier
-    else
-      self.shaderError = tostring(shader)
-      local fallbackOK, fallback = pcall(NewShader.make, CAMERA_SHADER)
-      if fallbackOK and fallback then
-        self.shader, self.shaderTier = fallback, "camera"
-      else
-        return nil, ("Stadium 2 model shader unavailable: %s; fallback: %s")
-          :format(self.shaderError, tostring(fallback))
-      end
-    end
-    local shadowSource=options.fieldShadow and "#define FIELD_ACTOR_SHADOW 1\n"..SHADOW_SHADER or SHADOW_SHADER
-    local shadowOK,shadow=pcall(NewShader.make,shadowSource)
-    if shadowOK then self.shadowShader=shadow end
+    local shadowSource = options.fieldShadow and "#define FIELD_ACTOR_SHADOW 1\n" .. SHADOW_SHADER or SHADOW_SHADER
     local gpu = options.gpuPose
     if gpu == nil then gpu = Renderer.gpuPose end
     if gpu == nil then gpu = Renderer.isMobileGraphics() end
-    local slots = gpu and shadowOK and not isArenaModel(model) and not model.staticPose
-      and self.shaderTier ~= "camera" and self:boneSlots()
+    local slots = gpu and not arena and not model.staticPose and self:boneSlots()
     if slots then
-      local main, dark = Renderer.bonedSource(shaderSource, #slots), Renderer.bonedSource(shadowSource, #slots)
-      local a, one = pcall(NewShader.make, main)
-      local b, two = pcall(NewShader.make, dark)
+      local a, main = pcall(shaderFor, Renderer.bonedSource(source))
+      local b, dark = pcall(shaderFor, Renderer.bonedSource(shadowSource))
       if a and b and self:boneMeshes() then
-        self.shader, self.shadowShader, self.slots = one, two, slots
+        self.shader, self.shadowShader, self.shaderTier, self.slots = main, dark, tier, slots
       else
-        print("[emerald-3d] the phone cannot pose the bodies in the shader: " .. tostring(not a and one or not b and two or "mesh"))
+        print("[emerald-3d] the phone cannot pose the bodies in the shader: " .. tostring(not a and main or not b and dark or "mesh"))
       end
+    end
+    if not self.slots then
+      local ok, shader = pcall(shaderFor, source)
+      if not ok then
+        self.shaderError, tier = tostring(shader), "camera"
+        ok, shader = pcall(shaderFor, CAMERA_SHADER)
+        if not ok then
+          return nil, ("Stadium 2 model shader unavailable: %s; fallback: %s")
+            :format(self.shaderError, tostring(shader))
+        end
+      end
+      self.shader, self.shaderTier = shader, tier
+      ok, shader = pcall(shaderFor, shadowSource)
+      if ok then self.shadowShader = shader end
     end
   elseif love and love.graphics then
     return nil, "Stadium 2 model shader support is unavailable"
@@ -2073,12 +2078,13 @@ function Renderer:boneMeshes()
   return true
 end
 
+local poses = 0
 function Renderer:poseSlots(pose)
   local out = self.boneRows
   if not out then
     out = {}
     for i = 1, #self.slots * 3 do out[i] = { 0, 0, 0, 0 } end
-    self.boneRows, self.bonesSent = out, setmetatable({}, { __mode = "k" })
+    self.boneRows = out
   end
   local root = pose.root
   for s, group in ipairs(self.slots) do
@@ -2096,13 +2102,16 @@ function Renderer:poseSlots(pose)
       x[4], y[4], z[4] = x[4] - pose.x, y[4] - pose.y, z[4] - pose.z
     end
   end
-  self.boneStamp = (self.boneStamp or 0) + 1
+  poses = poses + 1
+  self.boneStamp = poses
 end
 
+-- Bodies share a shader, so it can hold the bones of another one: each pose of each body has its own number.
 function Renderer:sendBones(shader)
-  if not self.slots or self.bonesSent[shader] == self.boneStamp then return end
-  shader:send("bones", unpack(self.boneRows))
-  self.bonesSent[shader] = self.boneStamp
+  local has = Uniforms.of(shader)
+  if self.slots and has.bones ~= self.boneStamp and give(shader, "bones", unpack(self.boneRows)) then
+    has.bones = self.boneStamp
+  end
 end
 
 -- The points of a bone that lie farthest out: enough for the size of a pose.
@@ -2756,7 +2765,6 @@ function Renderer:drawScene(pass, model, options)
   local opaqueOnly = pass == "opaque"
   local ok, err = pcall(function()
     g.setShader(self.shader)
-    self:sendBones(self.shader)
     -- LOVE multiplies the mesh's VertexColor (our N64 SHADE input) by its
     -- process-global draw colour. Stadium submits SHADE unchanged; a colour
     -- left behind by the viewer/HUD otherwise replaces the material term in
@@ -2981,6 +2989,7 @@ function Renderer:drawScene(pass, model, options)
           if part.mesh.setTexture then pcall(part.mesh.setTexture, part.mesh, texture) end
         end
         sendFlameBillboard(self.shader, part, options.viewMatrix, model)
+        self:sendBones(self.shader)
         g.draw(part.mesh)
       end
     end
@@ -3280,8 +3289,6 @@ function Renderer:release()
   RapidashCut.release(self.model)
   if self.canvas and self.canvas.release then pcall(self.canvas.release, self.canvas) end
   if self.depth and self.depth.release then pcall(self.depth.release, self.depth) end
-  if self.shader and self.shader.release then pcall(self.shader.release, self.shader) end
-  if self.shadowShader and self.shadowShader.release then pcall(self.shadowShader.release,self.shadowShader) end
   self.canvas, self.depth, self.temporaryDepth, self.shader, self.shadowShader =
     nil, nil, nil, nil, nil
 end
