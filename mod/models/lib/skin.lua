@@ -60,7 +60,7 @@ function M.bright(r)
    local look=M.material(r,part);local one=look.first;local t=r.model.textures[one.tex]
    if t and not look.gen then
     for i=1,#prim.idx-2,3 do
-     local a,b,c=part.rows[prim.idx[i]],part.rows[prim.idx[i+1]],part.rows[prim.idx[i+2]]
+     local rows=Renderer.points(part);local a,b,c=rows[prim.idx[i]],rows[prim.idx[i+1]],rows[prim.idx[i+2]]
      local ux,uy,uz,vx,vy,vz=b[1]-a[1],b[2]-a[2],b[3]-a[3],c[1]-a[1],c[2]-a[2],c[3]-a[3]
      local area=math.sqrt((uy*vz-uz*vy)^2+(uz*vx-ux*vz)^2+(ux*vy-uy*vx)^2)
      for k=0,3 do -- the middle and three points round it

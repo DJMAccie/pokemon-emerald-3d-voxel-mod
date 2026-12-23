@@ -705,6 +705,30 @@ end
 
 local floor = math.floor
 local unpack = table.unpack or unpack
+
+-- Sends a value to a shader, but not when the shader has it already or has no place for it. A body sends some 25 values
+-- for each of its parts and nearly all are the same as before; on a phone that took more time than the drawing.
+local shaderHas = setmetatable({}, { __mode = "k" })
+local function put(shader, name, value, matrix)
+  local has = shaderHas[shader]
+  if not has then has = {}; shaderHas[shader] = has end
+  local old = has[name]
+  if old == false then return end
+  if old == nil and shader.hasUniform and not shader:hasUniform(name) then has[name] = false; return end
+  if matrix ~= nil then pcall(shader.send, shader, name, value, matrix); return end
+  if type(value) == "number" then
+    if old == value then return end
+    has[name] = value
+  elseif type(value) == "table" and type(value[1]) == "number" and #value <= 4 then
+    if type(old) == "table" then
+      if old[1] == value[1] and old[2] == value[2] and old[3] == value[3] and old[4] == value[4] then return end
+      old[1], old[2], old[3], old[4] = value[1], value[2], value[3], value[4]
+    else
+      has[name] = { value[1], value[2], value[3], value[4] }
+    end
+  end
+  pcall(shader.send, shader, name, value)
+end
 local sin, cos, sqrt = math.sin, math.cos, math.sqrt
 local pi = math.pi
 
@@ -977,6 +1001,42 @@ local function makeMesh(prim)
   return mesh, rows
 end
 
+-- Phones: the vertex stage poses the body. The points stay as they are in the mesh and only the bones go to the shader:
+-- writing and uploading all points each frame took half of a battle frame there. OpenGL ES promises 256 vec4 for a
+-- vertex stage; a slot (one bone) takes three.
+local GPU_SLOTS = 60
+local BONE_FORMAT = { { "Bone", "float", 1 } }
+for i = #Renderer.FORMAT, 1, -1 do table.insert(BONE_FORMAT, 1, Renderer.FORMAT[i]) end
+local BONE_STAGE = [[
+uniform vec4 bones[BONES];
+attribute float Bone;
+vec4 bonePoint(vec4 p) {
+  if (Bone < 0.5) return p;
+  int b = int(Bone * 3.0 - 2.5);
+  return vec4(dot(bones[b], p), dot(bones[b + 1], p), dot(bones[b + 2], p), 1.0);
+}
+vec3 boneNormal(vec3 n) {
+  if (Bone < 0.5) return n;
+  int b = int(Bone * 3.0 - 2.5);
+  // the turn of the bone without its size
+  vec3 x = vec3(bones[b].x, bones[b + 1].x, bones[b + 2].x);
+  vec3 y = vec3(bones[b].y, bones[b + 1].y, bones[b + 2].y);
+  vec3 z = vec3(bones[b].z, bones[b + 1].z, bones[b + 2].z);
+  vec3 turned = x * (n.x / max(length(x), 1e-9)) + y * (n.y / max(length(y), 1e-9)) + z * (n.z / max(length(z), 1e-9));
+  float size = length(turned);
+  return size > 0.0 ? turned / size : vec3(0.0, 1.0, 0.0);
+}
+]]
+
+function Renderer.bonedSource(source, slots)
+  local n
+  source, n = source:gsub("vec4%s+position%s*%(%s*mat4%s+transform_projection%s*,%s*vec4%s+vertex_position%s*%)%s*{", function(head)
+    return (BONE_STAGE:gsub("BONES", tostring(slots * 3))) .. head .. "\n  vertex_position = bonePoint(vertex_position);"
+  end)
+  if n ~= 1 then return nil end
+  return (source:gsub("normalMatrix%s*%*%s*VertexNormal", "normalMatrix * boneNormal(VertexNormal)"))
+end
+
 local function makeDynamicMesh()
   local rows = {
     {0,0,0,0,1,0,0,1,1,1,1,1},
@@ -995,13 +1055,13 @@ local function sendFlameBillboard(shader, part, view, model)
   if not (shader and shader.send) then return end
   if not (part and part.prim and part.prim.effect == "fire"
       and part.rows and #part.rows >= 10) then
-    pcall(shader.send, shader, "billboardEnabled", 0)
+    put(shader, "billboardEnabled", 0)
     return
   end
   -- Literal shared-object Vtx order: 1/4 are the two top corners and 9/10
   -- are the base. (The intervening records are not regular row pairs.)
-  local tipA, tipB, baseA, baseB = part.rows[1], part.rows[4],
-    part.rows[9], part.rows[10]
+  local rows = Renderer.points(part)
+  local tipA, tipB, baseA, baseB = rows[1], rows[4], rows[9], rows[10]
   local center = { (baseA[1] + baseB[1]) * .5,
     (baseA[2] + baseB[2]) * .5, (baseA[3] + baseB[3]) * .5 }
   local tip = { (tipA[1] + tipB[1]) * .5,
@@ -1013,11 +1073,11 @@ local function sendFlameBillboard(shader, part, view, model)
   local vm = matMul(view or identity(), model or identity())
   local rx, ry, rz = normalize3(vm[1], vm[2], vm[3])
   local ux, uy, uz = normalize3(vm[5], vm[6], vm[7])
-  pcall(shader.send, shader, "billboardCenter", center)
-  pcall(shader.send, shader, "billboardRight", {rx,ry,rz})
-  pcall(shader.send, shader, "billboardUp", {ux,uy,uz})
-  pcall(shader.send, shader, "billboardSize", {width,height})
-  pcall(shader.send, shader, "billboardEnabled", 1)
+  put(shader, "billboardCenter", center)
+  put(shader, "billboardRight", {rx,ry,rz})
+  put(shader, "billboardUp", {ux,uy,uz})
+  put(shader, "billboardSize", {width,height})
+  put(shader, "billboardEnabled", 1)
 end
 
 -- Fragment 26 gives Gastly a species-specific camera matrix before submitting
@@ -1120,7 +1180,7 @@ end
 
 local function sendTextureWrapMode(shader, uniform, wrapS, wrapT)
   if not (shader and shader.send) then return end
-  pcall(shader.send, shader, uniform,
+  put(shader, uniform,
     {Sampler.wrapCode(wrapS), Sampler.wrapCode(wrapT)})
 end
 
@@ -1165,22 +1225,22 @@ local function sendN64Combiner(shader, material)
   if not (shader and shader.send) then return false end
   local combiner = material and material.phase5 and material.combiner
   if type(combiner) ~= "table" then
-    pcall(shader.send, shader, "n64CombinerEnabled", 0)
+    put(shader, "n64CombinerEnabled", 0)
     return false
   end
-  pcall(shader.send, shader, "n64ColorCycle0", combiner.color0)
-  pcall(shader.send, shader, "n64AlphaCycle0", combiner.alpha0)
-  pcall(shader.send, shader, "n64ColorCycle1", combiner.color1)
-  pcall(shader.send, shader, "n64AlphaCycle1", combiner.alpha1)
-  pcall(shader.send, shader, "n64CombinerCycles", combiner.cycles or 2)
-  pcall(shader.send, shader, "n64CombinerCoverage", combiner.coverage and 1 or 0)
-  pcall(shader.send, shader, "primitiveLodFraction",
+  put(shader, "n64ColorCycle0", combiner.color0)
+  put(shader, "n64AlphaCycle0", combiner.alpha0)
+  put(shader, "n64ColorCycle1", combiner.color1)
+  put(shader, "n64AlphaCycle1", combiner.alpha1)
+  put(shader, "n64CombinerCycles", combiner.cycles or 2)
+  put(shader, "n64CombinerCoverage", combiner.coverage and 1 or 0)
+  put(shader, "primitiveLodFraction",
     tonumber(material.primitiveLodFraction) or 0)
   -- NOISE changes every frame; 30 steps a second matches the battle tick.
   local timer = love and love.timer and love.timer.getTime
-  pcall(shader.send, shader, "n64NoiseSeed",
+  put(shader, "n64NoiseSeed",
     timer and math.floor(timer() * 30) % 997 or 0)
-  pcall(shader.send, shader, "n64CombinerEnabled", 1)
+  put(shader, "n64CombinerEnabled", 1)
   return true
 end
 
@@ -1349,7 +1409,7 @@ local function partViewDepth(part, modelMatrixValue, viewMatrix)
   if type(modelMatrixValue) ~= "table" or type(viewMatrix) ~= "table" then
     return nil
   end
-  local rows, idx = part and part.rows, part and part.prim and part.prim.idx
+  local rows, idx = part and Renderer.points(part), part and part.prim and part.prim.idx
   if type(rows) ~= "table" or type(idx) ~= "table" or #idx == 0 then return nil end
   local x, y, z, count, seen = 0, 0, 0, 0, {}
   for _, vertexIndex in ipairs(idx) do
@@ -1453,7 +1513,8 @@ function Renderer.new(model, options)
     anchorEnabled = options.anchorTravel == true,
   }, Renderer)
   for i, prim in ipairs(model.prims) do
-    local mesh, rows = makeMesh(prim)
+    local mesh, rows
+    if options.pointsOnly then rows = Renderer.meshRows(prim) else mesh, rows = makeMesh(prim) end
     local used = {}
     for _, vi in ipairs(prim.idx or {}) do used[vi] = true end
     self.parts[i] = { prim = prim, mesh = mesh, rows = rows, visible = {},
@@ -1472,7 +1533,9 @@ function Renderer.new(model, options)
     for _, part in ipairs(decals) do opaque[#opaque + 1] = part end
     self.parts = opaque
   end
-  if love and love.graphics and love.graphics.newShader then
+  if options.pointsOnly then
+    self.shaderTier = "none"
+  elseif love and love.graphics and love.graphics.newShader then
     -- Stadium fields require the ROM's general two-cycle combiner. The small
     -- Pokemon-only mobile shader intentionally omits that machinery, so use
     -- the mediump-compatible full path for arenas on GLES as well.
@@ -1499,6 +1562,21 @@ function Renderer.new(model, options)
     local shadowSource=options.fieldShadow and "#define FIELD_ACTOR_SHADOW 1\n"..SHADOW_SHADER or SHADOW_SHADER
     local shadowOK,shadow=pcall(NewShader.make,shadowSource)
     if shadowOK then self.shadowShader=shadow end
+    local gpu = options.gpuPose
+    if gpu == nil then gpu = Renderer.gpuPose end
+    if gpu == nil then gpu = Renderer.isMobileGraphics() end
+    local slots = gpu and shadowOK and not isArenaModel(model) and not model.staticPose
+      and self.shaderTier ~= "camera" and self:boneSlots()
+    if slots then
+      local main, dark = Renderer.bonedSource(shaderSource, #slots), Renderer.bonedSource(shadowSource, #slots)
+      local a, one = pcall(NewShader.make, main)
+      local b, two = pcall(NewShader.make, dark)
+      if a and b and self:boneMeshes() then
+        self.shader, self.shadowShader, self.slots = one, two, slots
+      else
+        print("[emerald-3d] the phone cannot pose the bodies in the shader: " .. tostring(not a and one or not b and two or "mesh"))
+      end
+    end
   elseif love and love.graphics then
     return nil, "Stadium 2 model shader support is unavailable"
   end
@@ -1758,6 +1836,12 @@ function Renderer:currentShaderStyle()
 end
 
 function Renderer:geometryAnchor()
+  if self.slots then
+    local pose = self.pose
+    local at = self:poseAnchor(pose.root)
+    if at.none then return at end
+    return { at[1] - pose.x, at[2] - pose.y, at[3] - pose.z }
+  end
   local x,y,z,n=0,0,0,0
   for _,part in ipairs(self.parts or {}) do
     for i,row in ipairs(part.rows or {}) do
@@ -1910,8 +1994,157 @@ function Renderer:poseAnchor(root)
       end
     end
   end
-  if n == 0 then return { 0, 0, 0 } end
+  if n == 0 then return { 0, 0, 0, none = true } end
   return { x / n, y / n, z / n }
+end
+
+-- The points of one part in the pose of now.
+function Renderer.points(part)
+  local pose = part.stale
+  if not pose then return part.rows end
+  part.stale = nil
+  local root, ax, ay, az = pose.root, pose.x, pose.y, pose.z
+  local groups = part.boneGroups
+  for g = 1, #groups do
+    local group = groups[g]
+    local rows, src = group.rows, group.src
+    if group.shown then
+      local m, normalM = group.matrix, group.turn
+      local m1, m2, m3 = m[1], m[2], m[3]
+      local a1, a2, a3, a4 = m1[1] * root, m1[2] * root, m1[3] * root, m1[4] * root
+      local b1, b2, b3, b4 = m2[1] * root, m2[2] * root, m2[3] * root, m2[4] * root
+      local c1, c2, c3, c4 = m3[1] * root, m3[2] * root, m3[3] * root, m3[4] * root
+      if group.used then a4, b4, c4 = a4 - ax, b4 - ay, c4 - az end
+      m1, m2, m3 = normalM[1], normalM[2], normalM[3]
+      local d1, d2, d3 = m1[1], m1[2], m1[3]
+      local e1, e2, e3 = m2[1], m2[2], m2[3]
+      local f1, f2, f3 = m3[1], m3[2], m3[3]
+      local at = 1
+      for i = 1, #rows do
+        local row = rows[i]
+        local x, y, z = src[at], src[at + 1], src[at + 2]
+        row[1] = a1 * x + a2 * y + a3 * z + a4
+        row[2] = b1 * x + b2 * y + b3 * z + b4
+        row[3] = c1 * x + c2 * y + c3 * z + c4
+        x, y, z = src[at + 3], src[at + 4], src[at + 5]
+        local nx, ny, nz = d1 * x + d2 * y + d3 * z, e1 * x + e2 * y + e3 * z, f1 * x + f2 * y + f3 * z
+        local n = nx * nx + ny * ny + nz * nz
+        if n > 0 then
+          n = 1 / sqrt(n)
+          row[6], row[7], row[8] = nx * n, ny * n, nz * n
+        else
+          row[6], row[7], row[8] = 0, 1, 0
+        end
+        at = at + 6
+      end
+    else
+      for i = 1, #rows do
+        local row = rows[i]
+        row[1], row[2], row[3] = 0, 0, 0
+        row[6], row[7], row[8] = 0, 1, 0
+      end
+    end
+  end
+  return part.rows
+end
+
+-- One slot for each bone, twice when some of its points do not move along with the drift; nil = too many for a phone.
+function Renderer:boneSlots()
+  local slots, byKey = {}, {}
+  for _, part in ipairs(self.parts) do
+    for _, group in ipairs(boneGroups(part)) do
+      local key = group.bone * 2 + (group.used and 1 or 0)
+      if not byKey[key] then slots[#slots + 1] = group; byKey[key] = #slots end
+      group.slot = byKey[key]
+    end
+  end
+  return #slots > 0 and #slots <= GPU_SLOTS and slots or nil
+end
+
+-- The meshes at rest with the slot of each point. False = it did not work, then nothing has changed.
+function Renderer:boneMeshes()
+  local made = {}
+  -- a mirrored bone (size below 0) turns its normals the other way round in the shader: turn them here first
+  local mats, turns = Build.bindMatrices(self.model.bones)
+  local function side(bone, axis)
+    local m, t = mats[bone + 1], turns[bone + 1]
+    if not (m and t) then return 1 end
+    return m[1][axis] * t[1][axis] + m[2][axis] * t[2][axis] + m[3][axis] * t[3][axis] < 0 and -1 or 1
+  end
+  for p, part in ipairs(self.parts) do
+    local prim, rows = part.prim, Renderer.meshRows(part.prim)
+    for _, group in ipairs(part.boneGroups) do
+      local sx, sy, sz = side(group.bone, 1), side(group.bone, 2), side(group.bone, 3)
+      for i, k in ipairs(group.ks) do
+        local row, at = rows[k], i * 6 - 5
+        row[1], row[2], row[3] = group.src[at], group.src[at + 1], group.src[at + 2]
+        row[6], row[7], row[8] = group.src[at + 3] * sx, group.src[at + 4] * sy, group.src[at + 5] * sz
+        row[13] = group.slot
+      end
+    end
+    for _, row in ipairs(rows) do row[13] = row[13] or 0 end
+    local ok, mesh = pcall(love.graphics.newMesh, BONE_FORMAT, rows, "triangles", "static")
+    if not ok then return false end
+    pcall(mesh.setVertexMap, mesh, prim.idx)
+    made[p] = mesh
+  end
+  for p, part in ipairs(self.parts) do
+    if part.mesh and part.mesh.release then pcall(part.mesh.release, part.mesh) end
+    part.mesh = made[p]
+  end
+  return true
+end
+
+function Renderer:poseSlots(pose)
+  local out = self.boneRows
+  if not out then
+    out = {}
+    for i = 1, #self.slots * 3 do out[i] = { 0, 0, 0, 0 } end
+    self.boneRows, self.bonesSent = out, setmetatable({}, { __mode = "k" })
+  end
+  local root = pose.root
+  for s, group in ipairs(self.slots) do
+    for row = 1, 3 do
+      local to = out[s * 3 - 3 + row]
+      if group.shown then
+        local m = group.matrix[row]
+        to[1], to[2], to[3], to[4] = m[1] * root, m[2] * root, m[3] * root, m[4] * root
+      else
+        to[1], to[2], to[3], to[4] = 0, 0, 0, 0
+      end
+    end
+    if group.used and group.shown then
+      local x, y, z = out[s * 3 - 2], out[s * 3 - 1], out[s * 3]
+      x[4], y[4], z[4] = x[4] - pose.x, y[4] - pose.y, z[4] - pose.z
+    end
+  end
+  self.boneStamp = (self.boneStamp or 0) + 1
+end
+
+function Renderer:sendBones(shader)
+  if not self.slots or self.bonesSent[shader] == self.boneStamp then return end
+  shader:send("bones", unpack(self.boneRows))
+  self.bonesSent[shader] = self.boneStamp
+end
+
+-- The points of a bone that lie farthest out: enough for the size of a pose.
+local function farthest(group)
+  local out, src, seen = {}, group.src, {}
+  for dx = -1, 1 do for dy = -1, 1 do for dz = -1, 1 do
+    if dx ~= 0 or dy ~= 0 or dz ~= 0 then
+      local best, at = -math.huge, nil
+      for i = 1, #src, 6 do
+        local far = src[i] * dx + src[i + 1] * dy + src[i + 2] * dz
+        if far > best then best, at = far, i end
+      end
+      if at and not seen[at] then
+        seen[at] = true
+        out[#out + 1], out[#out + 2], out[#out + 3] = src[at], src[at + 1], src[at + 2]
+      end
+    end
+  end end end
+  group.far = out
+  return out
 end
 
 function Renderer:updatePose(force)
@@ -1977,6 +2210,7 @@ function Renderer:updatePose(force)
       local off = hidden ~= nil and hidden[group.bone] == false
       if off ~= group.off then group.off, remap = off, true end
       group.matrix = mats[group.bone + 1]
+      group.turn = pivots and pivots[group.bone + 1] or group.matrix
       local shown = group.matrix ~= nil and not off
       if shown ~= group.shown then
         group.shown = shown
@@ -2004,49 +2238,15 @@ function Renderer:updatePose(force)
     self.anchorZ=(self.anchorZ or tz)+(tz-(self.anchorZ or tz))*a
     ax,ay,az=self.anchorX,self.anchorY,self.anchorZ
   end
+  local pose = { root = root, x = ax, y = ay, z = az }
+  self.pose = pose
+  if self.slots then self:poseSlots(pose) end
   for _, part in ipairs(self.parts) do
-    local groups = part.boneGroups
-    for g = 1, #groups do
-      local group = groups[g]
-      local rows, src = group.rows, group.src
-      if group.shown then
-        local m, normalM = group.matrix, pivots and pivots[group.bone + 1] or group.matrix
-        local m1, m2, m3 = m[1], m[2], m[3]
-        local a1, a2, a3, a4 = m1[1] * root, m1[2] * root, m1[3] * root, m1[4] * root
-        local b1, b2, b3, b4 = m2[1] * root, m2[2] * root, m2[3] * root, m2[4] * root
-        local c1, c2, c3, c4 = m3[1] * root, m3[2] * root, m3[3] * root, m3[4] * root
-        if group.used then a4, b4, c4 = a4 - ax, b4 - ay, c4 - az end
-        m1, m2, m3 = normalM[1], normalM[2], normalM[3]
-        local d1, d2, d3 = m1[1], m1[2], m1[3]
-        local e1, e2, e3 = m2[1], m2[2], m2[3]
-        local f1, f2, f3 = m3[1], m3[2], m3[3]
-        local at = 1
-        for i = 1, #rows do
-          local row = rows[i]
-          local x, y, z = src[at], src[at + 1], src[at + 2]
-          row[1] = a1 * x + a2 * y + a3 * z + a4
-          row[2] = b1 * x + b2 * y + b3 * z + b4
-          row[3] = c1 * x + c2 * y + c3 * z + c4
-          x, y, z = src[at + 3], src[at + 4], src[at + 5]
-          local nx, ny, nz = d1 * x + d2 * y + d3 * z, e1 * x + e2 * y + e3 * z, f1 * x + f2 * y + f3 * z
-          local n = nx * nx + ny * ny + nz * nz
-          if n > 0 then
-            n = 1 / sqrt(n)
-            row[6], row[7], row[8] = nx * n, ny * n, nz * n
-          else
-            row[6], row[7], row[8] = 0, 1, 0
-          end
-          at = at + 6
-        end
-      else
-        for i = 1, #rows do
-          local row = rows[i]
-          row[1], row[2], row[3] = 0, 0, 0
-          row[6], row[7], row[8] = 0, 1, 0
-        end
-      end
+    part.stale = pose
+    if not self.slots then
+      local rows = Renderer.points(part)
+      if part.mesh and part.mesh.setVertices then pcall(part.mesh.setVertices, part.mesh, rows) end
     end
-    if part.mesh and part.mesh.setVertices then pcall(part.mesh.setVertices, part.mesh, part.rows) end
     if part.remap and part.mesh and part.mesh.setVertexMap then
       local prim, map = part.prim, {}
       for ii = 1, #prim.idx, 3 do
@@ -2071,7 +2271,31 @@ function Renderer:poseBounds(out)
   local minX, minY, minZ = math.huge, math.huge, math.huge
   local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
   local count = 0
-  for _, part in ipairs(self.parts) do
+  if self.slots then
+    local pose = self.pose
+    local root = pose.root
+    for _, part in ipairs(self.parts) do
+      for _, group in ipairs(part.boneGroups) do
+        if group.used and group.shown then
+          local far = group.far or farthest(group)
+          local a, b, c = group.matrix[1], group.matrix[2], group.matrix[3]
+          for i = 1, #far, 3 do
+            local px, py, pz = far[i], far[i + 1], far[i + 2]
+            local x = (a[1] * px + a[2] * py + a[3] * pz + a[4]) * root - pose.x
+            local y = (b[1] * px + b[2] * py + b[3] * pz + b[4]) * root - pose.y
+            local z = (c[1] * px + c[2] * py + c[3] * pz + c[4]) * root - pose.z
+            if x < minX then minX = x end
+            if y < minY then minY = y end
+            if z < minZ then minZ = z end
+            if x > maxX then maxX = x end
+            if y > maxY then maxY = y end
+            if z > maxZ then maxZ = z end
+            count = count + 1
+          end
+        end
+      end
+    end
+  else for _, part in ipairs(self.parts) do
     for i, row in ipairs(part.rows) do
       if part.used[i] and part.visible[i] ~= false then
         local x, y, z = row[1], row[2], row[3]
@@ -2086,7 +2310,7 @@ function Renderer:poseBounds(out)
         end
       end
     end
-  end
+  end end
   if count == 0 then
     out.minX, out.minY, out.minZ = -0.5, -0.5, -0.5
     out.maxX, out.maxY, out.maxZ = 0.5, 0.5, 0.5
@@ -2448,19 +2672,19 @@ function Renderer:drawDynamicObjects(pass, model, options)
       if g.setMeshCullMode then g.setMeshCullMode("none") end
       if g.setDepthMode then g.setDepthMode(RenderContract.DYNAMIC_DEPTH_COMPARE, false) end
       if g.setBlendMode then g.setBlendMode("alpha", "alphamultiply") end
-      pcall(self.shader.send, self.shader, "secondaryEnabled", 0)
-      pcall(self.shader.send, self.shader, "textureScroll", {0,0,0,0})
+      put(self.shader, "secondaryEnabled", 0)
+      put(self.shader, "textureScroll", {0,0,0,0})
       sendTextureWrapMode(self.shader, "primaryWrapMode", "clamp", "clamp")
       sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
-      pcall(self.shader.send, self.shader, "boundedUVEnabled",
+      put(self.shader, "boundedUVEnabled",
         self.boundedTextureUV and 1 or 0)
-      pcall(self.shader.send, self.shader, "environmentMix", 0)
-      pcall(self.shader.send, self.shader, "n64CombinerEnabled", 0)
-      pcall(self.shader.send, self.shader, "alphaCutoff", 0.001)
-      pcall(self.shader.send, self.shader, "effectIntensityMode", 1)
+      put(self.shader, "environmentMix", 0)
+      put(self.shader, "n64CombinerEnabled", 0)
+      put(self.shader, "alphaCutoff", 0.001)
+      put(self.shader, "effectIntensityMode", 1)
       -- Dynamic quads carry their final CPU-authored positions.  Clear a
       -- preceding flame primitive's shader billboard before drawing them.
-      pcall(self.shader.send, self.shader, "billboardEnabled", 0)
+      put(self.shader, "billboardEnabled", 0)
       if g.setColor then g.setColor(1,1,1,1) end
       local emitters = effect.emitters
       if type(emitters) ~= "table" or #emitters == 0 then
@@ -2500,9 +2724,9 @@ function Renderer:drawDynamicObjects(pass, model, options)
                 if entry.mesh.setTexture then pcall(entry.mesh.setTexture,entry.mesh,texture) end
                 if texture.setFilter then pcall(texture.setFilter,texture,self.textureFilter,self.textureFilter,self.anisotropy) end
                 if texture.setWrap then pcall(texture.setWrap,texture,"clamp","clamp") end
-                pcall(self.shader.send,self.shader,"primarySize",{tw,th})
-                pcall(self.shader.send,self.shader,"primitiveColor",materialState.primitiveColor)
-                pcall(self.shader.send,self.shader,"environmentColor",materialState.environmentColor)
+                put(self.shader, "primarySize",{tw,th})
+                put(self.shader, "primitiveColor",materialState.primitiveColor)
+                put(self.shader, "environmentColor",materialState.environmentColor)
                 if g.setColor then g.setColor(1,1,1,1) end
                 g.draw(entry.mesh)
               end
@@ -2511,7 +2735,7 @@ function Renderer:drawDynamicObjects(pass, model, options)
         end
       end
       if g.setColor then g.setColor(1,1,1,1) end
-      pcall(self.shader.send, self.shader, "effectIntensityMode", 0)
+      put(self.shader, "effectIntensityMode", 0)
     end
   end
 end
@@ -2530,25 +2754,26 @@ function Renderer:drawScene(pass, model, options)
   local opaqueOnly = pass == "opaque"
   local ok, err = pcall(function()
     g.setShader(self.shader)
+    self:sendBones(self.shader)
     -- LOVE multiplies the mesh's VertexColor (our N64 SHADE input) by its
     -- process-global draw colour. Stadium submits SHADE unchanged; a colour
     -- left behind by the viewer/HUD otherwise replaces the material term in
     -- the arena 01/02/04 Poké Ball combiners.
     if g.setColor then g.setColor(1, 1, 1, 1) end
-    pcall(self.shader.send, self.shader, "mvp", "row", matMul(vp, model))
-    pcall(self.shader.send, self.shader, "modelMatrix", "row", model)
-    pcall(self.shader.send, self.shader, "viewMatrix", "row", options.viewMatrix or identity())
-    pcall(self.shader.send, self.shader, "normalMatrix", "row",
+    put(self.shader, "mvp", "row", matMul(vp, model))
+    put(self.shader, "modelMatrix", "row", model)
+    put(self.shader, "viewMatrix", "row", options.viewMatrix or identity())
+    put(self.shader, "normalMatrix", "row",
       options.normalMatrix or {1,0,0, 0,1,0, 0,0,1})
-    pcall(self.shader.send, self.shader, "lightDir", options.lightDir or self.lightDir)
-    pcall(self.shader.send, self.shader, "ambient", options.ambient or self.ambient)
-    pcall(self.shader.send, self.shader, "diffuse", options.diffuse or self.diffuse)
-    pcall(self.shader.send, self.shader, "secondaryEnabled", 0)
-    pcall(self.shader.send, self.shader, "secondaryMix", 100/255)
-    pcall(self.shader.send, self.shader, "primarySize", {1,1})
-    pcall(self.shader.send, self.shader, "secondarySize", {1,1})
-    pcall(self.shader.send, self.shader, "textureScroll", {0,0,0,0})
-    pcall(self.shader.send, self.shader, "alphaCutoff", 0.01)
+    put(self.shader, "lightDir", options.lightDir or self.lightDir)
+    put(self.shader, "ambient", options.ambient or self.ambient)
+    put(self.shader, "diffuse", options.diffuse or self.diffuse)
+    put(self.shader, "secondaryEnabled", 0)
+    put(self.shader, "secondaryMix", 100/255)
+    put(self.shader, "primarySize", {1,1})
+    put(self.shader, "secondarySize", {1,1})
+    put(self.shader, "textureScroll", {0,0,0,0})
+    put(self.shader, "alphaCutoff", 0.01)
     local tint = options.tint or {1,1,1,1}
     local stageColor = self.handlerState and self.handlerState.stageColor
     if stageColor then
@@ -2559,44 +2784,44 @@ function Renderer:drawScene(pass, model, options)
         (tint[4] or 1) * (stageColor[4] or 1),
       }
     end
-    pcall(self.shader.send, self.shader, "sceneTint", tint)
-    pcall(self.shader.send, self.shader, "flashAmount", options.flashAmount or 0)
+    put(self.shader, "sceneTint", tint)
+    put(self.shader, "flashAmount", options.flashAmount or 0)
     local modelColor=options.nativeModelColor or {0,0,0,0}
-    pcall(self.shader.send,self.shader,"nativeModelColor",
+    put(self.shader, "nativeModelColor",
       {modelColor[1]/255,modelColor[2]/255,modelColor[3]/255,modelColor[4]/255})
-    pcall(self.shader.send, self.shader, "effectIntensityMode", 0)
-    pcall(self.shader.send, self.shader, "n64CoveragePassthrough", 0)
-    pcall(self.shader.send, self.shader, "primaryIntensityAlpha", 0)
-    pcall(self.shader.send, self.shader, "secondaryIntensityAlpha", 0)
-    pcall(self.shader.send, self.shader, "lightingEnabled", 1)
-    pcall(self.shader.send, self.shader, "modernLightingEnabled",
+    put(self.shader, "effectIntensityMode", 0)
+    put(self.shader, "n64CoveragePassthrough", 0)
+    put(self.shader, "primaryIntensityAlpha", 0)
+    put(self.shader, "secondaryIntensityAlpha", 0)
+    put(self.shader, "lightingEnabled", 1)
+    put(self.shader, "modernLightingEnabled",
       modernLighting == true and 1 or 0)
-    pcall(self.shader.send, self.shader, "celShadingEnabled",
+    put(self.shader, "celShadingEnabled",
       not options.sceneWatercolor and self:currentShaderStyle() == "cel" and 1 or 0)
-    pcall(self.shader.send, self.shader, "textureGenEnabled", 0)
-    pcall(self.shader.send, self.shader, "textureCoordinateScale", {1,1})
-    pcall(self.shader.send, self.shader, "textureGenScale", {1,1})
-    pcall(self.shader.send, self.shader, "decalDepthBias", 0)
+    put(self.shader, "textureGenEnabled", 0)
+    put(self.shader, "textureCoordinateScale", {1,1})
+    put(self.shader, "textureGenScale", {1,1})
+    put(self.shader, "decalDepthBias", 0)
     sendTextureWrapMode(self.shader, "primaryWrapMode", "clamp", "clamp")
     sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
-    pcall(self.shader.send, self.shader, "boundedUVEnabled",
+    put(self.shader, "boundedUVEnabled",
       self.boundedTextureUV and 1 or 0)
-    pcall(self.shader.send, self.shader, "smoothTextureFiltering",
+    put(self.shader, "smoothTextureFiltering",
       self.smoothArenaTextures and 1 or 0)
-    pcall(self.shader.send,self.shader,"fireflyEnabled",0)
-    pcall(self.shader.send,self.shader,"localTorchEnabled",0)
+    put(self.shader, "fireflyEnabled",0)
+    put(self.shader, "localTorchEnabled",0)
     -- Scene lighting is extra: a failure in it must not cost the model its
     -- draw (drawScene's failure hides the battler).
     if options.bindTorchLighting then pcall(options.bindTorchLighting, self.shader) end
-    pcall(self.shader.send, self.shader, "sunVP", "row", options.sunVP or identity())
-    pcall(self.shader.send, self.shader, "sunEnabled",
+    put(self.shader, "sunVP", "row", options.sunVP or identity())
+    put(self.shader, "sunEnabled",
       options.sunMap and self.receiveModelSunShadows and 1 or 0)
-    pcall(self.shader.send, self.shader, "prelitShadowEnabled",
+    put(self.shader, "prelitShadowEnabled",
       isArenaModel(self.model) and 1 or 0)
-    if options.sunMap then pcall(self.shader.send,self.shader,"sunMap",options.sunMap) end
-    pcall(self.shader.send,self.shader,"sunDark",options.sunDark or 0.68)
-    pcall(self.shader.send,self.shader,"sunBias",options.sunBias or 0.002)
-    pcall(self.shader.send,self.shader,"sunTexel",options.sunTexel or {1/1024,1/1024})
+    if options.sunMap then put(self.shader, "sunMap",options.sunMap) end
+    put(self.shader, "sunDark",options.sunDark or 0.68)
+    put(self.shader, "sunBias",options.sunBias or 0.002)
+    put(self.shader, "sunTexel",options.sunTexel or {1/1024,1/1024})
     -- Keep ordinary geometry on strict depth comparison so eye decals cannot
     -- leak through nearer beaks or muzzles. Alpha-cutout decal primitives
     -- accept equal depth; explicitly early ROM cutouts can retain Z writes.
@@ -2663,11 +2888,11 @@ function Renderer:drawScene(pass, model, options)
         elseif fxColors then
           color={color[1],color[2],color[3],1}
         end
-        pcall(self.shader.send, self.shader, "effectIntensityMode",
+        put(self.shader, "effectIntensityMode",
           part.prim.effect == "fire" and 2
             or (material and material.intensity and 1 or 0))
-        pcall(self.shader.send, self.shader, "primitiveColor", color)
-        pcall(self.shader.send, self.shader, "lightingEnabled",
+        put(self.shader, "primitiveColor", color)
+        put(self.shader, "lightingEnabled",
           Renderer.surfaceLit(renderState, self.model, material) and 1 or 0)
         if g.setDepthMode then
           local compare, write = RenderContract.depthState(part.prim, not additiveOnly)
@@ -2686,18 +2911,18 @@ function Renderer:drawScene(pass, model, options)
             and part.prim.texAnim >= 0 then
           decalBias = Renderer.PINECO_DECAL_DEPTH_BIAS
         end
-        pcall(self.shader.send,self.shader,"decalDepthBias",
+        put(self.shader, "decalDepthBias",
           (part.prim.decal or part.prim.coplanarLayer) and decalBias or 0)
-        pcall(self.shader.send, self.shader, "environmentColor",
+        put(self.shader, "environmentColor",
           fxColors and fxColors.secondaryColor and {
             fxColors.secondaryColor[1]/255,fxColors.secondaryColor[2]/255,
             fxColors.secondaryColor[3]/255,fxColors.secondaryColor[4]/255}
             or (material and material.environmentColor or {1,1,1,1}))
         local n64Combiner = sendN64Combiner(self.shader, material)
-        pcall(self.shader.send, self.shader, "n64CoveragePassthrough",
+        put(self.shader, "n64CoveragePassthrough",
           Renderer.arenaCombinerCoveragePassthrough(
             self.model, part.prim, material) and 1 or 0)
-        pcall(self.shader.send, self.shader, "environmentMix",
+        put(self.shader, "environmentMix",
           not n64Combiner and material and material.combine and
           (material.combine[1] ~= 0 or material.combine[2] ~= 0) and 1 or 0)
         local sets = self.handlerState and self.handlerState.textureSetBySite
@@ -2708,9 +2933,9 @@ function Renderer:drawScene(pass, model, options)
         local textureIndex = self:currentTexture(part.prim)
         local primaryIntensity, secondaryIntensity =
           Renderer.phase5IntensityAlpha(material, set, self.model, textureIndex)
-        pcall(self.shader.send, self.shader, "primaryIntensityAlpha",
+        put(self.shader, "primaryIntensityAlpha",
           primaryIntensity and 1 or 0)
-        pcall(self.shader.send, self.shader, "secondaryIntensityAlpha",
+        put(self.shader, "secondaryIntensityAlpha",
           secondaryIntensity and 1 or 0)
         local primaryOwned = battleState~=nil or (set and self:callbackOwnsTexture(part.prim) or false)
         local wrapS, wrapT = Renderer.callbackPrimaryWrap(part.prim, material,
@@ -2722,7 +2947,7 @@ function Renderer:drawScene(pass, model, options)
             self.model, part.prim, textureIndex,
             set.samplers and set.samplers[1])
         end
-        pcall(self.shader.send, self.shader, "textureCoordinateScale",
+        put(self.shader, "textureCoordinateScale",
           {uvScaleS, uvScaleT})
         local secondaryScaleS, secondaryScaleT = 1, 1
         if set and set[2] then
@@ -2730,7 +2955,7 @@ function Renderer:drawScene(pass, model, options)
             self.model, part.prim, set[2],
             set.samplers and set.samplers[2])
         end
-        pcall(self.shader.send, self.shader, "secondaryCoordinateScale",
+        put(self.shader, "secondaryCoordinateScale",
           {secondaryScaleS, secondaryScaleT})
         local secondary = set and Pack.image(self.model, set[2]) or nil
         if secondary then
@@ -2745,27 +2970,27 @@ function Renderer:drawScene(pass, model, options)
             pcall(secondary.setWrap, secondary, physicalTextureWrap(secondaryWrapS),
               physicalTextureWrap(secondaryWrapT))
           end
-          pcall(self.shader.send, self.shader, "secondaryTexture", secondary)
+          put(self.shader, "secondaryTexture", secondary)
           local sw, sh = imageDimensions(secondary,self.model.textures[set[2]])
-          pcall(self.shader.send, self.shader, "secondarySize", {sw,sh})
-          pcall(self.shader.send, self.shader, "secondaryMix", set.mix or 100/255)
+          put(self.shader, "secondarySize", {sw,sh})
+          put(self.shader, "secondaryMix", set.mix or 100/255)
           local a, b = Renderer.callbackTextureScroll(set, primaryOwned)
           local aS, aT = foldedTextureScroll(a, wrapS, wrapT,
             self.boundedTextureUV)
           local bS, bT = foldedTextureScroll(b, secondaryWrapS, secondaryWrapT,
             self.boundedTextureUV)
-          pcall(self.shader.send, self.shader, "textureScroll", {
+          put(self.shader, "textureScroll", {
             aS, aT, bS, bT})
-          pcall(self.shader.send, self.shader, "secondaryEnabled", 1)
+          put(self.shader, "secondaryEnabled", 1)
         else
-          pcall(self.shader.send, self.shader, "secondaryEnabled", 0)
+          put(self.shader, "secondaryEnabled", 0)
           sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
           local scroll=set and set.scroll and set.scroll[1]
           local s,t=foldedTextureScroll(scroll,wrapS,wrapT,self.boundedTextureUV)
-          pcall(self.shader.send, self.shader, "textureScroll", {s,t,0,0})
+          put(self.shader, "textureScroll", {s,t,0,0})
         end
         local arenaAlphaMode = part.prim.arenaAlphaMode
-        pcall(self.shader.send, self.shader, "alphaCutoff",
+        put(self.shader, "alphaCutoff",
           additive and 0.001
             or (fxMode and fxMode.blend == "cutout"
               and BattleFxRenderMode.CUTOUT_ALPHA - 0.5 / 255)
@@ -2780,11 +3005,11 @@ function Renderer:drawScene(pass, model, options)
           end
           local tw, th = imageDimensions(texture,
             self.model.textures[self:currentTexture(part.prim)])
-          pcall(self.shader.send, self.shader, "primarySize", {tw,th})
+          put(self.shader, "primarySize", {tw,th})
           local gs, gt = Sampler.textureGenScale(part.prim.sampler,
             part.prim.textureScale, tw, th)
-          pcall(self.shader.send, self.shader, "textureGenScale", {gs,gt})
-          pcall(self.shader.send, self.shader, "textureGenEnabled",
+          put(self.shader, "textureGenScale", {gs,gt})
+          put(self.shader, "textureGenEnabled",
             renderState.textureGenEnabled and 1 or 0)
           if part.mesh.setTexture then pcall(part.mesh.setTexture, part.mesh, texture) end
         end
@@ -2806,11 +3031,12 @@ function Renderer:drawShadowMap(model,lightVP)
   if not (g and self.shadowShader and model and lightVP) then return false,"shadow shader unavailable" end
   local ok,err=pcall(function()
     g.setShader(self.shadowShader)
+    self:sendBones(self.shadowShader)
     if g.setMeshCullMode then g.setMeshCullMode("none") end
     if g.setDepthMode then g.setDepthMode(RenderContract.SHADOW_DEPTH_COMPARE,true) end
     if g.setBlendMode then g.setBlendMode("replace","premultiplied") end
-    pcall(self.shadowShader.send,self.shadowShader,"lightVP","row",lightVP)
-    pcall(self.shadowShader.send,self.shadowShader,"modelMatrix","row",model)
+    put(self.shadowShader, "lightVP","row",lightVP)
+    put(self.shadowShader, "modelMatrix","row",model)
     for _,part in ipairs(self.parts) do
       local renderState=Renderer.primitiveRenderState(self.model,part.prim)
       if part.mesh and not part.prim.additive and renderState.castsShadow then
@@ -2862,7 +3088,7 @@ function Renderer:renderToCanvas(width, height, options)
     g.clear(0, 0, 0, 0, true, true)
     -- Match the scene renderer's per-primitive body/decal depth contract.
     if g.setDepthMode then g.setDepthMode(RenderContract.MODEL_DEPTH_COMPARE, true) end
-    if self.shader then g.setShader(self.shader) end
+    if self.shader then g.setShader(self.shader); self:sendBones(self.shader) end
     -- renderToCanvas shares LOVE's global colour state with callers too.
     -- Keep authored vertex SHADE independent from preceding UI rendering.
     if g.setColor then g.setColor(1, 1, 1, 1) end
@@ -2877,44 +3103,44 @@ function Renderer:renderToCanvas(width, height, options)
       camera.scale, bounds.cx, bounds.cy, bounds.cz, self.flipY)
     local mvp = matMul(proj, matMul(view, mm))
     if self.shader then
-      pcall(self.shader.send, self.shader, "mvp", "row", mvp)
-      pcall(self.shader.send, self.shader, "modelMatrix", "row", mm)
-      pcall(self.shader.send, self.shader, "viewMatrix", "row", view)
-      pcall(self.shader.send, self.shader, "normalMatrix", "row", normalMatrix(options.yaw or self.yaw, options.pitch or self.pitch, self.flipY))
-      pcall(self.shader.send, self.shader, "lightDir", self.lightDir)
-      pcall(self.shader.send, self.shader, "ambient", self.ambient)
-      pcall(self.shader.send, self.shader, "diffuse", self.diffuse)
-      pcall(self.shader.send, self.shader, "secondaryEnabled", 0)
-      pcall(self.shader.send, self.shader, "secondaryMix", 100 / 255)
-      pcall(self.shader.send, self.shader, "primarySize", {1,1})
-      pcall(self.shader.send, self.shader, "secondarySize", {1,1})
-      pcall(self.shader.send, self.shader, "textureScroll", { 0, 0, 0, 0 })
-      pcall(self.shader.send, self.shader, "alphaCutoff", 0.001)
-      pcall(self.shader.send, self.shader, "sceneTint", {1,1,1,1})
-      pcall(self.shader.send, self.shader, "fireflyEnabled", 0)
-      pcall(self.shader.send, self.shader, "localTorchEnabled", 0)
-      pcall(self.shader.send, self.shader, "flashAmount", 0)
-      pcall(self.shader.send, self.shader, "nativeModelColor", {0,0,0,0})
-      pcall(self.shader.send, self.shader, "effectIntensityMode", 0)
-      pcall(self.shader.send, self.shader, "n64CoveragePassthrough", 0)
-      pcall(self.shader.send, self.shader, "primaryIntensityAlpha", 0)
-      pcall(self.shader.send, self.shader, "secondaryIntensityAlpha", 0)
-      pcall(self.shader.send, self.shader, "lightingEnabled", 1)
-      pcall(self.shader.send, self.shader, "sunEnabled", 0)
-      pcall(self.shader.send, self.shader, "prelitShadowEnabled", 0)
-      pcall(self.shader.send, self.shader, "modernLightingEnabled",
+      put(self.shader, "mvp", "row", mvp)
+      put(self.shader, "modelMatrix", "row", mm)
+      put(self.shader, "viewMatrix", "row", view)
+      put(self.shader, "normalMatrix", "row", normalMatrix(options.yaw or self.yaw, options.pitch or self.pitch, self.flipY))
+      put(self.shader, "lightDir", self.lightDir)
+      put(self.shader, "ambient", self.ambient)
+      put(self.shader, "diffuse", self.diffuse)
+      put(self.shader, "secondaryEnabled", 0)
+      put(self.shader, "secondaryMix", 100 / 255)
+      put(self.shader, "primarySize", {1,1})
+      put(self.shader, "secondarySize", {1,1})
+      put(self.shader, "textureScroll", { 0, 0, 0, 0 })
+      put(self.shader, "alphaCutoff", 0.001)
+      put(self.shader, "sceneTint", {1,1,1,1})
+      put(self.shader, "fireflyEnabled", 0)
+      put(self.shader, "localTorchEnabled", 0)
+      put(self.shader, "flashAmount", 0)
+      put(self.shader, "nativeModelColor", {0,0,0,0})
+      put(self.shader, "effectIntensityMode", 0)
+      put(self.shader, "n64CoveragePassthrough", 0)
+      put(self.shader, "primaryIntensityAlpha", 0)
+      put(self.shader, "secondaryIntensityAlpha", 0)
+      put(self.shader, "lightingEnabled", 1)
+      put(self.shader, "sunEnabled", 0)
+      put(self.shader, "prelitShadowEnabled", 0)
+      put(self.shader, "modernLightingEnabled",
         modernLighting == true and 1 or 0)
-      pcall(self.shader.send, self.shader, "celShadingEnabled",
+      put(self.shader, "celShadingEnabled",
         self:currentShaderStyle() == "cel" and 1 or 0)
-      pcall(self.shader.send, self.shader, "textureGenEnabled", 0)
-      pcall(self.shader.send, self.shader, "textureCoordinateScale", {1,1})
-      pcall(self.shader.send, self.shader, "textureGenScale", {1,1})
-      pcall(self.shader.send, self.shader, "decalDepthBias", 0)
+      put(self.shader, "textureGenEnabled", 0)
+      put(self.shader, "textureCoordinateScale", {1,1})
+      put(self.shader, "textureGenScale", {1,1})
+      put(self.shader, "decalDepthBias", 0)
       sendTextureWrapMode(self.shader, "primaryWrapMode", "clamp", "clamp")
       sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
-      pcall(self.shader.send, self.shader, "boundedUVEnabled",
+      put(self.shader, "boundedUVEnabled",
         self.boundedTextureUV and 1 or 0)
-      pcall(self.shader.send, self.shader, "smoothTextureFiltering",
+      put(self.shader, "smoothTextureFiltering",
         self.smoothArenaTextures and 1 or 0)
     end
 
@@ -2971,29 +3197,29 @@ function Renderer:renderToCanvas(width, height, options)
                 and part.prim.texAnim >= 0 then
               decalBias = Renderer.PINECO_DECAL_DEPTH_BIAS
             end
-            pcall(self.shader.send,self.shader,"decalDepthBias",
+            put(self.shader, "decalDepthBias",
               (part.prim.decal or part.prim.coplanarLayer) and decalBias or 0)
           end
           if self.shader then
-            pcall(self.shader.send, self.shader, "effectIntensityMode",
+            put(self.shader, "effectIntensityMode",
               part.prim.effect == "fire" and 2
                 or (material and material.intensity and 1 or 0))
-            pcall(self.shader.send, self.shader, "primitiveColor",
+            put(self.shader, "primitiveColor",
               primitiveColor)
-            pcall(self.shader.send, self.shader, "environmentColor",
+            put(self.shader, "environmentColor",
               material and material.environmentColor or { 1, 1, 1, 1 })
             local n64Combiner=sendN64Combiner(self.shader,material)
-            pcall(self.shader.send,self.shader,"n64CoveragePassthrough",
+            put(self.shader, "n64CoveragePassthrough",
               Renderer.arenaCombinerCoveragePassthrough(
                 self.model,part.prim,material) and 1 or 0)
-            pcall(self.shader.send, self.shader, "environmentMix",
+            put(self.shader, "environmentMix",
               not n64Combiner and material and material.combine
                 and (material.combine[1] ~= 0 or material.combine[2] ~= 0) and 1 or 0)
             local primaryIntensity,secondaryIntensity=
               Renderer.phase5IntensityAlpha(material,set,model,textureIndex)
-            pcall(self.shader.send,self.shader,"primaryIntensityAlpha",
+            put(self.shader, "primaryIntensityAlpha",
               primaryIntensity and 1 or 0)
-            pcall(self.shader.send,self.shader,"secondaryIntensityAlpha",
+            put(self.shader, "secondaryIntensityAlpha",
               secondaryIntensity and 1 or 0)
             sendTextureWrapMode(self.shader,"primaryWrapMode",wrapS,wrapT)
             local uvScaleS,uvScaleT=1,1
@@ -3002,7 +3228,7 @@ function Renderer:renderToCanvas(width, height, options)
                 model,part.prim,textureIndex,
                 set.samplers and set.samplers[1])
             end
-            pcall(self.shader.send,self.shader,"textureCoordinateScale",
+            put(self.shader, "textureCoordinateScale",
               {uvScaleS,uvScaleT})
             local secondaryScaleS,secondaryScaleT=1,1
             if set and set[2] then
@@ -3010,7 +3236,7 @@ function Renderer:renderToCanvas(width, height, options)
                 model,part.prim,set[2],
                 set.samplers and set.samplers[2])
             end
-            pcall(self.shader.send,self.shader,"secondaryCoordinateScale",
+            put(self.shader, "secondaryCoordinateScale",
               {secondaryScaleS,secondaryScaleT})
             local secondary = set and Pack.image(model, set[2]) or nil
             if secondary then
@@ -3022,26 +3248,26 @@ function Renderer:renderToCanvas(width, height, options)
                 pcall(secondary.setWrap, secondary, physicalTextureWrap(secondaryWrapS),
                   physicalTextureWrap(secondaryWrapT))
               end
-              pcall(self.shader.send, self.shader, "secondaryTexture", secondary)
+              put(self.shader, "secondaryTexture", secondary)
               local sw,sh=imageDimensions(secondary,model.textures[set[2]])
-              pcall(self.shader.send, self.shader, "secondarySize", {sw,sh})
-              pcall(self.shader.send, self.shader, "secondaryMix", set.mix or (100 / 255))
+              put(self.shader, "secondarySize", {sw,sh})
+              put(self.shader, "secondaryMix", set.mix or (100 / 255))
               local a,b=Renderer.callbackTextureScroll(set,primaryOwned)
               local aS,aT=foldedTextureScroll(a,wrapS,wrapT,
                 self.boundedTextureUV)
               local bS,bT=foldedTextureScroll(b,secondaryWrapS,secondaryWrapT,
                 self.boundedTextureUV)
-              pcall(self.shader.send, self.shader, "textureScroll", {
+              put(self.shader, "textureScroll", {
                 aS,aT,bS,bT,
               })
-              pcall(self.shader.send, self.shader, "secondaryEnabled", 1)
+              put(self.shader, "secondaryEnabled", 1)
             else
-              pcall(self.shader.send, self.shader, "secondaryEnabled", 0)
+              put(self.shader, "secondaryEnabled", 0)
               sendTextureWrapMode(self.shader,"secondaryWrapMode","clamp","clamp")
-              pcall(self.shader.send, self.shader, "textureScroll", { 0, 0, 0, 0 })
+              put(self.shader, "textureScroll", { 0, 0, 0, 0 })
             end
             local arenaAlphaMode = part.prim.arenaAlphaMode
-            pcall(self.shader.send, self.shader, "alphaCutoff",
+            put(self.shader, "alphaCutoff",
               additive and 0.001 or arenaAlphaMode == "cutout" and 0.05
                 or (arenaAlphaMode == "blend" and 0.001 or 0.01))
           end
@@ -3051,11 +3277,11 @@ function Renderer:renderToCanvas(width, height, options)
           if texture then
             local tw,th=imageDimensions(texture,
               model.textures[self:currentTexture(part.prim)])
-            pcall(self.shader.send, self.shader, "primarySize", {tw,th})
+            put(self.shader, "primarySize", {tw,th})
             local gs,gt=Sampler.textureGenScale(part.prim.sampler,
               part.prim.textureScale,tw,th)
-            pcall(self.shader.send,self.shader,"textureGenScale",{gs,gt})
-            pcall(self.shader.send,self.shader,"textureGenEnabled",
+            put(self.shader, "textureGenScale",{gs,gt})
+            put(self.shader, "textureGenEnabled",
               renderState.textureGenEnabled and 1 or 0)
           end
           if texture and texture.setWrap then

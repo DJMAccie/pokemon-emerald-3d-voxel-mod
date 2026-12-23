@@ -147,7 +147,7 @@ end
 function M.bake(bytes,clip,lean,shiny)
  local model=assert(Pack.parse(bytes))
  Shiny.recolour(model,shiny)
- local r=assert(Renderer.new(model,{anchorTravel=true}))
+ local r=assert(Renderer.new(model,{anchorTravel=true,pointsOnly=true}))
  local list,time=frames(model,clip)
  if clip and clip.anim then r.animIndex=clip.anim end
  r:updatePose(true)
