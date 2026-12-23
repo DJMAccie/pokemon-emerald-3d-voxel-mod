@@ -434,7 +434,7 @@ end
 M.PIT_CELLS=4
 function M.fillPits(cells)
  local rock={}
- for _,c in pairs(cells)do if c.blocks and c.hmap and c.layer~=15 then rock[#rock+1]=c end end
+ for _,c in pairs(cells)do if c.blocks and c.hmap and c.layer~=15 and not (c.arrow and c.arrow.exact) then rock[#rock+1]=c end end
  table.sort(rock,function(a,b)if a.base~=b.base then return a.base<b.base end;if a.cy~=b.cy then return a.cy<b.cy end;return a.cx<b.cx end)
  for _,c in ipairs(rock)do
   local pit,inPit,i={c},{[c]=true},1
@@ -468,8 +468,9 @@ function M.arrowRamps(cells,regions)
      elseif a and c.blocks and c.layer~=15 then
       local lo,hi=a.lo*px+off,a.hi*px+off
       local q
-      local ap=HIGH[a.dir] and roundEnd(p,lx,ly,a)
-      if ap then q={lo,lo,lo,lo};q[ap]=hi;q.cone={apex=ap,D=hi-lo}
+      local ap=HIGH[a.dir] and not a.exact and roundEnd(p,lx,ly,a)
+      if a.corners then q={};for i=1,4 do q[i]=a.corners[i]*px+off end
+      elseif ap then q={lo,lo,lo,lo};q[ap]=hi;q.cone={apex=ap,D=hi-lo}
       elseif HIGH[a.dir] then q={lo,lo,lo,lo};for _,i in ipairs(HIGH[a.dir])do q[i]=hi end
       elseif a.inner then local o=(APEX[a.dir]+1)%4+1;q={hi,hi,hi,hi};q[o]=lo;q.cone={apex=o,D=hi-lo,inv=true}
       else local ap=APEX[a.dir];q={lo,lo,lo,lo};q[ap]=hi;q.cone={apex=ap,D=hi-lo} end
@@ -1375,9 +1376,12 @@ local function cliffArt(c)
  -- Rock wall with an end of the bike rail over it: the bar is a model (Gen3Scene), the rock is plain.
  if c.pair=='general__lilycove' and (m==0x312 or m==0x314 or m==0x320 or m==0x322) then return 0x071,0x0A9,0x07C end
 end
-local SEABED={[0x220]=true,[0x221]=true,[0x222]=true,[0x223]=true,[0x229]=true,[0x230]=true,[0x231]=true,[0x238]=true,[0x239]=true,
- [0x260]=true,[0x261]=true,[0x27C]=true,[0x27D]=true,[0x27E]=true,[0x284]=true,[0x285]=true,[0x286]=true,[0x28D]=true,[0x28E]=true}
-for m=0x206,0x21F do if m~=0x213 and m~=0x216 then SEABED[m]=true end end
+-- The seabed gets darker with its depth: three kinds of rock, each with its own top and wall.
+local function seabed(m)
+ if m>=0x24A and m<=0x25F or m>=0x2CA and m<=0x2DF then return 0x253,0x25B end
+ if m>=0x232 and m<=0x249 and m~=0x238 and m~=0x239 or m>=0x262 and m<=0x264 or m>=0x26A and m<=0x26C or m>=0x2B2 and m<=0x2C9 then return 0x23B,0x243 end
+ return 0x213,0x21E
+end
 local function flipUV(uv)return {uv[2],uv[1],uv[4],uv[3]} end
 -- Every other plain cave wall is mirrored, against repetition. Not on the seabed: its rock has a dark right column, two of them would stand side by side.
 local function mirrorFace(c,fuv)
@@ -1386,11 +1390,11 @@ local function mirrorFace(c,fuv)
  return fuv
 end
 local function coastalUV(c,cells,uvFor,lid,faceUV,fm)
- -- Every seabed ledge is pale sand on top and ribbed rock on its sides. Its rim tiles carry the end triangle of
+ -- Every seabed ledge is plain sand on top and ribbed rock on its sides. Its rim tiles carry the end triangle of
  -- a terrace, a band of rock or a diagonal of the trench, which must not repeat on the flat top.
- if c.pair=='general__underwater' and c.shape.kind=='caveWall' and SEABED[c.mid] and not c.doorArch then
-  local wall=uvFor(c.ts,0x21E) or faceUV
-  return c.ramp and c.ramp.slope and wall or uvFor(c.ts,0x213) or lid,wall
+ if c.pair=='general__underwater' and c.shape.kind=='caveWall' and not c.doorArch then
+  local top,wall=seabed(c.mid);wall=uvFor(c.ts,wall) or faceUV
+  return c.ramp and wall or uvFor(c.ts,top) or lid,wall
  end
  -- Seafloor Cavern shares its tileset with the town. Its dark side rocks resemble openings.
  if c.pair=='general__pacifidlog' and not c.doorArch then
@@ -1803,13 +1807,14 @@ function M.seaCorners(c,cells,uvFor,quad,b)
   local n,m=cells[key(c.cx+sx,c.cy)],cells[key(c.cx,c.cy+sz)]
   local bank=c.secondary=='cave' and (n and CAVE_RIM[n.mid] or m and CAVE_RIM[m.mid])
   local pond=c.primary=='general' and (n and POND_RIM[n.mid] or m and POND_RIM[m.mid])
-  local t=uvFor(c.ts,bank and 0x201 or pond and 0x0A9 or c.roundShallow and c.roundShallow[k] and 0x19E or 0x170)
+  local bed=c.pair=='general__underwater' and (n and n.shape and n.shape.kind=='water' and n.mid or m and m.shape and m.shape.kind=='water' and m.mid) -- the dark seabed, not a sea
+  local t=uvFor(c.ts,bed or bank and 0x201 or pond and 0x0A9 or c.roundShallow and c.roundShallow[k] and 0x19E or 0x170)
   if t then
    local dx,dz=sx>0 and 8 or 0,sz>0 and 8 or 0
    local function at(i,j)return {x+dx+i,h+.05,z+dz+j} end
    local function tex(i,j)return {t[1][1]+(dx+i)*(t[2][1]-t[1][1])/16,t[1][2]+(dz+j)*(t[3][2]-t[1][2])/16} end
    local p,q={at(0,0),at(8,0),at(8,8),at(0,8)},{tex(0,0),tex(8,0),tex(8,8),tex(0,8)}
-   if bank or pond then quad(b.v,b.i,p,q) else quad(b.wv,b.wi,p,q) end
+   if bank or pond or bed then quad(b.v,b.i,p,q) else quad(b.wv,b.wi,p,q) end
   end
  end
 end

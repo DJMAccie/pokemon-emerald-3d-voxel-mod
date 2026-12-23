@@ -344,6 +344,8 @@ end
 M.NEAR=14
 M.RISE_TARGET=4 -- overworld: the camera rises until it sees this point of the player (units over the feet)
 M.RISE_CAP=200 -- overworld: the eye never climbs higher than this over the ground
+M.RISE_CAP_PIT=280 -- under water: right behind the south rim of a deep pit only a steep look shows the swimmer
+M.PIT_EYE=130 -- under water: the eye stays this close over the feet and shortens its arm for a steeper look
 M.RISE_UP=240 -- overworld: the fastest the camera rises or comes down (units per second)
 M.TILT_SPEED=math.rad(72) -- cave levels 2-5: the fastest the tilt changes
 -- A test shot shows where the camera ends up: the next frame takes the rise and the arm at once.
@@ -712,6 +714,7 @@ local function build(req,cache,previous)
   V.require('Gen3Horizon').prepare(cache,regions,req.world or Map.world);Budget.check()
  end
  -- PLATEAU RULE: on hand-drawn maps Gen3Blocks builds the rock; hill/rock/mass builders skip it.
+ V.require('Gen3Cave').seabed(def,cells)
  M.blocksCount=V.require('Gen3Blocks').prepare(cells,regions,def);Budget.check()
  -- The still water 0x0A1 that runs on past the map edge is one sheet with the sea outside, also where the drawing gives it the height of the rock beside it.
  do
@@ -963,6 +966,7 @@ local function build(req,cache,previous)
    c.jumpSlope=true;c.slope={0,0,foot,foot};f.slope=c.slope
   end
  end
+ V.require('Gen3Cave').swim(def,cells)
  mark('mass')
  V.require('Gen3Blocks').restoreHeights(cells);Budget.check()
  Reef.settle(cells);Budget.check()
@@ -3108,6 +3112,8 @@ function M.draw(game,vw,vh,cam)
   local walking=dist>0 and not cam.battle and not cam.replay and (not flying or mounting)
   local tz=mounting and cz or cz-camBack+8 -- the player's feet
   local rise=0
+  local pit=tonumber(def.mapType)==5
+  local cap=pit and M.RISE_CAP_PIT or M.RISE_CAP
   local focusDistance=cam.level==6 and 24 or 70
   local fy=ey-focusDistance*math.tan(cam.pitch)
   -- A raised eye or a shorter arm tilts down so the player's feet keep the screen height the normal
@@ -3123,11 +3129,17 @@ function M.draw(game,vw,vh,cam)
    if walking then
     -- A roof, wall or crown between the lens and the player: the camera rises and looks down more
     -- steeply until it sees over it (no cut-outs). Only a top the capped eye cannot clear pulls the arm in.
-    local need=Clear.rise(cache.solid,cx-dx*dist,cz-dz*dist,cx,ground+M.RISE_TARGET,tz,ey,ground+M.RISE_CAP)
-    need=Legends.eyeHeight(cx-dx*dist,cz-dz*dist,cx,ground+18,tz,need,ground+M.RISE_CAP)
+    local need=Clear.rise(cache.solid,cx-dx*dist,cz-dz*dist,cx,ground+M.RISE_TARGET,tz,ey,ground+cap)
+    need=Legends.eyeHeight(cx-dx*dist,cz-dz*dist,cx,ground+18,tz,need,ground+cap)
     if aheadX~=0 or aheadZ~=0 then
      local ax,az=cx+aheadX,tz+aheadZ
-     need=math.max(need,Clear.rise(cache.solid,ax-dx*dist,cz+aheadZ-dz*dist,ax,ground+M.RISE_TARGET,az,ey,ground+M.RISE_CAP))
+     need=math.max(need,Clear.rise(cache.solid,ax-dx*dist,cz+aheadZ-dz*dist,ax,ground+M.RISE_TARGET,az,ey,ground+cap))
+    end
+    -- Over the high rim of a pit the lens comes closer at the same steep look, not up and away.
+    local far=need-ground
+    if pit and far>M.PIT_EYE then
+     local near=math.max(.45,M.PIT_EYE/far)
+     dist,need=dist*near,ground+far*near
     end
     M.camNeed=need-ey
     rise=Clear.glide(camRise,need-ey,love.timer.getDelta(),cut,M.RISE_UP)
@@ -3149,12 +3161,15 @@ function M.draw(game,vw,vh,cam)
    R.camera={eye={cx-dx*dist,ground+height,cz-dz*dist},focus={cx+dx*look,ground+lookY,cz+dz*look},fov=math.rad(cam.fov or bc.fov)}
   end
  else
-  if indoor and tonumber(def.mapType)==4 and cache.solid and not(flying or cam.battle or cam.replay)then
+  -- a cave, or a pit in the seabed: its south rim stands between the lens and the swimmer
+  local pit=tonumber(def.mapType)==5
+  if (pit or indoor and tonumber(def.mapType)==4) and cache.solid and not(flying or cam.battle or cam.replay)then
    local feet=M.groundAt(cx,cz+8-.001,Player.elevation)
-   local want=Clear.tilt(cache.solid,cx,cz,feet,S.angle,math.rad(25),200)
+   local least=math.rad(pit and 18 or 25)
+   local want=Clear.tilt(cache.solid,cx,cz,feet,S.angle,least,200)
    if aheadX~=0 or aheadZ~=0 then
     local ax,az=cx+aheadX,cz+aheadZ
-    want=math.min(want,Clear.tilt(cache.solid,ax,az,M.groundAt(ax,az+8-.001,Player.elevation),S.angle,math.rad(25),200))
+    want=math.min(want,Clear.tilt(cache.solid,ax,az,M.groundAt(ax,az+8-.001,Player.elevation),S.angle,least,200))
    end
    S.angle=S.angle-Clear.glide(camTilt,S.angle-want,love.timer.getDelta(),cut,M.TILT_SPEED)
   end

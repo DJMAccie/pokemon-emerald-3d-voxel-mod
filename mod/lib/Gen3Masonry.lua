@@ -85,7 +85,7 @@ local WIDE={art={{0x265,0x266,0x267},{0x26D,0x26E,0x26F}},w=3,L=9,R=38,T=12,cut=
 local SMALL={art={{0x226},{0x22E}},w=1,L=1,R=15,T=11,cut={{1,12},{1,12}}}
 local FOOT={[0x26E]=WIDE,[0x22E]=SMALL}
 local ROCKTOP,ROCKSIDE=0x213,0x21E
-local HIGH,CUT=24,8 -- px high; the first art rows (rock above the opening) are left out
+local HIGH,CUT=32,0 -- px high: the two rock rows of the picture, so the top meets the terrace behind it; CUT: art rows left out
 function M.mouths(cells)
  local list
  for _,c in pairs(cells)do if c.pair==SEA and FOOT[c.mid] then list=list or {};list[#list+1]=c end end

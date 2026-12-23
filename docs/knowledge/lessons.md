@@ -426,3 +426,7 @@ Fix: lib/shiny.lua: pairs of colours from front and front_shiny; find the colour
 ### L-137 A flat floor tile has one height on the whole map
 Cause: A cave floor tile (0x228) had ramps and heights 0 to 1.5 in the solved heightmaps, so the flat floor showed a dark staircase
 Fix: One floor metatile = one height: list the cells of that metatile per map (tools/gridscan.py maps), set them all to flat 0; do not patch single cells
+
+### L-138 Underwater maps are pits: exact corners from the tile art
+Cause: The pins only read the south rims (0x20x-0x22x) of the seabed as edges, so the pits of the dive maps came out as raised rims
+Fix: Under water the north rims (0x21E/0x284 bands) and the dark tile families are edges too: every darker family lies one or more courses lower. The 12 maps are exact: q tokens with four corners, no repairs (Gen3PinData). In STEPS mode c.ramp is nil: use c.arrow and c.base

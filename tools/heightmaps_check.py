@@ -41,6 +41,9 @@ def check():
                             assert all(isinstance(v,(int,float)) and math.isfinite(v)for v in r[:2])and r[0]<r[1],(x,y,'edges')
                             assert abs(h-(r[0]+r[1])/2)<.001,(x,y,'centre disagrees with edges')
                             if t!='waterfall' and r[1]-r[0]>2:issues.append({'kind':'steep-ramp','x':x,'y':y,'edges':r})
+                            c=d.get('corners',{}).get('%d,%d'%(x,y))
+                            assert not c or len(c)==4 and [min(c),max(c)]==r[:2],(x,y,'corners disagree with edges')
+                            assert not d.get('exact') or c or len(r[2])==1,(x,y,'diagonal without corners')
                         else: assert r is None,(x,y,'ramp on flat ground')
             if d.get('generator') and m['pair'].startswith('general__'):
                 plain={1,2,0x1c,0x11c}
@@ -68,7 +71,7 @@ def check():
             d=json.loads((SRC/(name+'.json')).read_text())
             if not(d['width']<=m['w']<=d['width']+1 and d['height']<=m['h']<=d['height']+1):errors.append('Alias size '+m['id'])
     baked=(ROOT/'mod/data/gen3_heightmaps.lua').read_text()
-    for name,W,H,cells in re.findall(r'(EM_[A-Z0-9_]+)=\{(\d+),(\d+),\[\[\n(.*?)\]\]\}',baked,re.S):
+    for name,W,H,cells in re.findall(r'(EM_[A-Z0-9_]+)=\{(\d+),(\d+),\[\[\n(.*?)\]\](?:,exact=true)?\}',baked,re.S):
         if len(cells.split())!=int(W)*int(H): errors.append('Baked token count '+name)
     result={'maps':len(report),'aliases':len(aliases),'required_terrain_maps':len(required),'tiles':total,'errors':errors,'maps_detail':report}
     (SRC/'_audit.json').write_text(json.dumps(result,indent=2)+'\n')

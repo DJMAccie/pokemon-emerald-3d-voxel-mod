@@ -29,6 +29,10 @@ assert(P2.MAPS.EM_ROUTE101.objects['1:0'],'prop ground became terrain')
 assert(P2.MAPS.EM_ROUTE101.arrows['2:0'].stairs,'stairs lost their type')
 assert(P2.MAPS.EM_ROUTE101.waterfalls['0:1'].hi==8)
 assert(P2.MAPS.EM_ROUTE102==nil,'missing drawing should use generic terrain')
+-- a map whose tiles give every corner (under water): the corners are used as they stand
+local _,PX=loader({SEA={2,1,'1 qS1,1,2,1',exact=true}})
+local slope=PX.MAPS.SEA.arrows['1:0']
+assert(slope.exact and slope.corners[3]==2 and slope.lo==1 and slope.hi==2,'exact corners lost')
 local badV,badP=loader({BAD={2,1,'0'}})
 assert(not pcall(function()return badP.MAPS.BAD end),'truncated map accepted')
 local badV2,badP2=loader({BAD={1,1,'garbage'}})

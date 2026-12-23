@@ -260,7 +260,6 @@ function M.rock(c,emit,uvFor)
   end
  end
 end
-M.UNDERWATER_FILL={[0x213]=true}
 local function underwater(def)
  return tonumber(def and def.mapType)==5 and tostring(def.id or ''):find('^EM_UNDERWATER') and true or false
 end
@@ -293,7 +292,7 @@ function M.dropFloor(c)
  if t and t[c.mid] then return t[c.mid] end
  if s.kind=='rock' and (s.stoneMask or s.floorTile) and not s.wet and not s.seaRock and type(s.ground)=='number' then return s.ground end
 end
-M.UNDERWATER_MAXH=16
+M.UNDERWATER_MAXH=18
 local baseMaxh
 -- A dark cave before Flash: a soft pool of light round the player, black beyond it. Flash widens the pool while it plays.
 function M.lantern(cx,cz)
@@ -310,6 +309,39 @@ function M.air(cells)
 end
 -- Iterator like next, without the air.
 function M.solid(t,k)local c;repeat k,c=next(t,k)until not (c and c.air);return k,c end
+-- The seabed is a floor with pits: rock is where the height map slopes (also where the cartridge lets you swim over it),
+-- the rest is flat ground. Before the blocks are made (Gen3Blocks.prepare) and again when the cave is settled.
+function M.seabed(def,cells)
+ if not underwater(def) then return end
+ for _,c in pairs(cells)do
+  local k=c.shape and c.shape.kind
+  if (k=='caveWall' or k=='cliff' or k=='flat') and c.floor and not (c.prop or c.stairs or c.object or c.objectTop) then
+   if c.floor.cls=='FACE' then c.shape={kind='caveWall',height=28,ground=c.shape.ground,cap=c.mid,side=c.mid,rim=true}
+   elseif k~='flat' then c.shape={kind='flat',ground=c.shape.ground,reviewedSurface=true};c.noFurniture=true;c.blocks=nil end
+  end
+ end
+end
+-- Where the cartridge lets you swim over a rim, the swimmer floats up before it: every corner of an open cell lies at
+-- the highest open top that touches it, so the height never steps. Away from such rims it is the floor itself.
+function M.swim(def,cells)
+ if not underwater(def) then return end
+ local px=V.require('Gen3Elevation').PIN_PX
+ local function open(c)return c and c.floor and c.base and (c.collision or 0)==0 and c or nil end
+ for _,c in pairs(cells)do if open(c) then
+  local f=c.floor
+  local own=c.arrow and c.arrow.hi*px or f.height or 0 -- without the offset of the map
+  local s,any={},false
+  for i,d in ipairs({{-1,-1},{1,-1},{1,1},{-1,1}})do
+   local top=c.base
+   for _,o in ipairs({{d[1],0},{0,d[2]},{d[1],d[2]}})do
+    local n=open(cells[(c.cx+o[1])..':'..(c.cy+o[2])])
+    if n and n.base>top then top=n.base end
+   end
+   s[i]=own+top-c.base-(f.height or 0);any=any or s[i]~=0
+  end
+  if any then f.slope=s end
+ end end
+end
 function M.settle(def,cells)
  local Rock=V.require('Gen3Rock')
  baseMaxh=baseMaxh or Rock.CAVE_MAXH
@@ -351,13 +383,6 @@ function M.settle(def,cells)
     c.collision=43 end
   end
  end
- if underwater(def) then
-  for _,c in pairs(cells)do
-   local k=c.shape and c.shape.kind
-   if k=='caveWall' and M.UNDERWATER_FILL[c.mid] and not (c.prop or c.stairs or c.object or c.objectTop) then
-    c.shape={kind='flat',ground=c.shape.ground,reviewedSurface=true};c.noFurniture=true;c.blocks=nil
-   end
-  end
- end
+ M.seabed(def,cells)
 end
 return M

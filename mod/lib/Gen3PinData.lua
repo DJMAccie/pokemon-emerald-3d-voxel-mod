@@ -17,14 +17,19 @@ local function heightmap(id,layout)
   if object then objects[k]=true end
   if n then hgt[k]=n;order[#order+1]=k
   elseif tok~='.' then
+   local up,c1,c2,c3,c4=tok:match('^q([NSEW])([%d.]+),([%d.]+),([%d.]+),([%d.]+)$')
+   local corners=up and {tonumber(c1),tonumber(c2),tonumber(c3),tonumber(c4)}
+   if corners then tok=up..math.min(unpack(corners))..':'..math.max(unpack(corners)) end
    local tag,dir,kind,lo,hi=tok:match('^([sw]?)([NSEW][EW]?)([io]?)(%-?[%d.]+):(%-?[%d.]+)$')
    assert(dir,'Invalid height-map token in '..id..': '..tok)
-   local a={dir=dir,inner=kind=='i',lo=tonumber(lo),hi=tonumber(hi),stairs=tag=='s'}
+   local a={dir=dir,inner=kind=='i',lo=tonumber(lo),hi=tonumber(hi),stairs=tag=='s',corners=corners or nil,exact=src.exact}
    assert(a.lo and a.hi and a.lo<=a.hi,'Invalid height-map edges in '..id..': '..tok)
    if tag=='w' then falls[k]=a;hgt[k]=a.hi;order[#order+1]=k else arrows[k]=a end
   end
  end
  assert(i==W*src[2],'Height-map size mismatch in '..id)
+ -- An exact map fits corner to corner already: none of the repairs below.
+ if not src.exact then
  if layout then V.require('Gen3CliffLines').level(W,src[2],arrows,hgt,objects,layout) end
  -- A straight cliff cell between two cells of its own line that agree, with one edge like theirs and a lower rise, is a notch: it takes theirs.
  local function same(a,b,dir)return a and b and a.lo==b.lo and a.hi==b.hi and not (a.stairs or b.stairs) and a.dir:find(dir,1,true) and b.dir:find(dir,1,true) end
@@ -87,6 +92,7 @@ local function heightmap(id,layout)
     end
    end
   end
+ end
  end
  local pins,cells={},{}
  for _,k in ipairs(order)do tick()
