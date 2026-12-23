@@ -478,3 +478,7 @@ Fix: run_tests.sh sets LC_ALL=C; after a change to the lint, put a misspelt name
 ### L-150 Tests ran on another engine than the one in the apps
 Cause: install.sh and build_release.sh named gen1recomp/, a checkout of 0.3.52
 Fix: Tests use gen1recomp-0.4.20; at a new engine tag (app/assemble.sh) change the folder in install.sh, build_release.sh and both run_tests.sh
+
+### L-151 The kept shadows were drawn in every frame in towns with moving tiles
+Cause: The engine has two pictures of each tileset (ts.image/imageAlt, overImage) and swaps them at every step of the water, so comparing the picture always says changed; tileset_anim.counter stays 0 on Emerald and says nothing
+Fix: Compare the tileset (ts) for the lower picture, whose outline never changes; compare the picture only for overImage (flags, steam). Test: mod/tests/kept_shadow_test.lua

@@ -2586,23 +2586,25 @@ local function eyeUnderCrown()
 end
 -- One pass over the ground, buildings and trees. One pcall for the whole pass; `lit` = the panes the shader has now.
 local lit
-local function paint(draw,mesh,image,panes)
+-- ts: the tileset of a ground picture. The engine swaps that picture at every step of the water, its outline stays
+-- (all 69 Emerald tilesets that move); only the upper picture (flags, steam) can change its outline.
+local function paint(draw,mesh,image,panes,ts)
  -- Each mesh sets its own panes, so later sprites never inherit a tileset's windows.
  if draw==R.draw and panes~=lit then R.glassMaskNow(panes);lit=panes end
- draw(mesh,image)
+ if draw==Shadow.still then draw(mesh,image,nil,ts and image==ts.image and ts or nil) else draw(mesh,image)end
 end
 local function paintTerrain(draw)
  for _,p in ipairs(cache.parts)do
   local ts=Tiles._pairs[p.pair]
   if ts then
    if p.deckV and p.under and p.underIdx then M.deckCut(p) end
-   paint(draw,p.under,ts.image,panesOf(ts,ts.image))
+   paint(draw,p.under,ts.image,panesOf(ts,ts.image),ts)
    if ts.overImage then paint(draw,p.over or p.under,ts.overImage,panesOf(ts,ts.overImage))end
-   if p.canopy then paint(draw,p.canopy,ts.overImage or ts.image)end
-   if p.plants then paint(draw,p.plants,Outdoor.image(ts,math.floor((require('src.core.game3.tileset_anim').counter or 0)/16)) or ts.image)end
+   if p.canopy then paint(draw,p.canopy,ts.overImage or ts.image,nil,ts)end
+   if p.plants then paint(draw,p.plants,Outdoor.image(ts,math.floor((require('src.core.game3.tileset_anim').counter or 0)/16)) or ts.image,nil,ts)end
    if p.roof then
     local material=Roof.image(ts,p.secondary,Shapes.of,p.roofMids)
-    paint(draw,p.roof,material or ts.image)
+    paint(draw,p.roof,material or ts.image,nil,ts)
     if not material and ts.overImage then paint(draw,p.roof,ts.overImage)end
    end
   end
@@ -2628,7 +2630,7 @@ local function waterMeshes()
   local ts=p.waters and Tiles._pairs[p.pair]
   if ts then for _,water in ipairs(p.waters)do
    local row=water.row;if not row then row={water.mesh,nil,nil,water.height};water.row=row end
-   row[2]=ts.image;n=n+1;out[n]=row
+   row[2],row.ts=ts.image,ts;n=n+1;out[n]=row
   end end
  end
  return out
@@ -3335,9 +3337,9 @@ function M.draw(game,vw,vh,cam)
   local room=not cam.battle and Interior.forMap(def,3) or nil
   Shadow.roomClip(room and room.bounds)
   terrain(Shadow.still)
-  for _,d in ipairs(waterMeshes())do Shadow.still(d[1],d[2])end
+  for _,d in ipairs(waterMeshes())do Shadow.still(d[1],d[2],nil,d.ts)end
   local cut=M.cutAt
-  local ok=Shadow.settle(cut and cut[1]*65536+cut[2],math.floor((require('src.core.game3.tileset_anim').counter or 0)/16))
+  local ok=Shadow.settle(cut and cut[1]*65536+cut[2])
   if ok and not cam.battle then
    Legends.drawShadows();Bodies.drawShadows()
    Shadow.sprites(true);actors(game,cam,Shadow.draw);Shadow.sprites(false)
