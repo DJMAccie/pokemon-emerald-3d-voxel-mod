@@ -203,7 +203,8 @@ local function ask(def,first)
  if type(s)=='table'then s.used=frame;return s end
  if s=='busy'or s and clock<s or not start()then return end
  sets[def.name]='busy';waiting=waiting+1
- local job={name=def.name,nat=def.nat,variant=def.variant,clip=def.clip,dive=def.dive,base=storage()}
+ local job={name=def.name,nat=def.nat,variant=def.variant,clip=def.clip,dive=def.dive,base=storage(),
+  shiny=def.variant=='shiny'and def.nat>251 and require('mods.emerald_3d_voxel_mod.models.lib.shiny').fromRom(def.nat)or nil}
  channel('jobs'):performAtomic(function(jobs)
   local rest={}
   if first then for i=1,jobs:getCount()do rest[i]=jobs:pop()end end

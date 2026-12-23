@@ -7,6 +7,7 @@ local Discovery = require("mods.emerald_3d_voxel_mod.models.lib.discovery")
 local Palette = require("mods.emerald_3d_voxel_mod.models.lib.palette")
 local Pack = require("mods.emerald_3d_voxel_mod.models.lib.pack")
 local Renderer = require("mods.emerald_3d_voxel_mod.models.lib.renderer")
+local Shiny = require("mods.emerald_3d_voxel_mod.models.lib.shiny")
 
 local Importer = {}
 
@@ -173,13 +174,22 @@ local function readPack(species, variant)
   if species > configuredCount then return Colosseum.read(species, variant) end
   return Cache.read(species, variant)
 end
+local function parsePack(species, variant)
+  local bytes, plain = readPack(species, variant)
+  if not bytes then return nil, "model pack unavailable" end
+  local model, err = Pack.parse(bytes)
+  if not model then return nil, err end
+  if plain then Shiny.recolour(model, Shiny.fromRom(species)) end
+  model.variant = variant
+  return model
+end
 function Importer.speciesMax()
   return math.max(configuredCount, Colosseum.max())
 end
 
 function Importer.readPack(species, variant)
   species = math.floor(tonumber(species) or 0)
-  return readPack(species, variant)
+  return (readPack(species, variant))
 end
 
 local function modelKey(species, variant)
@@ -209,11 +219,8 @@ function Importer.loadModel(species, variant)
     touchModel(key)
     return hit
   end
-  local bytes = readPack(species, variant)
-  if not bytes then return nil, "model pack unavailable" end
-  local model, err = Pack.parse(bytes)
+  local model, err = parsePack(species, variant)
   if not model then return nil, err end
-  model.variant = variant
   modelCache[key] = model
   touchModel(key)
   return model
@@ -233,11 +240,8 @@ function Importer.createModel(species, variant)
   species = math.floor(tonumber(species) or 0)
   if not speciesServed(species) then return nil, "species out of range" end
   variant = variant == "shiny" and "shiny" or "normal"
-  local bytes = readPack(species, variant)
-  if not bytes then return nil, "model pack unavailable" end
-  local model, err = Pack.parse(bytes)
+  local model, err = parsePack(species, variant)
   if not model then return nil, err end
-  model.variant = variant
   ownedModels[model] = true
   return model
 end

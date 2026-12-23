@@ -146,8 +146,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3Falls` 63: Waterfalls: the drawn rows of a fall stand up as one sheet, lip on top, foam at the foot. The sheet curves out
 - `Gen3FarLand` 260: The maps past the streamed cells, as they are: one coarse body per map, a box per cell at the height of the dr
 - `Gen3FarSea` 171: What lies past the streamed cells beside open sea: flat quads at the height of the sea on the rim. Land that r
-- `Gen3FieldBake` 331: One Pokemon model -> data the graphics card animates by itself: key poses of one clip in a float image, all
-- `Gen3FieldModels` 442: The Pokemon of the overworld as moving 3D models. Every species has one set of key poses on the graphics card
+- `Gen3FieldBake` 334: One Pokemon model -> data the graphics card animates by itself: key poses of one clip in a float image, all
+- `Gen3FieldModels` 443: The Pokemon of the overworld as moving 3D models. Every species has one set of key poses on the graphics card
 - `Gen3FieldPixels` 106: The pixel look of the 3D Pokemon in the world: each body is drawn small on a shared sheet, one texel = half a 
 - `Gen3Flowstone` 77: The yellow flowstone columns of Meteor Falls: round fluted pillars from the lower floor to the upper one,
 - `Gen3Horizon` 349: Simplified distant terrain / mountain horizon built from aligned floorFields
@@ -163,7 +163,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `PixelCanvas` 12: 
 - `TileClock` 34: The engine's tile-animation clock
 - `UiBackplates` 25: ARENA FILL and SPRITE LIGHT
-- `field_model_worker` 48: The thread of Gen3FieldModels: reads the pack of one Pokemon and turns it into data for the graphics card.
+- `field_model_worker` 49: The thread of Gen3FieldModels: reads the pack of one Pokemon and turns it into data for the graphics card.
 
 ## mod/models/lib
 - `animation_dispatch` 140: 
@@ -172,7 +172,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `arena_lighting` 155: Stadium 2 field modules mostly store their lighting as vertex RGB. They do not contain a field-local Lights st
 - `build` 509: 
 - `cache` 642: Sandboxed, playthrough-scoped Stadium model cache. Metadata is stored as data-only records. Independently comp
-- `colosseum` 75: Pokemon Colosseum models for #252-386. hoenn/job.lua makes them from the player's own Colosseum disc, also whi
+- `colosseum` 76: Pokemon Colosseum models for #252-386. hoenn/job.lua makes them from the player's own Colosseum disc, also whi
 - `discovery` 56: Stadium ROM discovery under the engine mod sandbox. Only files packaged inside this mod may be named; external
 - `effect_renderer` 71: 
 - `export_pool` 178: 
@@ -183,7 +183,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - setBase@26 roundHalfEven@44 roundTo@53 signed@71 unique@79 Frag:u8@95 Frag:s8@99 Frag:u16@105 Frag:s16@110 Frag:u32@117 Frag:s32@122 Frag:off@128 Frag:ptr@133 Frag:root@137 Frag:ptrList@152 open@163 newModel@176 Model:readTextureTable@223 Model:readTlutTable@235 Model:curBone@259 Model:build@265 Model:prescanBones@290 Model:walk@318 Model:nodeCallbackState@511 modelCombiner@542 Model:setRdpState@555 Model:applyNodeMaterial@572 Model:resetNodeMaterial@590 Model:runNodeDL@597 Model:primFor@624 band@684 bor@693 emit@702 Model:runDL@725 Model:tilePalette@825 decodeTileSampler@842 Model:tileSampler@856 Model:bakePhase5Geometry@876 Model:mergePrimitivesByCallback@931 bitfield@969 newAnim@991 Anim:chan@1006 Anim:transPacked@1014 Anim:rotPacked@1026 Anim:scalePacked@1033 Anim:hermite@1040 Anim:transKey@1069 Anim:rotKey@1075 Anim:scaleKey@1087 Anim:sampleTrs@1102 newAux@1134 Aux:sample@1148 Aux:track@1163 rgba5551@1170 decodeTexture@1177 compress@1263 dedupeFx@1275 stitchPolitoedTorsoBoundary@1307 rdpColor@1339 rdpMaterial@1348 extract@1365 crystal251Inside@1751 crystal251LooksLikeAnim@1756 crystal251RawAnimationOffsets@1809 crystal251DecodeOne@1832 crystal251DecodeOffsets@1879 crystal251DecodeModelAnimations@1895 inspect@1921 inspectAny@1937 extractAnimations@1966 extractAnimationsAny@1980 RawFrag:off@2001 RawFrag:ptr@2009 crystal251HexPrefix@2013 crystal251RawModes@2021 crystal251RawU32@2063 crystal251RawCandidates@2069 inspectRawAnimations@2111 extractRawAnimations@2136
 - `fx` 133: 
 - `handler_registry` 105: Fragment 26 callback catalogue.  Keep this file declarative: extraction, cache codecs, runtime simulation and 
-- `importer` 492: 
+- `importer` 496: 
 - `layout` 38: 
 - `materials` 270: 
 - `mod_lifecycle` 97: Older hosts do not expose a mod-unload callback. Observe their real teardown boundaries with reversible patche
@@ -197,6 +197,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - shaderSource@699 identity@710 matMul@719 perspective@731 lookAt@742 modelMatrix@761 normalMatrix@789 normalize3@802 sampleComponent@808 safeScale@823 safeTranslation@827 samplePose@831 nextFrame@854 lerp@861 angleDelta@873 samplePoseInterpolated@880 sourceFrame@931 meshRows@942 makeMesh@970 makeDynamicMesh@979 sendFlameBillboard@993 cameraFacingAxes@1027 dynamicObjectRuntime@1035 makeCanvas@1051 imageDimensions@1069 resolvedTextureWrap@1077 callbackPrimaryWrap@1090 callbackSecondaryWrap@1094 phase5IntensityAlpha@1107 sendTextureWrapMode@1120 surfaceLit@1130 smoothSampled@1142 combinerUsesShade@1147 sendN64Combiner@1163 physicalTextureWrap@1186 foldedTextureScroll@1192 shouldBoundTextureUV@1200 graphicsRendererLabel@1214 isAndroidGraphics@1222 isMobileGraphics@1230 shouldUseSimpleMobileShader@1237 activeShaderSource@1244 shouldReceiveModelSunShadows@1252 battleFxRenderMode@1263 isArenaModel@1274 arenaCombinerCoveragePassthrough@1279 textureAlphaMode@1288 prepareArenaRenderQueues@1303 partViewDepth@1347 arenaRenderOrder@1368 new@1404 coordinateKey@1522 triangleKey@1527 planarInfo@1541 pointInTriangleXZ@1558 planarPartsOverlap@1569 resolveArenaCoplanarLayers@1589 Renderer:currentShaderStyle@1751 Renderer:geometryAnchor@1759 Renderer:setAnimation@1772 Renderer:setMove@1792 Renderer:setContext@1802 Renderer:setHandlerRuntime@1812 Renderer:rapidashCutEffectEnabled@1817 Renderer:handlerValues@1827 Renderer:updateHandlers@1850 Renderer:updatePose@1872 Renderer:poseBounds@1996 Renderer:fitCamera@2032 Renderer:step@2053 Renderer:seekFrame@2066 callbackRecord@2077 Renderer:callbackOwnsTexture@2083 Renderer:callbackUsesMaterialFx@2099 Renderer:battleFxMaterialState@2120 Renderer:currentMaterial@2150 callbackTextureScroll@2187 Renderer:currentTexture@2193 callbackTextureCoordinateScale@2211 Renderer:worldMetrics@2229 dynamicObjectRecord@2244 dynamicObjectCarrier@2253 dynamicObjectEmitters@2263 primitiveRenderState@2314 meshCullMode@2346 Renderer:drawDynamicObjects@2355 Renderer:drawScene@2446 Renderer:drawShadowMap@2731 Renderer:drawShadow@2753 Renderer:renderToCanvas@2761 Renderer:draw@3016 Renderer:release@3032 ortho@3067
 - `rom` 204: 
 - `sampler` 87: Shared translation of Stadium/N64 texture sampler state into the normalized UV and wrap controls used by the s
+- `shiny` 130: Shiny colours for the Colosseum models that have no shiny model on the disc (only the starters
 - `stadium2_battle_fx_float` 21: Round each authored single-precision operation on both Lua and LuaJIT.
 - `stadium2_battle_fx_render_mode` 95: Per-draw-entry RDP render mode for direct battle-FX shapes.  841031F4 calls 84102E84 with shape entry +6 after
 - `texture_parity` 76: Texture completeness checks shared by source-model and packed-model audits. Source models use zero-based textu
@@ -216,7 +217,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `settings` 20: The options of the wild Pokemon, with the values that an older version saved under another name.
 - `sheet_sizes` 38: Size of every Pokemon in the overworld: {world units per model unit, longest side in world units}, by National
 - `sheet_worker` 190: The thread of sheets.lua: nine large renders of a Pokemon model -> one sheet of small sprites.
-- `sheets` 210: The overworld sprites: nine-row sheets made on this computer from the player's own 3D models.
+- `sheets` 200: The overworld sprites: nine-row sheets made on this computer from the player's own 3D models.
 - `InGameOptions` 82: Native options adapters. Each mod ships its own copy and supplies only its own public schema; no other mod or 
 - `shared_simulation` 72: Host-only simulation for maps occupied by a guest. It reads map data without loading that map into the host's 
 

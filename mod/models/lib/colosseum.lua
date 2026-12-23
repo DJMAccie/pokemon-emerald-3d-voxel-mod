@@ -62,13 +62,14 @@ function Colosseum.max()
 end
 
 -- Bytes of one pack; shiny falls back to the normal model when no rare_*
--- Colosseum model exists for the species.
+-- Colosseum model exists for the species. The second value is true then: the
+-- model still needs its shiny colours (lib/shiny.lua).
 function Colosseum.read(species, variant)
   species = math.floor(tonumber(species) or 0)
   if species < Colosseum.FIRST or species > Colosseum.LAST then return nil end
-  local dir = variant == "shiny" and "shiny" or "normal"
-  return readOwn(("colosseum/%s/%03d.dsm"):format(dir, species))
-    or readOwn(("colosseum/normal/%03d.dsm"):format(species))
+  local own = variant == "shiny" and readOwn(("colosseum/shiny/%03d.dsm"):format(species))
+  if own then return own, false end
+  return readOwn(("colosseum/normal/%03d.dsm"):format(species)), variant == "shiny"
 end
 
 return Colosseum

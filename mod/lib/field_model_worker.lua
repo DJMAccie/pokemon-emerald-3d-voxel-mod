@@ -11,11 +11,12 @@ local Bake=assert(love.filesystem.load(HOME..'lib/Gen3FieldBake.lua'))()
 
 local function bytes(nat,variant,base)
  if nat>251 then
-  return love.filesystem.read(HOME..('colosseum/%s/%03d.dsm'):format(variant,nat))
-   or love.filesystem.read(HOME..('colosseum/normal/%03d.dsm'):format(nat))
+  local own=variant=='shiny'and love.filesystem.read(HOME..('colosseum/shiny/%03d.dsm'):format(nat))
+  if own then return own,true end
+  return (love.filesystem.read(HOME..('colosseum/normal/%03d.dsm'):format(nat)))
  end
  Cache.bind({game=true,storage={readBytes=function(_,_,key)return (love.filesystem.read(base..'/'..key..'.bin'))end}})
- return Cache.read(nat,variant)
+ return Cache.read(nat,variant),true
 end
 local function data(pointer,size)
  local out=love.data.newByteData(size);ffi.copy(out:getFFIPointer(),pointer,size);return out
@@ -27,8 +28,8 @@ while true do
  local job=jobs:demand()
  if not job then break end
  local ok,out=pcall(function()
-  local pack=assert(bytes(job.nat,job.variant,job.base),'no model')
-  local b=Bake.bake(pack,job.clip,job.dive)
+  local pack,own=bytes(job.nat,job.variant,job.base)
+  local b=Bake.bake(assert(pack,'no model'),job.clip,job.dive,not own and job.shiny or nil)
   local low,top,sum=math.huge,-math.huge,0
   local under,middle={},math.huge
   for i,y in ipairs(b.lows)do

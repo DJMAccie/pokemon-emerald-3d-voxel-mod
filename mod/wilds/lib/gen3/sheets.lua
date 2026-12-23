@@ -28,7 +28,7 @@ return function(mod)
  local queue={}   -- names to make, first one first
  local job        -- the model that is being rendered
  local away=0     -- models that the thread has not sent back yet
- local thread,shinyPacks,broken
+ local thread,broken
  local canvases={}
  local function channel(name)return love.thread.getChannel('e3d_sheets_'..name)end
  local function able()return love and love.thread and love.graphics and love.graphics.newCanvas and mod.exports and mod.exports.models end
@@ -53,16 +53,6 @@ return function(mod)
   local good,data=pcall(function()return love.image.newImageData(love.filesystem.newFileData(bytes,name..'.png'))end)
   if good and data:getWidth()%3==0 and data:getHeight()==data:getWidth()*6 then return keep(name,data)end
  end
- -- #252-386 have shiny models of their own only when the disc gave them
- local function hasShiny(nat)
-  if nat<=251 then return true end
-  if not shinyPacks then
-   shinyPacks={}
-   local ok,names=pcall(mod.list,mod,'colosseum/shiny')
-   for _,name in ipairs(ok and type(names)=='table'and names or{})do shinyPacks[tonumber(tostring(name):match('^(%d+)'))or 0]=true end
-  end
-  return shinyPacks[nat]or false
- end
  -- The sheet of one Pokemon; or nil,true while it is being made; or nil when there is no model (yet): it asks again
  -- after 5 to 40 seconds, because the models can still be on their way.
  -- `flying`: the sheet for the air.
@@ -70,7 +60,7 @@ return function(mod)
  function M.get(nat,shiny,later,flying)
   if not (Sizes[nat]and able())then return end
   if later then M.soon[#M.soon+1]={nat,shiny,flying}end
-  local name=('%03d-%s%s'):format(nat,shiny and hasShiny(nat)and'shiny'or'normal',flying and FLIGHTS[nat]and'-fly'or'')
+  local name=('%03d-%s%s'):format(nat,shiny and'shiny'or'normal',flying and FLIGHTS[nat]and'-fly'or'')
   local sheet=sheets[name]
   if type(sheet)=='table'then return sheet end
   if sheet=='busy'or sheet=='later'and later then return nil,not missing[name]end
@@ -87,7 +77,7 @@ return function(mod)
  function M.model(nat,shiny,flying)
   if not Sizes[nat]then return end
   local flight,stand=flying and FLIGHTS[nat],STANDS[nat]
-  local variant=shiny and hasShiny(nat)and'shiny'or'normal'
+  local variant=shiny and'shiny'or'normal'
   local name=('%03d-%s%s'):format(nat,variant,flight and'-fly'or'')
   if not models[name]then
    local clip=flight and flight[1]and{anim=flight[1],beat={flight[3],flight[4]}}or not flight and stand and{anim=stand[1],beat={stand[2],stand[4]},least=2}or nil
@@ -102,7 +92,7 @@ return function(mod)
  end
  local told={}
  local function again(name,why)
-  missing[name]=math.min(40,(missing[name]or 2.5)*2);sheets[name]=love.timer.getTime()+missing[name];shinyPacks=nil
+  missing[name]=math.min(40,(missing[name]or 2.5)*2);sheets[name]=love.timer.getTime()+missing[name]
   if why and not told[name]then told[name]=true;print('[sheets] '..name..': '..tostring(why))end
  end
  local function canvasFor(size)

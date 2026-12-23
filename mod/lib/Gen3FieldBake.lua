@@ -2,6 +2,7 @@
 -- textures in one atlas, one static mesh. Runs in the thread of Gen3FieldModels (field_model_worker.lua).
 local LIB='mods.emerald_3d_voxel_mod.models.lib.'
 local Pack,Renderer,Sampler=require(LIB..'pack'),require(LIB..'renderer'),require(LIB..'sampler')
+local Shiny=require(LIB..'shiny')
 local Effects,Dynamic=require(LIB..'effect_renderer'),require(LIB..'effects.dynamic_object')
 local ffi=require('ffi')
 local floor,min,max,abs=math.floor,math.min,math.max,math.abs
@@ -174,9 +175,11 @@ local function saddle(pose,width,rows,parts,lean)
  end
  return out
 end
+-- `shiny`: the change of colour of a model without shiny colours of its own (models/lib/shiny.lua).
 -- `clip`: nil = the idle clip; {anim=n, beat={from,to}, least=seconds}; `lean`: see saddle
-function M.bake(bytes,clip,lean)
+function M.bake(bytes,clip,lean,shiny)
  local model=assert(Pack.parse(bytes))
+ Shiny.recolour(model,shiny)
  local r=assert(Renderer.new(model,{anchorTravel=true}))
  local list,time=frames(model,clip)
  if clip and clip.anim then r.animIndex=clip.anim end
