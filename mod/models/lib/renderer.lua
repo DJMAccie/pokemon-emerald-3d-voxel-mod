@@ -1,6 +1,7 @@
 -- Render animated 3D models, material effects and shadows in battle and in the overworld.
 local Build = require("mods.emerald_3d_voxel_mod.models.lib.build")
 local NewShader = require("mods.emerald_3d_voxel_mod.lib.NewShader")
+local Uniforms = require("mods.emerald_3d_voxel_mod.lib.DrawUniforms")
 local Pack = require("mods.emerald_3d_voxel_mod.models.lib.pack")
 local Handlers = require("mods.emerald_3d_voxel_mod.models.lib.model_handlers")
 local DynamicObject = require("mods.emerald_3d_voxel_mod.models.lib.effects.dynamic_object")
@@ -702,29 +703,10 @@ end
 local floor = math.floor
 local unpack = table.unpack or unpack
 
--- Sends a value to a shader, but not when the shader has it already or has no place for it. A body sends some 25 values
--- for each of its parts and nearly all are the same as before; on a phone that took more time than the drawing.
-local shaderHas = setmetatable({}, { __mode = "k" })
-local function put(shader, name, value, matrix)
-  local has = shaderHas[shader]
-  if not has then has = {}; shaderHas[shader] = has end
-  local old = has[name]
-  if old == false then return end
-  if old == nil and shader.hasUniform and not shader:hasUniform(name) then has[name] = false; return end
-  if matrix ~= nil then pcall(shader.send, shader, name, value, matrix); return end
-  if type(value) == "number" then
-    if old == value then return end
-    has[name] = value
-  elseif type(value) == "table" and type(value[1]) == "number" and #value <= 4 then
-    if type(old) == "table" then
-      if old[1] == value[1] and old[2] == value[2] and old[3] == value[3] and old[4] == value[4] then return end
-      old[1], old[2], old[3], old[4] = value[1], value[2], value[3], value[4]
-    else
-      has[name] = { value[1], value[2], value[3], value[4] }
-    end
-  end
-  pcall(shader.send, shader, name, value)
-end
+-- A body sends some 25 values for each of its parts and nearly all are the same as before.
+local give, put, putList = Uniforms.give, Uniforms.put, Uniforms.list
+local SUN_TEXEL = { 1 / 1024, 1 / 1024 }
+local ZERO, ONE = { 0, 0, 0, 0 }, { 1, 1, 1, 1 }
 local sin, cos, sqrt = math.sin, math.cos, math.sqrt
 local pi = math.pi
 
@@ -1069,10 +1051,10 @@ local function sendFlameBillboard(shader, part, view, model)
   local vm = matMul(view or identity(), model or identity())
   local rx, ry, rz = normalize3(vm[1], vm[2], vm[3])
   local ux, uy, uz = normalize3(vm[5], vm[6], vm[7])
-  put(shader, "billboardCenter", center)
-  put(shader, "billboardRight", {rx,ry,rz})
-  put(shader, "billboardUp", {ux,uy,uz})
-  put(shader, "billboardSize", {width,height})
+  put(shader, "billboardCenter", center[1], center[2], center[3])
+  put(shader, "billboardRight", rx,ry,rz)
+  put(shader, "billboardUp", ux,uy,uz)
+  put(shader, "billboardSize", width,height)
   put(shader, "billboardEnabled", 1)
 end
 
@@ -1224,10 +1206,10 @@ local function sendN64Combiner(shader, material)
     put(shader, "n64CombinerEnabled", 0)
     return false
   end
-  put(shader, "n64ColorCycle0", combiner.color0)
-  put(shader, "n64AlphaCycle0", combiner.alpha0)
-  put(shader, "n64ColorCycle1", combiner.color1)
-  put(shader, "n64AlphaCycle1", combiner.alpha1)
+  putList(shader, "n64ColorCycle0", combiner.color0)
+  putList(shader, "n64AlphaCycle0", combiner.alpha0)
+  putList(shader, "n64ColorCycle1", combiner.color1)
+  putList(shader, "n64AlphaCycle1", combiner.alpha1)
   put(shader, "n64CombinerCycles", combiner.cycles or 2)
   put(shader, "n64CombinerCoverage", combiner.coverage and 1 or 0)
   put(shader, "primitiveLodFraction",
@@ -2645,6 +2627,30 @@ function Renderer.meshCullMode(model, flipY, flipWinding, enabled)
   return front and "front" or "back"
 end
 
+-- What every body starts with; its parts and its gas change some of it.
+function Renderer:sendDefaults(shader, modernLighting, cel)
+  put(shader, "secondaryEnabled", 0)
+  put(shader, "secondaryMix", 100 / 255)
+  put(shader, "primarySize", 1, 1)
+  put(shader, "secondarySize", 1, 1)
+  put(shader, "textureScroll", 0, 0, 0, 0)
+  put(shader, "effectIntensityMode", 0)
+  put(shader, "n64CoveragePassthrough", 0)
+  put(shader, "primaryIntensityAlpha", 0)
+  put(shader, "secondaryIntensityAlpha", 0)
+  put(shader, "lightingEnabled", 1)
+  put(shader, "modernLightingEnabled", modernLighting == true and 1 or 0)
+  put(shader, "celShadingEnabled", cel and 1 or 0)
+  put(shader, "textureGenEnabled", 0)
+  put(shader, "textureCoordinateScale", 1, 1)
+  put(shader, "textureGenScale", 1, 1)
+  put(shader, "decalDepthBias", 0)
+  sendTextureWrapMode(shader, "primaryWrapMode", "clamp", "clamp")
+  sendTextureWrapMode(shader, "secondaryWrapMode", "clamp", "clamp")
+  put(shader, "boundedUVEnabled", self.boundedTextureUV and 1 or 0)
+  put(shader, "smoothTextureFiltering", self.smoothArenaTextures and 1 or 0)
+end
+
 function Renderer:drawDynamicObjects(pass, model, options)
   if pass ~= "additive" or self.debugSuppressDynamicObjects then return end
   local g = love and love.graphics
@@ -2669,7 +2675,7 @@ function Renderer:drawDynamicObjects(pass, model, options)
       if g.setDepthMode then g.setDepthMode(RenderContract.DYNAMIC_DEPTH_COMPARE, false) end
       if g.setBlendMode then g.setBlendMode("alpha", "alphamultiply") end
       put(self.shader, "secondaryEnabled", 0)
-      put(self.shader, "textureScroll", {0,0,0,0})
+      put(self.shader, "textureScroll", 0, 0, 0, 0)
       sendTextureWrapMode(self.shader, "primaryWrapMode", "clamp", "clamp")
       sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
       put(self.shader, "boundedUVEnabled",
@@ -2720,9 +2726,9 @@ function Renderer:drawDynamicObjects(pass, model, options)
                 if entry.mesh.setTexture then pcall(entry.mesh.setTexture,entry.mesh,texture) end
                 if texture.setFilter then pcall(texture.setFilter,texture,self.textureFilter,self.textureFilter,self.anisotropy) end
                 if texture.setWrap then pcall(texture.setWrap,texture,"clamp","clamp") end
-                put(self.shader, "primarySize",{tw,th})
-                put(self.shader, "primitiveColor",materialState.primitiveColor)
-                put(self.shader, "environmentColor",materialState.environmentColor)
+                put(self.shader, "primarySize",tw,th)
+                putList(self.shader, "primitiveColor",materialState.primitiveColor)
+                putList(self.shader, "environmentColor",materialState.environmentColor)
                 if g.setColor then g.setColor(1,1,1,1) end
                 g.draw(entry.mesh)
               end
@@ -2756,63 +2762,34 @@ function Renderer:drawScene(pass, model, options)
     -- left behind by the viewer/HUD otherwise replaces the material term in
     -- the arena 01/02/04 Poké Ball combiners.
     if g.setColor then g.setColor(1, 1, 1, 1) end
-    put(self.shader, "mvp", "row", matMul(vp, model))
-    put(self.shader, "modelMatrix", "row", model)
-    put(self.shader, "viewMatrix", "row", options.viewMatrix or identity())
-    put(self.shader, "normalMatrix", "row",
+    give(self.shader, "mvp", "row", matMul(vp, model))
+    give(self.shader, "modelMatrix", "row", model)
+    give(self.shader, "viewMatrix", "row", options.viewMatrix or identity())
+    give(self.shader, "normalMatrix", "row",
       options.normalMatrix or {1,0,0, 0,1,0, 0,0,1})
-    put(self.shader, "lightDir", options.lightDir or self.lightDir)
-    put(self.shader, "ambient", options.ambient or self.ambient)
-    put(self.shader, "diffuse", options.diffuse or self.diffuse)
-    put(self.shader, "secondaryEnabled", 0)
-    put(self.shader, "secondaryMix", 100/255)
-    put(self.shader, "primarySize", {1,1})
-    put(self.shader, "secondarySize", {1,1})
-    put(self.shader, "textureScroll", {0,0,0,0})
+    putList(self.shader, "lightDir", options.lightDir or self.lightDir)
+    putList(self.shader, "ambient", options.ambient or self.ambient)
+    putList(self.shader, "diffuse", options.diffuse or self.diffuse)
+    self:sendDefaults(self.shader, modernLighting,
+      not options.sceneWatercolor and self:currentShaderStyle() == "cel")
     put(self.shader, "alphaCutoff", 0.01)
-    local tint = options.tint or {1,1,1,1}
-    local stageColor = self.handlerState and self.handlerState.stageColor
-    if stageColor then
-      tint = {
-        (tint[1] or 1) * (stageColor[1] or 1),
-        (tint[2] or 1) * (stageColor[2] or 1),
-        (tint[3] or 1) * (stageColor[3] or 1),
-        (tint[4] or 1) * (stageColor[4] or 1),
-      }
-    end
-    put(self.shader, "sceneTint", tint)
+    local tint = options.tint or ONE
+    local stage = self.handlerState and self.handlerState.stageColor or ONE
+    put(self.shader, "sceneTint", (tint[1] or 1) * (stage[1] or 1), (tint[2] or 1) * (stage[2] or 1),
+      (tint[3] or 1) * (stage[3] or 1), (tint[4] or 1) * (stage[4] or 1))
     put(self.shader, "flashAmount", options.flashAmount or 0)
-    local modelColor=options.nativeModelColor or {0,0,0,0}
+    local modelColor=options.nativeModelColor or ZERO
     put(self.shader, "nativeModelColor",
-      {modelColor[1]/255,modelColor[2]/255,modelColor[3]/255,modelColor[4]/255})
-    put(self.shader, "effectIntensityMode", 0)
-    put(self.shader, "n64CoveragePassthrough", 0)
-    put(self.shader, "primaryIntensityAlpha", 0)
-    put(self.shader, "secondaryIntensityAlpha", 0)
-    put(self.shader, "lightingEnabled", 1)
-    put(self.shader, "modernLightingEnabled",
-      modernLighting == true and 1 or 0)
-    put(self.shader, "celShadingEnabled",
-      not options.sceneWatercolor and self:currentShaderStyle() == "cel" and 1 or 0)
-    put(self.shader, "textureGenEnabled", 0)
-    put(self.shader, "textureCoordinateScale", {1,1})
-    put(self.shader, "textureGenScale", {1,1})
-    put(self.shader, "decalDepthBias", 0)
-    sendTextureWrapMode(self.shader, "primaryWrapMode", "clamp", "clamp")
-    sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
-    put(self.shader, "boundedUVEnabled",
-      self.boundedTextureUV and 1 or 0)
-    put(self.shader, "smoothTextureFiltering",
-      self.smoothArenaTextures and 1 or 0)
-    put(self.shader, "sunVP", "row", options.sunVP or identity())
+      modelColor[1]/255,modelColor[2]/255,modelColor[3]/255,modelColor[4]/255)
+    give(self.shader, "sunVP", "row", options.sunVP or identity())
     put(self.shader, "sunEnabled",
       options.sunMap and self.receiveModelSunShadows and 1 or 0)
     put(self.shader, "prelitShadowEnabled",
       isArenaModel(self.model) and 1 or 0)
-    if options.sunMap then put(self.shader, "sunMap",options.sunMap) end
+    if options.sunMap then give(self.shader, "sunMap",options.sunMap) end
     put(self.shader, "sunDark",options.sunDark or 0.68)
     put(self.shader, "sunBias",options.sunBias or 0.002)
-    put(self.shader, "sunTexel",options.sunTexel or {1/1024,1/1024})
+    putList(self.shader, "sunTexel",options.sunTexel or SUN_TEXEL)
     -- Keep ordinary geometry on strict depth comparison so eye decals cannot
     -- leak through nearer beaks or muzzles. Alpha-cutout decal primitives
     -- accept equal depth; explicitly early ROM cutouts can retain Z writes.
@@ -2867,7 +2844,7 @@ function Renderer:drawScene(pass, model, options)
         local attributes = self.handlerState and self.handlerState.attributesBySite
         local attribute = site and attributes and attributes[site]
         local color = attribute and attribute.color or
-          (material and material.primitiveColor) or {1,1,1,1}
+          (material and material.primitiveColor) or ONE
         local fxColors=options.battleFxColors
         -- Node display lists and phase-5 callbacks submit their primitive and
         -- environment colours after the object state, so they take precedence.
@@ -2882,7 +2859,7 @@ function Renderer:drawScene(pass, model, options)
         put(self.shader, "effectIntensityMode",
           part.prim.effect == "fire" and 2
             or (material and material.intensity and 1 or 0))
-        put(self.shader, "primitiveColor", color)
+        putList(self.shader, "primitiveColor", color)
         put(self.shader, "lightingEnabled",
           Renderer.surfaceLit(renderState, self.model, material) and 1 or 0)
         if g.setDepthMode then
@@ -2904,11 +2881,11 @@ function Renderer:drawScene(pass, model, options)
         end
         put(self.shader, "decalDepthBias",
           (part.prim.decal or part.prim.coplanarLayer) and decalBias or 0)
-        put(self.shader, "environmentColor",
+        putList(self.shader, "environmentColor",
           fxColors and fxColors.secondaryColor and {
             fxColors.secondaryColor[1]/255,fxColors.secondaryColor[2]/255,
             fxColors.secondaryColor[3]/255,fxColors.secondaryColor[4]/255}
-            or (material and material.environmentColor or {1,1,1,1}))
+            or (material and material.environmentColor or ONE))
         local n64Combiner = sendN64Combiner(self.shader, material)
         put(self.shader, "n64CoveragePassthrough",
           Renderer.arenaCombinerCoveragePassthrough(
@@ -2939,7 +2916,7 @@ function Renderer:drawScene(pass, model, options)
             set.samplers and set.samplers[1])
         end
         put(self.shader, "textureCoordinateScale",
-          {uvScaleS, uvScaleT})
+          uvScaleS, uvScaleT)
         local secondaryScaleS, secondaryScaleT = 1, 1
         if set and set[2] then
           secondaryScaleS, secondaryScaleT = Renderer.callbackTextureCoordinateScale(
@@ -2947,7 +2924,7 @@ function Renderer:drawScene(pass, model, options)
             set.samplers and set.samplers[2])
         end
         put(self.shader, "secondaryCoordinateScale",
-          {secondaryScaleS, secondaryScaleT})
+          secondaryScaleS, secondaryScaleT)
         local secondary = set and Pack.image(self.model, set[2]) or nil
         if secondary then
           local secondaryWrapS, secondaryWrapT =
@@ -2961,24 +2938,23 @@ function Renderer:drawScene(pass, model, options)
             pcall(secondary.setWrap, secondary, physicalTextureWrap(secondaryWrapS),
               physicalTextureWrap(secondaryWrapT))
           end
-          put(self.shader, "secondaryTexture", secondary)
+          give(self.shader, "secondaryTexture", secondary)
           local sw, sh = imageDimensions(secondary,self.model.textures[set[2]])
-          put(self.shader, "secondarySize", {sw,sh})
+          put(self.shader, "secondarySize", sw,sh)
           put(self.shader, "secondaryMix", set.mix or 100/255)
           local a, b = Renderer.callbackTextureScroll(set, primaryOwned)
           local aS, aT = foldedTextureScroll(a, wrapS, wrapT,
             self.boundedTextureUV)
           local bS, bT = foldedTextureScroll(b, secondaryWrapS, secondaryWrapT,
             self.boundedTextureUV)
-          put(self.shader, "textureScroll", {
-            aS, aT, bS, bT})
+          put(self.shader, "textureScroll", aS, aT, bS, bT)
           put(self.shader, "secondaryEnabled", 1)
         else
           put(self.shader, "secondaryEnabled", 0)
           sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
           local scroll=set and set.scroll and set.scroll[1]
           local s,t=foldedTextureScroll(scroll,wrapS,wrapT,self.boundedTextureUV)
-          put(self.shader, "textureScroll", {s,t,0,0})
+          put(self.shader, "textureScroll", s,t,0,0)
         end
         local arenaAlphaMode = part.prim.arenaAlphaMode
         put(self.shader, "alphaCutoff",
@@ -2996,10 +2972,10 @@ function Renderer:drawScene(pass, model, options)
           end
           local tw, th = imageDimensions(texture,
             self.model.textures[self:currentTexture(part.prim)])
-          put(self.shader, "primarySize", {tw,th})
+          put(self.shader, "primarySize", tw,th)
           local gs, gt = Sampler.textureGenScale(part.prim.sampler,
             part.prim.textureScale, tw, th)
-          put(self.shader, "textureGenScale", {gs,gt})
+          put(self.shader, "textureGenScale", gs,gt)
           put(self.shader, "textureGenEnabled",
             renderState.textureGenEnabled and 1 or 0)
           if part.mesh.setTexture then pcall(part.mesh.setTexture, part.mesh, texture) end
@@ -3026,8 +3002,8 @@ function Renderer:drawShadowMap(model,lightVP)
     if g.setMeshCullMode then g.setMeshCullMode("none") end
     if g.setDepthMode then g.setDepthMode(RenderContract.SHADOW_DEPTH_COMPARE,true) end
     if g.setBlendMode then g.setBlendMode("replace","premultiplied") end
-    put(self.shadowShader, "lightVP","row",lightVP)
-    put(self.shadowShader, "modelMatrix","row",model)
+    give(self.shadowShader, "lightVP", "row",lightVP)
+    give(self.shadowShader, "modelMatrix", "row",model)
     for _,part in ipairs(self.parts) do
       local renderState=Renderer.primitiveRenderState(self.model,part.prim)
       if part.mesh and not part.prim.additive and renderState.castsShadow then
@@ -3094,43 +3070,19 @@ function Renderer:renderToCanvas(width, height, options)
       camera.scale, bounds.cx, bounds.cy, bounds.cz, self.flipY)
     local mvp = matMul(proj, matMul(view, mm))
     if self.shader then
-      put(self.shader, "mvp", "row", mvp)
-      put(self.shader, "modelMatrix", "row", mm)
-      put(self.shader, "viewMatrix", "row", view)
-      put(self.shader, "normalMatrix", "row", normalMatrix(options.yaw or self.yaw, options.pitch or self.pitch, self.flipY))
-      put(self.shader, "lightDir", self.lightDir)
-      put(self.shader, "ambient", self.ambient)
-      put(self.shader, "diffuse", self.diffuse)
-      put(self.shader, "secondaryEnabled", 0)
-      put(self.shader, "secondaryMix", 100 / 255)
-      put(self.shader, "primarySize", {1,1})
-      put(self.shader, "secondarySize", {1,1})
-      put(self.shader, "textureScroll", { 0, 0, 0, 0 })
-      put(self.shader, "alphaCutoff", 0.001)
-      put(self.shader, "sceneTint", {1,1,1,1})
+      give(self.shader, "mvp", "row", mvp)
+      give(self.shader, "modelMatrix", "row", mm)
+      give(self.shader, "viewMatrix", "row", view)
+      give(self.shader, "normalMatrix", "row", normalMatrix(options.yaw or self.yaw, options.pitch or self.pitch, self.flipY))
+      putList(self.shader, "lightDir", self.lightDir)
+      putList(self.shader, "ambient", self.ambient)
+      putList(self.shader, "diffuse", self.diffuse)
+      self:sendDefaults(self.shader, modernLighting, self:currentShaderStyle() == "cel")
+      putList(self.shader, "sceneTint", ONE)
       put(self.shader, "flashAmount", 0)
-      put(self.shader, "nativeModelColor", {0,0,0,0})
-      put(self.shader, "effectIntensityMode", 0)
-      put(self.shader, "n64CoveragePassthrough", 0)
-      put(self.shader, "primaryIntensityAlpha", 0)
-      put(self.shader, "secondaryIntensityAlpha", 0)
-      put(self.shader, "lightingEnabled", 1)
+      putList(self.shader, "nativeModelColor", ZERO)
       put(self.shader, "sunEnabled", 0)
       put(self.shader, "prelitShadowEnabled", 0)
-      put(self.shader, "modernLightingEnabled",
-        modernLighting == true and 1 or 0)
-      put(self.shader, "celShadingEnabled",
-        self:currentShaderStyle() == "cel" and 1 or 0)
-      put(self.shader, "textureGenEnabled", 0)
-      put(self.shader, "textureCoordinateScale", {1,1})
-      put(self.shader, "textureGenScale", {1,1})
-      put(self.shader, "decalDepthBias", 0)
-      sendTextureWrapMode(self.shader, "primaryWrapMode", "clamp", "clamp")
-      sendTextureWrapMode(self.shader, "secondaryWrapMode", "clamp", "clamp")
-      put(self.shader, "boundedUVEnabled",
-        self.boundedTextureUV and 1 or 0)
-      put(self.shader, "smoothTextureFiltering",
-        self.smoothArenaTextures and 1 or 0)
     end
 
     local function drawPass(additive)
@@ -3165,7 +3117,7 @@ function Renderer:renderToCanvas(width, height, options)
           local attributes = self.handlerState and self.handlerState.attributesBySite
           local attribute = site and attributes and attributes[site]
           local primitiveColor = attribute and attribute.color
-            or (material and material.primitiveColor) or { 1, 1, 1, 1 }
+            or (material and material.primitiveColor) or ONE
           local sets = self.handlerState and self.handlerState.textureSetBySite
           local set = self:callbackUsesMaterialFx(part.prim)
             and site and sets and sets[site] or nil
@@ -3193,10 +3145,10 @@ function Renderer:renderToCanvas(width, height, options)
             put(self.shader, "effectIntensityMode",
               part.prim.effect == "fire" and 2
                 or (material and material.intensity and 1 or 0))
-            put(self.shader, "primitiveColor",
+            putList(self.shader, "primitiveColor",
               primitiveColor)
-            put(self.shader, "environmentColor",
-              material and material.environmentColor or { 1, 1, 1, 1 })
+            putList(self.shader, "environmentColor",
+              material and material.environmentColor or ONE)
             local n64Combiner=sendN64Combiner(self.shader,material)
             put(self.shader, "n64CoveragePassthrough",
               Renderer.arenaCombinerCoveragePassthrough(
@@ -3218,7 +3170,7 @@ function Renderer:renderToCanvas(width, height, options)
                 set.samplers and set.samplers[1])
             end
             put(self.shader, "textureCoordinateScale",
-              {uvScaleS,uvScaleT})
+              uvScaleS,uvScaleT)
             local secondaryScaleS,secondaryScaleT=1,1
             if set and set[2] then
               secondaryScaleS,secondaryScaleT=Renderer.callbackTextureCoordinateScale(
@@ -3226,7 +3178,7 @@ function Renderer:renderToCanvas(width, height, options)
                 set.samplers and set.samplers[2])
             end
             put(self.shader, "secondaryCoordinateScale",
-              {secondaryScaleS,secondaryScaleT})
+              secondaryScaleS,secondaryScaleT)
             local secondary = set and Pack.image(model, set[2]) or nil
             if secondary then
               local secondaryWrapS,secondaryWrapT=
@@ -3237,23 +3189,21 @@ function Renderer:renderToCanvas(width, height, options)
                 pcall(secondary.setWrap, secondary, physicalTextureWrap(secondaryWrapS),
                   physicalTextureWrap(secondaryWrapT))
               end
-              put(self.shader, "secondaryTexture", secondary)
+              give(self.shader, "secondaryTexture", secondary)
               local sw,sh=imageDimensions(secondary,model.textures[set[2]])
-              put(self.shader, "secondarySize", {sw,sh})
+              put(self.shader, "secondarySize", sw,sh)
               put(self.shader, "secondaryMix", set.mix or (100 / 255))
               local a,b=Renderer.callbackTextureScroll(set,primaryOwned)
               local aS,aT=foldedTextureScroll(a,wrapS,wrapT,
                 self.boundedTextureUV)
               local bS,bT=foldedTextureScroll(b,secondaryWrapS,secondaryWrapT,
                 self.boundedTextureUV)
-              put(self.shader, "textureScroll", {
-                aS,aT,bS,bT,
-              })
+              put(self.shader, "textureScroll", aS, aT, bS, bT)
               put(self.shader, "secondaryEnabled", 1)
             else
               put(self.shader, "secondaryEnabled", 0)
               sendTextureWrapMode(self.shader,"secondaryWrapMode","clamp","clamp")
-              put(self.shader, "textureScroll", { 0, 0, 0, 0 })
+              put(self.shader, "textureScroll", 0, 0, 0, 0)
             end
             local arenaAlphaMode = part.prim.arenaAlphaMode
             put(self.shader, "alphaCutoff",
@@ -3266,10 +3216,10 @@ function Renderer:renderToCanvas(width, height, options)
           if texture then
             local tw,th=imageDimensions(texture,
               model.textures[self:currentTexture(part.prim)])
-            put(self.shader, "primarySize", {tw,th})
+            put(self.shader, "primarySize", tw,th)
             local gs,gt=Sampler.textureGenScale(part.prim.sampler,
               part.prim.textureScale,tw,th)
-            put(self.shader, "textureGenScale",{gs,gt})
+            put(self.shader, "textureGenScale",gs,gt)
             put(self.shader, "textureGenEnabled",
               renderState.textureGenEnabled and 1 or 0)
           end
