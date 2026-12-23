@@ -52,7 +52,7 @@ end
 local function fogShader()
   if shaderTried then return softShader end
   shaderTried = true
-  local ok, made = pcall(love.graphics.newShader, [[
+  local ok, made = pcall(V.require("NewShader").make, [[
     uniform mat4 vp;
     uniform mat4 model;
     uniform vec3 eye;

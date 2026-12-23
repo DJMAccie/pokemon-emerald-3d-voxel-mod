@@ -15,7 +15,7 @@ function R.newMesh(verts,indices,format)
  for _,v in ipairs(verts)do assert(v[7]==12 and v[2]>=v[7],'bank sunk through raised floor')end
  return {setTexture=function()end,release=function()releases=releases+1 end}
 end
-local modules={Voxel3D=R,Mat4=dofile('lib/Mat4.lua')}
+local modules={Voxel3D=R,Mat4=dofile('lib/Mat4.lua'),NewShader=dofile('lib/NewShader.lua')}
 local M=assert(loadfile('lib/TowerGraveMist.lua'))({require=function(n)return assert(modules[n],n)end})
 local map={def={width=4,height=4}}
 local layout={anchors={{2,2},{4,4}},walk=function()return true end,ground=function()return 12 end}

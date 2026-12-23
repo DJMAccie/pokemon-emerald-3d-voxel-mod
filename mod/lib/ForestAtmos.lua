@@ -413,7 +413,7 @@ local function rayShaderFor(steps)
     return nil
   end
   local src = "#define STEPS " .. steps .. "\n" .. RAY_SHADER
-  local ok, sh = pcall(love.graphics.newShader, src)
+  local ok, sh = pcall(V.require("NewShader").make, src)
   if not ok then
     say(key, "ray shader refused -- beams off, fog stays: "
         .. tostring(sh))
@@ -538,7 +538,7 @@ local function partShader()
     shaders.part = false
     return nil
   end
-  local ok, sh = pcall(love.graphics.newShader, PART_SHADER)
+  local ok, sh = pcall(V.require("NewShader").make, PART_SHADER)
   shaders.part = (ok and sh) or false
   return shaders.part or nil
 end

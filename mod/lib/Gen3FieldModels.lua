@@ -244,7 +244,7 @@ function M.begin(outdoors)
  M.on=not M.off and e and e.fieldModel and e.models and (not e.modelsEnabled or e.modelsEnabled())and R.depthReadable~=nil
  if M.on then
   if not shader then
-   local ok,s=pcall(love.graphics.newShader,PIXEL,VERTEX)
+   local ok,s=pcall(V.require("NewShader").make,PIXEL,VERTEX)
    if not ok then print('[field models] '..tostring(s));M.off=true;M.on=false;return end
    shader=s
   end

@@ -781,7 +781,7 @@ function Water.shader(skyOnly)
     if not (love.graphics and love.graphics.newShader) then
       family[false] = false
     else
-      local ok, sh = pcall(love.graphics.newShader, source(skyOnly))
+      local ok, sh = pcall(V.require("NewShader").make, source(skyOnly))
       if not ok and V and V.mod and V.mod.log then
         V.mod.log:warn("water shader did not compile: %s -- lakes draw flat",
                        tostring(sh))

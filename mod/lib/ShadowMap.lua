@@ -100,7 +100,7 @@ ShadowMap.bias = 0
 
 local function getShader()
   if shader == nil then
-    local ok, sh = pcall(love.graphics.newShader, SHADER)
+    local ok, sh = pcall(V.require("NewShader").make, SHADER)
     shader = (ok and sh) or false
   end
   return shader or nil

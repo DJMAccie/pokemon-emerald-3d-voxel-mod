@@ -609,7 +609,7 @@ local IDENTITY = Mat4.identity()
 
 function Voxel3D.shader()
   if shaders[false] == nil then
-    local ok, sh = pcall(love.graphics.newShader, SHADER)
+    local ok, sh = pcall(V.require("NewShader").make, SHADER)
     shaders[false] = ok and sh or false
   end
   return shaders[false] or nil
@@ -617,7 +617,7 @@ end
 
 function Voxel3D.unlitShader()
   if unlitShader == nil then
-    local ok, sh = pcall(love.graphics.newShader,
+    local ok, sh = pcall(V.require("NewShader").make,
                          "#define UNLIT_ONLY 1\n" .. SHADER)
     unlitShader = ok and sh or false
   end
@@ -657,26 +657,6 @@ function Voxel3D.backdropShader()
     backdropShader = ok and sh or false
   end
   return backdropShader or nil
-end
-
--- LOVE 12's Metal path flips Image texture coords; love.system is unavailable to mods.
-function Voxel3D.metalRenderer()
-  if not (love and love.getVersion) then return false end
-  local versionOK, major = pcall(love.getVersion)
-  if not versionOK or type(major) ~= "number" or major < 12 then
-    return false
-  end
-  if not (love and love.graphics and love.graphics.getRendererInfo) then
-    return false
-  end
-  local ok, name, version, vendor, device =
-    pcall(love.graphics.getRendererInfo)
-  if not ok then return false end
-  local info = table.concat({ tostring(name), tostring(version),
-                              tostring(vendor), tostring(device) }, " "):lower()
-  return info:find("metal", 1, true) ~= nil
-      or (info:find("apple", 1, true) ~= nil
-          and info:find("opengl es", 1, true) ~= nil)
 end
 
 function Voxel3D.available()
@@ -1331,11 +1311,6 @@ function Voxel3D.coverRect(iw, ih, cw, ch, topOffset)
   return (cw - iw * scale) / 2, -crop * scale, scale, crop
 end
 
-function Voxel3D.backdropTransform(iw, ih, x, y, scale, metal)
-  if metal then return x, y + ih * scale, scale, -scale end
-  return x, y, scale, scale
-end
-
 function Voxel3D.backdrop(image, topOffset, sharp)
   if not (active and image and image.getDimensions) then return false end
   local ok, iw, ih = pcall(image.getDimensions, image)
@@ -1351,9 +1326,7 @@ function Voxel3D.backdrop(image, topOffset, sharp)
   end
   love.graphics.setDepthMode()
   love.graphics.setColor(1, 1, 1, 1)
-  local dx, dy, sx, sy = Voxel3D.backdropTransform(
-    iw, ih, x, y, scale, Voxel3D.metalRenderer())
-  love.graphics.draw(image, dx, dy, 0, sx, sy)
+  love.graphics.draw(image, x, y, 0, scale, scale)
   love.graphics.setDepthMode("lequal", true)
   if sceneShader then
     love.graphics.setShader(sceneShader)

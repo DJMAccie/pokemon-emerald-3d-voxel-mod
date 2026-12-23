@@ -8,6 +8,8 @@
 /dist/
 # LÖVE 11.5 of love2d/love (tag 11.5), as downloaded: love.app, win64/, the two zips
 /app/love-11.5/
+# LÖVE 12 source and its Apple libraries, as downloaded (app/build_ios.sh)
+/app/love-12-ios/
 
 # oude losse git-geschiedenis van mod/ en mod/models, alleen lokaal
 /archief/

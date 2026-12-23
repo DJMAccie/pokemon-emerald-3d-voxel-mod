@@ -1,5 +1,6 @@
 -- Render animated 3D models, material effects and shadows in battle and in the overworld.
 local Build = require("mods.emerald_3d_voxel_mod.models.lib.build")
+local NewShader = require("mods.emerald_3d_voxel_mod.lib.NewShader")
 local Pack = require("mods.emerald_3d_voxel_mod.models.lib.pack")
 local Handlers = require("mods.emerald_3d_voxel_mod.models.lib.model_handlers")
 local DynamicObject = require("mods.emerald_3d_voxel_mod.models.lib.effects.dynamic_object")
@@ -1482,12 +1483,12 @@ function Renderer.new(model, options)
     else
       shaderSource,shaderTier=Renderer.activeShaderSource(options)
     end
-    local ok, shader = pcall(love.graphics.newShader,shaderSource)
+    local ok, shader = pcall(NewShader.make,shaderSource)
     if ok and shader then
       self.shader, self.shaderTier = shader,shaderTier
     else
       self.shaderError = tostring(shader)
-      local fallbackOK, fallback = pcall(love.graphics.newShader, CAMERA_SHADER)
+      local fallbackOK, fallback = pcall(NewShader.make, CAMERA_SHADER)
       if fallbackOK and fallback then
         self.shader, self.shaderTier = fallback, "camera"
       else
@@ -1496,7 +1497,7 @@ function Renderer.new(model, options)
       end
     end
     local shadowSource=options.fieldShadow and "#define FIELD_ACTOR_SHADOW 1\n"..SHADOW_SHADER or SHADOW_SHADER
-    local shadowOK,shadow=pcall(love.graphics.newShader,shadowSource)
+    local shadowOK,shadow=pcall(NewShader.make,shadowSource)
     if shadowOK then self.shadowShader=shadow end
   elseif love and love.graphics then
     return nil, "Stadium 2 model shader support is unavailable"
