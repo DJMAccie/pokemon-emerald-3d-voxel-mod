@@ -4,7 +4,7 @@ Pokémon Emerald rebuilt as a 3D voxel world. You walk the same Hoenn, but the m
 with a camera you can turn. A free app for Mac and Windows, and also a mod for gen1recomp, the Gen 1-3 native
 recompilation engine that it is built on.
 
-**Version 0.3.0.** The whole of Hoenn is in 3D, every Gen 1-3 Pokémon walks the overworld, and 3D battles work.
+**Version 0.3.1.** The whole of Hoenn is in 3D, every Gen 1-3 Pokémon walks the overworld, and 3D battles work.
 Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod>
 
 **Trailer:** <https://petyabouianov.com/emerald-voxel#trailer> (gameplay, recorded in the game)
@@ -51,7 +51,7 @@ Windows warns about an unknown publisher, because the app is not signed there: *
 
 ### As a mod in gen1recomp
 
-Download `emerald_3d_voxel_mod-0.3.0.zip` from the [releases page](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases),
+Download `emerald_3d_voxel_mod-0.3.1.zip` from the [releases page](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases),
 unzip it and copy the single folder `emerald_3d_voxel_mod` into the game's `mods` folder
 (macOS: `~/Library/Application Support/pokemon-love2d/mods/`). Tested on gen1recomp 0.4.20. The game asks for Stadium 2 itself;
 a Colosseum disc image goes in `mods/emerald_3d_voxel_mod/baseroms/`.
