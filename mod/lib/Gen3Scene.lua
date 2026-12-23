@@ -354,7 +354,8 @@ M.SHORT_ARM_LIFT_DEG=6 -- overworld: extra down-tilt for an arm 35 units short, 
 M.RISE_LIFT_DEG=6 -- a high lens shows the feet too
 local CROWN={edges=.45,own={[0x026]=true,[0x027]=true}} -- own: the general tileset's secret-base tree (Routes 110-121) stands as its own tree, never a forest crown edge
 M.NEAR_NORTH=8
-M.NEAR_STREAM=.005
+M.NEAR_TALL={side=3,south=12}
+M.NEAR_STREAM=jit and jit.status and jit.status() and .005 or .010 -- a phone has no JIT: the same work takes longer there
 M.STREAM=.008
 M.STAND_IN=8 -- a kept scene of the same map shows while the new one builds only if it reaches this many cells past the player
 M.DEBUG_REACH=32
@@ -390,6 +391,13 @@ local function tourBounds(direct,bx,bz)
  end
  return x0,z0,x1,z1
 end
+-- The cells of the first view around the block of the player. A screen that stands up shows fewer at each side and more behind them.
+local standing=false
+local function nearBounds(bx,bz,cam)
+ local r,north=M.NEAR,(cam and (cam.level or 0)<6) and M.NEAR_NORTH or 0
+ local side,south=standing and M.NEAR_TALL.side or 0,standing and M.NEAR_TALL.south or 0
+ return bx-r+side,bz-r-north,bx+r+6-side,bz+r+6-north+south
+end
 local function request(game,cam,near)
  local replay=cam and cam.replay
  local def=replay and replay.def or Map.currentDef();if not def or not def.midLayout then return false end
@@ -421,8 +429,8 @@ local function request(game,cam,near)
  elseif not budget then x0,z0,x1,z1=BoundarySelect.bounds(regions,16)end
  if near and not debugWalk and not replay and near<radius then
   radius=near;budget=near*16
-  local north=(cam and (cam.level or 0)<6) and M.NEAR_NORTH or 0
-  x0,z0,x1,z1=math.max(x0,bx-radius),math.max(z0,bz-radius-north),math.min(x1,bx+radius+6),math.min(z1,bz+radius+6-north)
+  local a,b,c,d=nearBounds(bx,bz,cam)
+  x0,z0,x1,z1=math.max(x0,a),math.max(z0,b),math.min(x1,c),math.min(z1,d)
  end
  local tiles=tileIdentity(regions)
  local context=SceneCache.key(regions,0,0,0,0,tiles,cam)
@@ -2415,9 +2423,7 @@ local function aheadRequest(game,cam,entry,reach)
   radius,budget=64,nil
   x0,z0,x1,z1=tourBounds(m.direct,math.floor(px/96)*6,math.floor(pz/96)*6)
  else
-  local bx,bz=math.floor(px/96)*6,math.floor(pz/96)*6
-  local north=(cam.level or 0)<6 and M.NEAR_NORTH or 0
-  x0,z0,x1,z1=bx-radius,bz-radius-north,bx+radius+6,bz+radius+6-north
+  x0,z0,x1,z1=nearBounds(math.floor(px/96)*6,math.floor(pz/96)*6,cam)
  end
  local tiles=tileIdentity(m.regions)
  local context=SceneCache.key(m.regions,0,0,0,0,tiles,cam)
@@ -2488,6 +2494,7 @@ end
 local SCENE_FIELDS={'sceneDef','distance','fadeExtent','fillCounts','forestTrees','stairCount','propCount','cliffCount','objectCount'}
 local function prepare(game,vw,vh,cam)
  Budget.collect()
+ standing=vh>vw
  local req=request(game,cam);if not req then return false end
  local debugWalk=walkGate(cam)
  stream.capacity=debugWalk and 3 or 4
@@ -3164,7 +3171,7 @@ function M.draw(game,vw,vh,cam)
    local dist=cam.dist or bc.dist
    local height=(cam.height or bc.height)+((cam.pitch or .38)-.38)*bc.pitchUnits
    local look,lookY=cam.look or bc.look,cam.lookY or bc.lookY
-   R.camera={eye={cx-dx*dist,ground+height,cz-dz*dist},focus={cx+dx*look,ground+lookY,cz+dz*look},fov=math.rad(cam.fov or bc.fov)}
+   R.camera={eye={cx-dx*dist,ground+height,cz-dz*dist},focus={cx+dx*look,ground+lookY,cz+dz*look},fov=V.require('Gen3Battle').pictureFov(cam.fov or bc.fov,vw,vh)}
   end
  else
   -- a cave, or a pit in the seabed: its south rim stands between the lens and the swimmer

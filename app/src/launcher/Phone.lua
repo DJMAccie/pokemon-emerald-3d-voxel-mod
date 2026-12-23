@@ -12,11 +12,31 @@ Phone.on = os_name == "iOS" or os_name == "Android" or os.getenv("E3D_PHONE") ==
 
 local function real(name) return love.filesystem.getSaveDirectory() .. "/" .. name end
 
+-- The default places of the buttons keep the text of the game free; the engine puts L and R (standing) and START and
+-- SELECT (lying) on top of it. The player can still move them. The picture of the game is 3:2, in the middle.
+local TouchControls = require("src.core.TouchControls")
+local places = TouchControls.defaultLayout
+local function clearOfText(ww, wh, ox, oy, scale, shoulders)
+  local L = places(ww, wh, ox, oy, scale, shoulders)
+  local pad, l, r, ss = L.dpad, L.l, L.r, L.start.w
+  local top = pad.cy - pad.w / 2
+  if ww > wh then                                          -- one above the other in the side bars
+    local y = l.cy - l.h / 2 - ss * 1.05
+    L.select.cx, L.select.cy, L.start.cx, L.start.cy = l.cx, y, r.cx, y
+  else
+    local w, h = love.graphics.getDimensions()
+    l.cy = math.max(l.cy, math.min(h / 2 + w / 3 + l.h * 0.8, top - l.h * 0.8))
+    r.cy = l.cy
+  end
+  return L
+end
+
 function Phone.clear() love.filesystem.remove(COPY) end
 
 -- What an earlier start left behind. A file that arrived while Android had closed the app is still welcome.
 function Phone.start()
   local fs = love.filesystem
+  TouchControls.defaultLayout = clearOfText
   if not fs.getInfo(DONE) then Phone.clear() end
   local part = fs.getInfo(COPY .. ".part")
   if part and os.time() - (part.modtime or 0) > 60 then fs.remove(COPY .. ".part") end

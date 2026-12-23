@@ -94,7 +94,7 @@ local function canvas()
  c:setFilter('nearest','nearest');return c
 end
 local function targets()
- shader=shader or love.graphics.newShader(COMPOSITE)
+ shader=shader or V.require("NewShader").make(COMPOSITE)
  if colour then return end
  colour,more=canvas(),canvas()
  depth=assert(R.newDepth(M.SHEET,M.SHEET),'no readable model depth')

@@ -170,6 +170,7 @@ function Screen:draw(rows, fill, play, complete, newer)
     local _, parts = self.font:getWrap(text, W / small - 24)
     for _, part in ipairs(parts) do lines[#lines + 1] = part; long = math.max(long, self.font:getWidth(part)) end
   end
+  if love.system.getOS() == "Android" then bottom = bottom - 26 / small end   -- its home bar covers our picture after the file picker
   rect(t.slate, -X / small, bottom - 17 * #lines - 7, long + 24 + X / small, 17 * #lines + 7 + love.graphics.getHeight() / small)
   for i, line in ipairs(lines) do self:text(line, 12, bottom - 17 - (#lines - i) * 17, t.white) end
   love.graphics.pop()

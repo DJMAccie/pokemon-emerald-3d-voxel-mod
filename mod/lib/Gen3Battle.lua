@@ -71,7 +71,13 @@ end
 
 M.CAM={dist=80,height=26,look=36,lookY=-12,fov=38,pitchUnits=40}
 M.MARGIN={left=.04,right=.96,top=.06}
-local FRAME_ASPECT=1280/720
+-- The native frame (3:2, with the HUD) fills the width of a standing screen: the margins are those of that frame
+local FRAME,WIDEST=3/2,1280/720
+function M.frameAspect(vw,vh)return math.max(FRAME,math.min(WIDEST,vw/vh))end
+-- The fov (radians, vertical) of the whole picture, for a fov (degrees) of the native frame
+function M.pictureFov(fov,vw,vh)
+ return 2*math.atan(math.tan(math.rad(fov)/2)*math.max(1,FRAME*vh/vw))
+end
 
 local function placements(camera)
  local Models=V.require('Gen3StadiumModels')
@@ -140,7 +146,7 @@ local function projectorOf(vp)
  end
 end
 
-local function restProjector(camera,fov)
+local function restProjector(camera,fov,aspect)
  local Scene=V.require('Gen3Scene')
  local Mat4=V.require('Mat4')
  local c=M.CAM
@@ -152,26 +158,28 @@ local function restProjector(camera,fov)
  local height=c.height -- the rest pose: pitch .38, no cut lift
  local eye={cx-dx*dist,ground+height,cz-dz*dist}
  local focus={cx+dx*c.look,ground+c.lookY,cz+dz*c.look}
- local proj=Mat4.perspective(math.rad(fov),FRAME_ASPECT,math.max(1,dist*.05),dist*4+4096)
+ local proj=Mat4.perspective(math.rad(fov),aspect,math.max(1,dist*.05),dist*4+4096)
  return projectorOf(Mat4.mul(Mat4.mul(Mat4.scale(1,-1,1),proj),Mat4.lookAt(eye,focus,{0,1,0})))
 end
 
 M.FOV_MAX=62
 -- A giant widens the view: a camera further back would stand in the trees
-function M.fit(camera)
- local boxes={}
+function M.fit(camera,vw,vh)
+ local boxes,P={},placements(camera)
+ local aspect,standing=M.frameAspect(vw,vh),vh>vw
  for _,side in ipairs({'player','enemy'})do
-  local pl=placements(camera)[side]
+  local pl=P[side]
   if pl then boxes[#boxes+1]=boxOf(pl) end
  end
- if #boxes==0 then return M.CAM.fov end
+ local least=camera.fov or M.CAM.fov
+ if #boxes==0 then return least end
  local M_=M.MARGIN
- for fov=M.CAM.fov,M.FOV_MAX do
-  local project=restProjector(camera,fov)
+ for fov=least,M.FOV_MAX do
+  local project=restProjector(camera,fov,aspect)
   local ok=true
   for _,box in ipairs(boxes)do
    local f=frameOf(box,project)
-   if not f or f.left<M_.left or f.right>M_.right or f.top<M_.top then ok=false break end
+   if not f or f.left<M_.left or f.right>M_.right or not standing and f.top<M_.top then ok=false break end
   end
   if ok then return fov end
  end
@@ -327,7 +335,7 @@ function M.install()
    battleState=Battle._st
   end
   M.orbit(camera,love.timer.getDelta())
-  camera.fov=math.max(camera.fov or M.CAM.fov,M.fit(camera))
+  camera.fov=M.fit(camera,Renderer:worldViewSize())
   camera.plate=V.require('UiBackplates').arenaWhite() and {color={1,1,1,1}} or nil
   Models.update(love.timer.getDelta())
   local G=love.graphics

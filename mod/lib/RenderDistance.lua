@@ -20,7 +20,7 @@ function RenderDistance.radius()
   if cells == "auto" then
     local okP, platform = pcall(require, "src.core.Platform")
     local caps = okP and platform.detect and platform.detect() or {}
-    cells = (caps.mobile or caps.console or caps.nx) and 16 or 32
+    cells = (caps.console or caps.nx) and 16 or 32 -- a phone too: standing up it sees far, with 16 the world was a small disc in the sky
   end
   cells = tonumber(cells)
   if not cells then return nil end
@@ -33,7 +33,7 @@ function RenderDistance.haze(color,extent,origin,bounds)
  end
  local radius=RenderDistance.radius() or extent or 1536
  local edge=math.max(96,radius-96)
- return {color=color,start=edge*.9,density=7/(edge*.1),heightK=0,origin=origin}
+ return {color=color,start=edge*.8,density=5/(edge*.2),heightK=0,origin=origin}
 end
 function RenderDistance.horizonHaze(color,origin,bounds,weatherDensity,weatherId)
  local start,density=960,0.00145

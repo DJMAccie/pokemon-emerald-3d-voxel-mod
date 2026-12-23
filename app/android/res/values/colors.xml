@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_card">#ECE7D8</color>   <!-- the card in app/icon/main.lua -->
+</resources>

@@ -10,7 +10,8 @@ additional terms of the engine. It comes without any warranty. The full text is 
 | Engine (gen1recomp v0.4.20, with our changes) | GPL-3.0 with additional terms: `LICENSE.MD` |
 | Launcher (`app/` in our repository) | GPL-3.0 |
 | The 3D voxel mod (`mod/`) | MIT: `LICENSE` in the mod folder; its Colosseum converter is GPL-3.0-or-later |
-| LÖVE 11.5, which runs the game | zlib, and the licences of its libraries: `license.txt` |
+| LÖVE, which runs the game: 11.5 on Windows, Mac and Android, a test version of 12 on iPhone and iPad | zlib, and the licences of its libraries: `license.txt` |
+| File picker and other parts for phones (`mobile/` of the engine, with our changes) | GPL-3.0 with additional terms: `LICENSE.MD` |
 
 ## Source code
 

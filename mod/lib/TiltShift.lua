@@ -50,7 +50,7 @@ local ping, pong, cw, ch = nil, nil, 0, 0
 
 local function getShader()
   if shader == nil then
-    local ok, sh = pcall(function() return love.graphics.newShader(SHADER) end)
+    local ok, sh = pcall(function() return V.require("NewShader").make(SHADER) end)
     shader = (ok and sh) or false
   end
   return shader or nil

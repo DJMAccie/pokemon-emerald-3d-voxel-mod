@@ -2,17 +2,20 @@
 local V=...
 local M={}
 local NAMES=V.data('battle_species_dex_386')
--- Battler species as a national-dex name ("TREECKO"), or the raw value when unknown.
+local known={}
+-- Battler species as a national-dex name ("TREECKO"), or the raw value when unknown. Asked several times per frame.
 function M.speciesFor(battler)
  local species=battler and battler.mon and battler.mon.species
+ if known[species or 0] then return known[species] end
+ local raw,sure=species,type(species)=='string'
  if type(species)=='number' then
   local ok,P=pcall(require,'src.core.game3.pokemon')
   if ok and type(P)=='table' and type(P.national)=='function' then
-   local okN,n=pcall(P.national,species);if okN and tonumber(n) then species=tonumber(n) end
+   local okN,n=pcall(P.national,species);if okN and tonumber(n) then species,sure=tonumber(n),true end
   end
  end
  local n=type(species)=='number' and species or type(species)=='string' and tonumber(species:match('^#?0*(%d+)$'))
- if n and n%1==0 then return NAMES[n] or species end
+ if n and n%1==0 and NAMES[n] then if sure then known[raw]=NAMES[n] end;return NAMES[n] end
  return species
 end
 function M.isShiny(battler)

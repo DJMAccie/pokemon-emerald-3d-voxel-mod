@@ -11,6 +11,13 @@ local flat = "#ifdef VERTEX\nvec4 position(mat4 theirs, vec4 v) { return theirs 
 N.make(flat); assert(got[1] == flat, "a shader with the matrix of LÖVE must stay")
 N.make("pixel", src); assert(got[1] == "pixel" and got[2]:find("position11", 1, true))
 major = 11; N.make(src, "b"); assert(got[1] == src and got[2] == "b")
+-- Android: fine numbers everywhere, and effect keeps LÖVE's own line but takes its places from the source
+love.graphics.getRendererInfo = function() return "OpenGL ES" end
+N.make("#pragma language glsl3\nuniform float a;\nvec4 effect(vec4 c,Image t,vec2 uv,vec2 px){return Texel(t,uv);}")
+assert(got[1]:find("^#pragma language glsl3\n#ifdef GL_ES\nprecision highp float;\nprecision highp sampler2D;\n#endif\nuniform"), got[1])
+assert(got[1]:find("mediump vec4 effect(mediump vec4 c, lowp Image t, mediump vec2 coarse1, mediump vec2 coarse2) {"
+  .. " vec2 uv = VaryingTexCoord.st; vec2 px = love_PixelCoord;return Texel(t,uv);}", 1, true), got[1])
+N.make("precision highp float; own"); assert(got[1] == "precision highp float; own")
 
 -- the real shaders: which of them turn
 local function read(file) local f = assert(io.open(file)); local text = f:read("*a"); f:close(); return text end

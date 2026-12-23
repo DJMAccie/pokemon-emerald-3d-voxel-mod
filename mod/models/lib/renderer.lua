@@ -1870,6 +1870,50 @@ function Renderer:updateHandlers()
   end
 end
 
+-- The points of a part per bone, flat: a phone has no JIT, and this loop runs for each point in each frame.
+-- used = in a triangle: only those follow the anchor.
+local function boneGroups(part)
+  local prim, rows = part.prim, part.rows
+  if part.boneGroups and part.groupPrim == prim and part.groupRows == rows then return part.boneGroups end
+  local groups, byKey = {}, {}
+  for k = 1, prim.nverts do
+    local bone, used = prim.skin[k], part.used[k] and true or false
+    local key = bone * 2 + (used and 1 or 0)
+    local group = byKey[key]
+    if not group then
+      group = { bone = bone, used = used, ks = {}, rows = {}, src = {}, x = 0, y = 0, z = 0 }
+      byKey[key], groups[#groups + 1] = group, group
+    end
+    local ks, src, p = group.ks, group.src, k * 3
+    ks[#ks + 1], group.rows[#ks + 1] = k, rows[k]
+    local x, y, z = prim.pos[p - 2], prim.pos[p - 1], prim.pos[p]
+    group.x, group.y, group.z = group.x + x, group.y + y, group.z + z
+    local n = #src
+    src[n + 1], src[n + 2], src[n + 3] = x, y, z
+    src[n + 4], src[n + 5], src[n + 6] = prim.nrm[p - 2], prim.nrm[p - 1], prim.nrm[p]
+  end
+  part.boneGroups, part.groupPrim, part.groupRows, part.drawMap = groups, prim, rows, nil
+  return groups
+end
+
+-- geometryAnchor() of the pose that is being made, before its points are written
+function Renderer:poseAnchor(root)
+  local x, y, z, n = 0, 0, 0, 0
+  for _, part in ipairs(self.parts) do
+    for _, group in ipairs(part.boneGroups) do
+      if group.used and group.shown then
+        local m, count = group.matrix, #group.rows
+        x = x + (m[1][1] * group.x + m[1][2] * group.y + m[1][3] * group.z + m[1][4] * count) * root
+        y = y + (m[2][1] * group.x + m[2][2] * group.y + m[2][3] * group.z + m[2][4] * count) * root
+        z = z + (m[3][1] * group.x + m[3][2] * group.y + m[3][3] * group.z + m[3][4] * count) * root
+        n = n + count
+      end
+    end
+  end
+  if n == 0 then return { 0, 0, 0 } end
+  return { x / n, y / n, z / n }
+end
+
 function Renderer:updatePose(force)
   local anim = self.animIndex and self.model.anims[self.animIndex] or nil
   local frame, finished = sourceFrame(anim, self.time, self.loop)
@@ -1926,48 +1970,26 @@ function Renderer:updatePose(force)
   end
   local hidden = self.handlerState and self.handlerState.bit0ByBone or nil
   for _, part in ipairs(self.parts) do
-    local prim, rows = part.prim, part.rows
-    for k = 1, prim.nverts do
-      local bi = prim.skin[k] + 1
-      local m = mats[bi]
-      local normalM=pivots and pivots[bi] or m
-      local row = rows[k]
-      local visible = not (hidden and hidden[prim.skin[k]] == false)
-      part.visible[k] = m ~= nil and visible
-      if m and visible then
-        local x, y, z = prim.pos[k * 3 - 2], prim.pos[k * 3 - 1], prim.pos[k * 3]
-        row[1] = (m[1][1] * x + m[1][2] * y + m[1][3] * z + m[1][4]) * root
-        row[2] = (m[2][1] * x + m[2][2] * y + m[2][3] * z + m[2][4]) * root
-        row[3] = (m[3][1] * x + m[3][2] * y + m[3][3] * z + m[3][4]) * root
-        local nx, ny, nz = prim.nrm[k * 3 - 2], prim.nrm[k * 3 - 1], prim.nrm[k * 3]
-        row[6], row[7], row[8] = normalize3(
-          normalM[1][1] * nx + normalM[1][2] * ny + normalM[1][3] * nz,
-          normalM[2][1] * nx + normalM[2][2] * ny + normalM[2][3] * nz,
-          normalM[3][1] * nx + normalM[3][2] * ny + normalM[3][3] * nz)
-      else
-        row[1], row[2], row[3] = 0, 0, 0
-        row[6], row[7], row[8] = 0, 1, 0
+    local groups = boneGroups(part)
+    local remap = part.drawMap == nil or part.mapMesh ~= part.mesh
+    for g = 1, #groups do
+      local group = groups[g]
+      local off = hidden ~= nil and hidden[group.bone] == false
+      if off ~= group.off then group.off, remap = off, true end
+      group.matrix = mats[group.bone + 1]
+      local shown = group.matrix ~= nil and not off
+      if shown ~= group.shown then
+        group.shown = shown
+        local ks, visible = group.ks, part.visible
+        for i = 1, #ks do visible[ks[i]] = shown end
       end
     end
-    if part.mesh and part.mesh.setVertices then pcall(part.mesh.setVertices, part.mesh, rows) end
-    if part.mesh and part.mesh.setVertexMap then
-      local map = {}
-      for ii = 1, #prim.idx, 3 do
-        local a, b, c = prim.idx[ii], prim.idx[ii + 1], prim.idx[ii + 2]
-        if a and b and c then
-          local sa, sb, sc = prim.skin[a] or 0, prim.skin[b] or 0, prim.skin[c] or 0
-          if not hidden or (hidden[sa] ~= false and hidden[sb] ~= false and hidden[sc] ~= false) then
-            map[#map + 1], map[#map + 2], map[#map + 3] = a, b, c
-          end
-        end
-      end
-      pcall(part.mesh.setVertexMap, part.mesh, map)
-      -- The battle-FX batcher reads the visible triangles from here.
-      part.drawMap = map
-    end
+    part.remap = remap
   end
+  -- The drift of the body, from the sums of each bone: the points below are then written only once.
+  local ax, ay, az = 0, 0, 0
   if self.anchorEnabled and self.bindAnchor and anim then
-    local now=self:geometryAnchor()
+    local now=self:poseAnchor(root)
     local dx,dy,dz=now[1]-self.bindAnchor[1],now[2]-self.bindAnchor[2],now[3]-self.bindAnchor[3]
     local dist=math.sqrt(dx*dx+dy*dy+dz*dz)
     local allow=self.lockTravel and 0 or math.max(.001,(tonumber(self.model.height) or 1)*.75)
@@ -1980,15 +2002,65 @@ function Renderer:updatePose(force)
     self.anchorX=(self.anchorX or tx)+(tx-(self.anchorX or tx))*a
     self.anchorY=(self.anchorY or ty)+(ty-(self.anchorY or ty))*a
     self.anchorZ=(self.anchorZ or tz)+(tz-(self.anchorZ or tz))*a
-    if self.anchorX~=0 or self.anchorY~=0 or self.anchorZ~=0 then
-      for _,part in ipairs(self.parts) do
-        for i,row in ipairs(part.rows) do
-          if part.used[i] and part.visible[i]~=false then
-            row[1]=row[1]-self.anchorX;row[2]=row[2]-self.anchorY;row[3]=row[3]-self.anchorZ
+    ax,ay,az=self.anchorX,self.anchorY,self.anchorZ
+  end
+  for _, part in ipairs(self.parts) do
+    local groups = part.boneGroups
+    for g = 1, #groups do
+      local group = groups[g]
+      local rows, src = group.rows, group.src
+      if group.shown then
+        local m, normalM = group.matrix, pivots and pivots[group.bone + 1] or group.matrix
+        local m1, m2, m3 = m[1], m[2], m[3]
+        local a1, a2, a3, a4 = m1[1] * root, m1[2] * root, m1[3] * root, m1[4] * root
+        local b1, b2, b3, b4 = m2[1] * root, m2[2] * root, m2[3] * root, m2[4] * root
+        local c1, c2, c3, c4 = m3[1] * root, m3[2] * root, m3[3] * root, m3[4] * root
+        if group.used then a4, b4, c4 = a4 - ax, b4 - ay, c4 - az end
+        m1, m2, m3 = normalM[1], normalM[2], normalM[3]
+        local d1, d2, d3 = m1[1], m1[2], m1[3]
+        local e1, e2, e3 = m2[1], m2[2], m2[3]
+        local f1, f2, f3 = m3[1], m3[2], m3[3]
+        local at = 1
+        for i = 1, #rows do
+          local row = rows[i]
+          local x, y, z = src[at], src[at + 1], src[at + 2]
+          row[1] = a1 * x + a2 * y + a3 * z + a4
+          row[2] = b1 * x + b2 * y + b3 * z + b4
+          row[3] = c1 * x + c2 * y + c3 * z + c4
+          x, y, z = src[at + 3], src[at + 4], src[at + 5]
+          local nx, ny, nz = d1 * x + d2 * y + d3 * z, e1 * x + e2 * y + e3 * z, f1 * x + f2 * y + f3 * z
+          local n = nx * nx + ny * ny + nz * nz
+          if n > 0 then
+            n = 1 / sqrt(n)
+            row[6], row[7], row[8] = nx * n, ny * n, nz * n
+          else
+            row[6], row[7], row[8] = 0, 1, 0
+          end
+          at = at + 6
+        end
+      else
+        for i = 1, #rows do
+          local row = rows[i]
+          row[1], row[2], row[3] = 0, 0, 0
+          row[6], row[7], row[8] = 0, 1, 0
+        end
+      end
+    end
+    if part.mesh and part.mesh.setVertices then pcall(part.mesh.setVertices, part.mesh, part.rows) end
+    if part.remap and part.mesh and part.mesh.setVertexMap then
+      local prim, map = part.prim, {}
+      for ii = 1, #prim.idx, 3 do
+        local a, b, c = prim.idx[ii], prim.idx[ii + 1], prim.idx[ii + 2]
+        if a and b and c then
+          local sa, sb, sc = prim.skin[a] or 0, prim.skin[b] or 0, prim.skin[c] or 0
+          if not hidden or (hidden[sa] ~= false and hidden[sb] ~= false and hidden[sc] ~= false) then
+            map[#map + 1], map[#map + 2], map[#map + 3] = a, b, c
           end
         end
-        if part.mesh and part.mesh.setVertices then pcall(part.mesh.setVertices,part.mesh,part.rows) end
       end
+      pcall(part.mesh.setVertexMap, part.mesh, map)
+      -- The battle-FX batcher reads the visible triangles from here.
+      part.drawMap, part.mapMesh = map, part.mesh
     end
   end
   return true

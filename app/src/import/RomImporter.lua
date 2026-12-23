@@ -182,6 +182,10 @@ end
 function Importer:update(dt)
   self.screen:update(dt or 0)
   if Phone.on then self:updatePhone() end
+  if self.touched then                     -- a finger that is gone points at nothing (when the file picker opens, nobody tells us that it left)
+    self.touched = self.touched - (dt or 0)
+    if self.touched < 0 then self.touched, self.screen.focus = nil, nil end
+  end
   local stadium, job = self.jobs.stadium, self.jobs.emerald
   if stadium then                           -- heavy work on this thread: first let the screen show it
     stadium.wait = stadium.wait - 1
@@ -246,14 +250,14 @@ function Importer:press(id)
   if path then self:startPath(path, id) end
 end
 
-function Importer:mousemoved(x, y) self.screen.focus = self.screen:at(x, y) end
+function Importer:mousemoved(x, y) if not Phone.on then self.screen.focus = self.screen:at(x, y) end end
 function Importer:mousepressed(x, y, button)
   if button ~= 1 then return end
-  if Phone.on then self.screen.focus = self.screen:at(x, y) end
+  if Phone.on then self.screen.focus, self.touched = self.screen:at(x, y), .25 end
   self:press(self.screen:at(x, y))
 end
-function Importer:mousereleased() if Phone.on then self.screen.focus = nil end end   -- a finger that is gone points at nothing
 function Importer:keypressed(key)
+  self.touched = nil
   if key == "down" or key == "tab" then self.screen:move(1)
   elseif key == "up" then self.screen:move(-1)
   elseif key == "return" or key == "kpenter" or key == "space" then self:press(self.screen.focus or self.ready and "play" or nil) end
@@ -262,7 +266,7 @@ function Importer:gamepadpressed(_, button)
   self:keypressed(({ dpdown = "down", dpup = "up", a = "return", start = "return" })[button])
 end
 
-for _, name in ipairs({ "textinput", "touchpressed", "touchmoved", "touchreleased", "gamepadreleased",
+for _, name in ipairs({ "mousereleased", "textinput", "touchpressed", "touchmoved", "touchreleased", "gamepadreleased",
   "gamepadaxis", "joystickpressed", "joystickreleased", "joystickaxis", "joystickhat", "wheelmoved", "focus" }) do
   Importer[name] = Importer[name] or function() end
 end

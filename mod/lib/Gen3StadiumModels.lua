@@ -8,38 +8,29 @@ local R=V.require('Voxel3D')
 local Pixels,Palette=V.require('Gen3FieldPixels'),V.require('BodyPalette')
 local adapter
 
-local function battler(st,id)
- local State=require('src.core.game3.battle.state')
- return State.battler(st,id)
+-- battle() runs several times per frame, and require goes through the sandbox: look each module up once
+local loaded={}
+local function engine(name)
+ local m=loaded[name]
+ if not m then m=require(name);loaded[name]=m end
+ return m
+end
+
+local moveRows={}
+local function moveRow(name)
+ local hit=moveRows[name]
+ if hit~=nil then return hit or nil end
+ local okM,Moves=pcall(engine,'src.core.game3.battle.moves')
+ local num=okM and Moves.numForName and Moves.numForName(name)
+ num=tonumber(num)
+ moveRows[name]=num and {index=num,number=num} or false
+ return moveRows[name] or nil
 end
 
 function M.battle()
- local Battle=require('src.core.game3.battle')
+ local Battle=engine('src.core.game3.battle')
  local st=Battle._st
  if not (st and Battle.isActive and Battle.isActive()) then return nil end
- local moveRows={}
- local function moveRow(name)
-  local hit=moveRows[name]
-  if hit~=nil then return hit or nil end
-  local okM,Moves=pcall(require,'src.core.game3.battle.moves')
-  local num=okM and Moves.numForName and Moves.numForName(name)
-  num=tonumber(num)
-  if num then
-   moveRows[name]={index=num,number=num}
-   return moveRows[name]
-  end
-  moveRows[name]=false
-  return nil
- end
-
- local WARM_MOVES={
-  "TACKLE","SCRATCH","POUND","GROWL","TAIL_WHIP","EMBER","WATER_GUN",
-  "VINE_WHIP","THUNDER_SHOCK","QUICK_ATTACK","LEER","STRING_SHOT","ABSORB",
-  "GUST","SAND_ATTACK","CONFUSION","BITE","HEADBUTT","FLAME_WHEEL","FLY",
-  "DIG","SURF","THUNDERBOLT","FLAMETHROWER","ICE_BEAM","HYPER_BEAM","BODY_SLAM",
-  "DOUBLE_EDGE","SOLAR_BEAM","EARTHQUAKE","PSYCHIC","SHADOW_BALL","SLUDGE_BOMB",
- }
-
  adapter=adapter or {
   data={moves=setmetatable({},{
     __index=function(t,k) local row=moveRow(k); if row then rawset(t,k,row) end; return row end,
@@ -48,7 +39,7 @@ function M.battle()
   hitSerial={player=0,enemy=0},
   growInScale=function(self,b)
    local id=b==self.enemy and 1 or 0
-   local ok,pres=pcall(require('src.core.game3.battle.anim').present,id)
+   local ok,pres=pcall(engine('src.core.game3.battle.anim').present,id)
    if not (ok and type(pres)=='table') then return nil end
    if pres.visible==false then return 0 end
    local scale=tonumber(pres.scale) or 1
@@ -57,15 +48,14 @@ function M.battle()
   end,
   fxFaintActive=function(_,b) return b and b.fainted or false end,
  }
- adapter.player=battler(st,0)
- adapter.enemy=battler(st,1)
- local Pokemon=require('src.core.game3.pokemon')
- for _,name in ipairs(WARM_MOVES)do moveRow(name) end
- for _,bt in pairs({adapter.player,adapter.enemy})do
-  local sp=tonumber(bt.species or (bt.mon and bt.mon.species))
-  local key=BattleSpecies.speciesFor(bt)
-  if sp and type(key)=='string' then
-   local okN,nat=pcall(Pokemon.national,sp)
+ local State=engine('src.core.game3.battle.state')
+ adapter.player,adapter.enemy=State.battler(st,0),State.battler(st,1)
+ for id=0,1 do
+  local bt=id==0 and adapter.player or adapter.enemy
+  local sp=bt and tonumber(bt.species or (bt.mon and bt.mon.species))
+  local key=sp and BattleSpecies.speciesFor(bt)
+  if type(key)=='string' and not adapter.data.pokemon[key] then
+   local okN,nat=pcall(engine('src.core.game3.pokemon').national,sp)
    nat=okN and tonumber(nat) or (sp<=251 and sp or nil)
    if nat then adapter.data.pokemon[key]={dex=nat,index=nat} end
   end

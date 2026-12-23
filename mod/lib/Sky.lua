@@ -269,7 +269,7 @@ local function getShader()
   if shader == nil then
     shader = false
     if love.graphics and love.graphics.newShader then
-      local ok, sh = pcall(love.graphics.newShader, SHADER_SRC)
+      local ok, sh = pcall(V.require("NewShader").make, SHADER_SRC)
       if ok and sh then
         shader = sh
       else

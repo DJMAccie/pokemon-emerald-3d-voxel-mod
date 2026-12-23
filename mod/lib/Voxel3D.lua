@@ -55,6 +55,8 @@ local SHADER = [[
   uniform vec4 fogBounds;     // FULL: actual loaded rectangle with scenery margin
   uniform vec4 farHole;       // far land: the streamed rectangle, where the real cells stand
   uniform float horizonMode;  // 0 off, 1 foreground with horizon, 2 distant horizon
+  uniform vec3 fogOrigin;     // optional ground-centred distance budget
+  uniform vec4 fogInfo;       // density, start, heightK; density 0 = clear
 #ifdef VERTEX
 ]] .. V.require("CanopyBillboard").shader .. [[
   uniform mat4 vp;
@@ -66,8 +68,6 @@ local SHADER = [[
   uniform vec3 eye;
   uniform float pull;
   uniform float openAir;
-  uniform vec3 fogOrigin;     // optional ground-centred distance budget
-  uniform vec4 fogInfo;       // density, start, heightK; density 0 = clear
   attribute float VertexShade;
   uniform float breeze;       // seconds; 0 = still air
   vec4 position(mat4 transform_projection, vec4 vertex_position) {
@@ -123,6 +123,7 @@ local SHADER = [[
       float fogRun = max(0.0, fogDistance - fogInfo.y);
       vFog = (1.0 - exp(-fogInfo.x * fogRun))
              * exp(-max(w.y, 0.0) * fogInfo.z);
+      if (fogInfo.w > 0.5 && fogInfo.w < 1.5) vFog = 0.0; // the pixel stage does this one, see airFog
       // A low ridge with its canopy should fade with the land below it, even in the coarse mesh.
       if (horizonMode > 0.5) vHorizonPeak = smoothstep(104.,160.,w.y);
       if (fogInfo.w > 2.5) {
@@ -334,12 +335,20 @@ local SHADER = [[
     return (4.0 * a + b + 0.5) / 16.0;
   }
 ]] .. V.require("BattleOcclusion").shader .. [[
+  // The edge of a round view is narrower than a long roof or ledge. Haze worked out at the corners of such a quad and
+  // stretched over it smeared the roof far out into the sky.
+  float airFog() {
+    if (fogInfo.x <= 0.0 || fogInfo.w < 0.5 || fogInfo.w > 1.5) return vFog;
+    float run = max(0.0, length(vWorldXZ - fogOrigin.xz) - fogInfo.y);
+    return mix((1.0 - exp(-fogInfo.x * run)) * exp(-max(vWorldY, 0.0) * fogInfo.z), 1.0, vFog);
+  }
   vec4 effect(vec4 color, Image tex, vec2 tc, vec2 sc) {
+    float haze = airFog();
     if (interiorCut > 0.5 && (vFoliageRay.x < interiorBounds.x+0.03 || vFoliageRay.z < interiorBounds.y+0.03
       || vFoliageRay.x > interiorBounds.z-0.03 || vFoliageRay.z > interiorBounds.w-0.03)) discard;
 #ifndef UNLIT_ONLY
     if (lightOn > 0.5) {
-      if (farHole.z > farHole.x && (smoothstep(.58,.92,vFog) > foliageThreshold(sc) || (vWorldXZ.x > farHole.x && vWorldXZ.x < farHole.z
+      if (farHole.z > farHole.x && (smoothstep(.58,.92,haze) > foliageThreshold(sc) || (vWorldXZ.x > farHole.x && vWorldXZ.x < farHole.z
         && vWorldXZ.y > farHole.y && vWorldXZ.y < farHole.w))) discard;
       if (horizonMode > 1.5) {
         if (vWorldXZ.x > fogBounds.x+24.0 && vWorldXZ.x < fogBounds.z-24.0
@@ -541,7 +550,7 @@ local SHADER = [[
     }
     // Haze is air between the camera and the finished surface, so it lands
     // after lighting, shadows, seams and glass but before the ghost overlay.
-    rgb = mix(rgb, fogColor, vFog);
+    rgb = mix(rgb, fogColor, haze);
     // The hidden player is a SHAPE, not a dimmed picture of itself. Tinting
     // through `color` could only multiply the sprite's own pixels, which
     // darkens each one by its own amount and keeps the character's internal
@@ -653,7 +662,7 @@ Voxel3D.BACKDROP_BLUR_RADIUS = 0.70
 
 function Voxel3D.backdropShader()
   if backdropShader == nil then
-    local ok, sh = pcall(love.graphics.newShader, BACKDROP_BLUR)
+    local ok, sh = pcall(V.require("NewShader").make, BACKDROP_BLUR)
     backdropShader = ok and sh or false
   end
   return backdropShader or nil

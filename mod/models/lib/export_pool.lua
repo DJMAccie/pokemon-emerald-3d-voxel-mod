@@ -7,11 +7,11 @@ local function threadApi()
   return ok and api or nil
 end
 
-local function supportedPlatform()
+local function platform()
   local ok, name = pcall(function()
     return love and love.system and love.system.getOS and love.system.getOS()
   end)
-  return not (ok and (name == "Android" or name == "iOS" or name == "Web"))
+  return ok and name or nil
 end
 
 local function processorCount()
@@ -38,7 +38,8 @@ end
 
 function ExportPool.new(data, count, writePack, writeSpecial, options)
   local api = threadApi()
-  if not api or not supportedPlatform() then return nil, "threading unavailable" end
+  local os_name = platform()
+  if not api or os_name == "Web" then return nil, "threading unavailable" end
   options = type(options) == "table" and options or {}
   serial = serial + 1
   local token = ("s2_export_%d_%d"):format(os.time(), serial)
@@ -50,9 +51,10 @@ function ExportPool.new(data, count, writePack, writeSpecial, options)
   -- Stadium model/animation decoding is CPU-heavy. Cap at four because every
   -- worker receives the imported 64 MiB ROM and higher counts trade too much
   -- memory for diminishing throughput. Lower-core desktops retain the proven
-  -- two-worker path.
+  -- two-worker path. So does a phone: without workers the models are made in the game's own thread, at 8 fps.
   local cores = processorCount()
-  local lowMemoryArch = jit and (jit.arch == "arm" or jit.arch == "arm64")
+  local lowMemoryArch = os_name == "Android" or os_name == "iOS"
+    or jit and (jit.arch == "arm" or jit.arch == "arm64")
   local workerCount = not lowMemoryArch and cores >= 8 and 4
     or (not lowMemoryArch and cores >= 4 and 3 or 2)
   for worker = 1, workerCount do
