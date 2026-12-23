@@ -59,8 +59,9 @@ function M.bright(r)
   if #prim.idx>0 and prim.effect~='fire'and Renderer.primitiveRenderState(r.model,prim).drawStatic then
    local look=M.material(r,part);local one=look.first;local t=r.model.textures[one.tex]
    if t and not look.gen then
+    local rows,p1,p2,p3=Renderer.points(part),unpack(look.prim)
     for i=1,#prim.idx-2,3 do
-     local rows=Renderer.points(part);local a,b,c=rows[prim.idx[i]],rows[prim.idx[i+1]],rows[prim.idx[i+2]]
+     local a,b,c=rows[prim.idx[i]],rows[prim.idx[i+1]],rows[prim.idx[i+2]]
      local ux,uy,uz,vx,vy,vz=b[1]-a[1],b[2]-a[2],b[3]-a[3],c[1]-a[1],c[2]-a[2],c[3]-a[3]
      local area=math.sqrt((uy*vz-uz*vy)^2+(uz*vx-ux*vz)^2+(ux*vy-uy*vx)^2)
      for k=0,3 do -- the middle and three points round it
@@ -69,8 +70,8 @@ function M.bright(r)
       local y=fold(floor((a[5]*wa+b[5]*wb+c[5]*wc)*one.t*t.h),t.h,floor(one.wrap/4)%4)
       local red,green,blue,alpha=t.rgba:byte((y*t.w+x)*4+1,(y*t.w+x)*4+4)
       if alpha and alpha>127 and area==area then
-       local function tone(j)return min(1,(a[8+j]*wa+b[8+j]*wb+c[8+j]*wc)*look.prim[j])end
-       local l=(.299*red*tone(1)+.587*green*tone(2)+.114*blue*tone(3))/255
+       local l=(.299*red*min(1,(a[9]*wa+b[9]*wb+c[9]*wc)*p1)+.587*green*min(1,(a[10]*wa+b[10]*wb+c[10]*wc)*p2)
+        +.114*blue*min(1,(a[11]*wa+b[11]*wb+c[11]*wc)*p3))/255
        local bin=max(0,min(63,floor(l*64)));bins[bin]=(bins[bin]or 0)+area;all=all+area
       end
      end

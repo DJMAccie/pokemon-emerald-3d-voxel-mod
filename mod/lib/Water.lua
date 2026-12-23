@@ -801,24 +801,8 @@ end
 
 local active = nil -- the shader this pass bound, or nil
 
--- What each shader was last told: a shader keeps its values, so only a changed one is sent
-local told = {}
-local function put(sh, name, a, b, c, d)
-  local all = told[sh]
-  if not all then all = {}; told[sh] = all end
-  local v = all[name]
-  if not v then
-    v = {}
-    all[name] = v
-  elseif v[1] == a and v[2] == b and v[3] == c and v[4] == d then
-    return
-  end
-  v[1], v[2], v[3], v[4] = a, b, c, d
-  pcall(sh.send, sh, name, b == nil and a or v)
-end
-local function putList(sh, name, t)
-  put(sh, name, t[1], t[2], t[3], t[4])
-end
+local uniforms = V.require("DrawUniforms")
+local give, put, putList = uniforms.give, uniforms.put, uniforms.list
 
 local IDENTITY = Mat4.identity()
 local BLACK, WHITE, NORTH = { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, -1 }
@@ -851,23 +835,23 @@ function Water.begin(ctx, skyOnly)
 
   love.graphics.setShader(sh)
   love.graphics.setColor(1, 1, 1, 1)
-  pcall(sh.send, sh, "vp", "row", ctx.vp)
+  give(sh, "vp", "row", ctx.vp)
   putList(sh, "eye", ctx.eye)
   put(sh, "screen", ctx.screen[1], ctx.screen[2])
   put(sh, "cell", math.max(1, ctx.cell or 1))
   put(sh, "pxAngle", (ctx.fov or 1) / math.max(1, ctx.screen[2]))
   if not skyOnly then
-    pcall(sh.send, sh, "reflectTex", ctx.reflect)
-    pcall(sh.send, sh, "depthTex", ctx.depth)
+    give(sh, "reflectTex", ctx.reflect)
+    give(sh, "depthTex", ctx.depth)
   end
 
   local map = ShadowMap.active()
-  pcall(sh.send, sh, "sunVP", "row", map and ShadowMap.uvVP or IDENTITY)
+  give(sh, "sunVP", "row", map and ShadowMap.uvVP or IDENTITY)
   local tex = ShadowMap.texture()
   if not tex then
     tex = ctx.reflect or Sky.ramp()
   end
-  if tex then pcall(sh.send, sh, "sunMap", tex) end
+  if tex then give(sh, "sunMap", tex) end
   local Voxel3D = V.require("Voxel3D")
   put(sh, "sunDark", map and Voxel3D.SHADOW_ALPHA or 0)
   put(sh, "sunBias", ShadowMap.bias)
@@ -886,7 +870,7 @@ function Water.begin(ctx, skyOnly)
   put(sh, "castAlpha", Water.CAST_ALPHA)
   put(sh, "castWobble", Water.CAST_WOBBLE)
   local castBound = castTex or ctx.reflect or Sky.ramp()
-  if castBound then pcall(sh.send, sh, "castTex", castBound) end
+  if castBound then give(sh, "castTex", castBound) end
 
   if not skyOnly then put(sh, "rays", level >= 2 and 1 or 0) end
   putList(sh, "lookFlat", ctx.lookFlat or NORTH)
@@ -921,7 +905,7 @@ function Water.sendSky(sh, ctx)
   local ramp, count = Sky.ramp()
   local edge = ctx.skyEdge
   if not (ramp and count and edge and edge > 0) then
-    pcall(sh.send, sh, "skyRamp", ctx.reflect)
+    give(sh, "skyRamp", ctx.reflect)
     put(sh, "skyCount", 1)
     put(sh, "skyEdge", 1)
     put(sh, "skyStart", 2)
@@ -930,7 +914,7 @@ function Water.sendSky(sh, ctx)
     put(sh, "glowAmt", 0)
     return
   end
-  pcall(sh.send, sh, "skyRamp", ramp)
+  give(sh, "skyRamp", ramp)
   put(sh, "skyCount", count)
   put(sh, "skyEdge", edge)
   put(sh, "skyStart", Sky.DITHER and Sky.DITHER_START or 2)
@@ -970,7 +954,7 @@ end
 function Water.draw(mesh, texture, model)
   if not (active and mesh) then return end
   if texture then mesh:setTexture(texture) end
-  pcall(active.send, active, "model", "row", model or IDENTITY)
+  give(active, "model", "row", model or IDENTITY)
   if texture and texture.getDimensions then
     local ok, w, h = pcall(texture.getDimensions, texture)
     if ok and w and h then put(active, "atlasSize", w, h) end
@@ -990,7 +974,6 @@ function Water.invalidate()
     end
   end
   active = nil
-  told = {}
 end
 
 return Water

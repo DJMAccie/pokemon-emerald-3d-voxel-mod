@@ -42,8 +42,8 @@ Voxel3D.TREE_FORMAT = {
   {"VertexCanopy","float",3},
 }
 local battleCutScope
--- WORLD_LITE is the phone's variant: the parts our world never turns on (battle and foliage openings, breath light,
--- street lamps, the model shadow map, the shape views) are left out, and a pixel that is wholly lit or wholly in the
+-- WORLD_LITE is the phone's variant: the parts our world never turns on (battle and foliage openings, the
+-- model shadow map, the shape views) are left out, and a pixel that is wholly lit or wholly in the
 -- shade takes 5 looks at the shadow map instead of 9.
 local SHADER = [[
   varying float weatherDistance;
@@ -310,32 +310,10 @@ local SHADER = [[
   uniform vec3 fogColor;      // what the active map haze is made of
   uniform Image glassMask;    // opaque where the atlas texel is window glass
   uniform vec2 glassSize;     // the mask's dimensions: tc -> atlas texels
-  // TEST75: camera-relative, unshadowed local breath illumination.
-  uniform vec4 fireLightA;
-  uniform vec4 fireLightB;
-  uniform float fireLightPower;
-  float breathLight() {
-    vec3 segment=fireLightB.xyz-fireLightA.xyz;
-    float along=clamp(dot(vFoliageRay-fireLightA.xyz,segment)/max(dot(segment,segment),0.001),0.0,1.0);
-    vec3 delta=vFoliageRay-mix(fireLightA.xyz,fireLightB.xyz,along);
-    float radius=mix(fireLightA.w,fireLightB.w,along);
-    float f=max(0.0,1.0-length(delta)/max(radius,0.001));
-    return f*f*fireLightPower;
-  }
   uniform float interiorOn;
   uniform float interiorCut;
   uniform vec4 interiorBounds; // x/z bounds relative to the camera eye
   uniform float interiorFloor;
-  uniform float streetLampOn;
-  uniform vec3 streetLampA;
-  uniform vec3 streetLampB;
-  uniform vec3 streetLampC;
-  uniform vec3 streetLampD;
-  float streetPool(vec3 center) {
-    vec3 d=vFoliageRay-center;
-    float falloff=max(0.0,1.0-length(d.xz)/19.0);
-    return falloff*falloff*(1.0-smoothstep(0.5,5.0,abs(d.y)));
-  }
   uniform float glassNight;   // 0 = daylight .. 1 = the lamps are on
   uniform float glassPhase;   // the glint's phase: advances with TRAVEL
   uniform float glassGlint;   // and its strength: 0 while standing still
@@ -552,16 +530,6 @@ local SHADER = [[
       float side=1.0-smoothstep(0.0,55.0,max(0.0,edge.x));
       rgb+=p.rgb*vec3(0.15,0.105,0.045)*side;
     }
-#ifndef WORLD_LITE
-    if (fireLightPower > 0.001) {
-      rgb += p.rgb * vec3(1.65,0.90,0.23) * breathLight();
-    }
-    if (streetLampOn > 0.001) {
-      float pool=min(1.0,streetPool(streetLampA)+streetPool(streetLampB)
-        +streetPool(streetLampC)+streetPool(streetLampD));
-      rgb += p.rgb * vec3(0.65,0.42,0.17) * pool * streetLampOn;
-    }
-#endif
     // WINDOW GLASS, marked per atlas texel by the mask (see GlassMask).
     // By day a thin diagonal glint crosses the panes WHILE THE VIEW MOVES
     // -- the phase is fed by the camera's own travel and the strength dies
@@ -617,7 +585,23 @@ local effectLightOn = 1
 local activeShader = nil -- the shader draws are currently sent to
 local sceneShader = nil -- the lit variant this pass opened with
 local uniforms = V.require('DrawUniforms')
-local give = uniforms.give
+local give, put, putList = uniforms.give, uniforms.put, uniforms.list
+local flatVP -- the camera the unlit shader has in this scene
+local ZERO, ONE = { 0, 0, 0, 0 }, { 1, 1, 1, 1 } -- a shorter vector takes what it needs
+local function putFog(sh, fog)
+  putList(sh, "fogColor", fog and fog.color or ZERO)
+  putList(sh, "fogBounds", fog and fog.bounds or ZERO)
+  putList(sh, "farHole", fog and fog.hole or ZERO)
+  putList(sh, "fogOrigin", fog and fog.origin or ZERO)
+  put(sh, "fogInfo", fog and fog.density or 0, fog and fog.start or 0, fog and fog.heightK or 0,
+      fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0)
+  put(sh, "horizonMode", fog and (fog.horizon and 2 or fog.horizonActive and 1) or 0)
+end
+local function putMask(sh, mask)
+  give(sh, "glassMask", mask)
+  local ok, w, h = pcall(mask.getDimensions, mask)
+  put(sh, "glassSize", ok and w or 1, ok and h or 1)
+end
 local breezeNow = 0 -- one clock for the whole scene, so the draws of a frame share it
 Voxel3D.breeze = true -- foliage sway (see the vertex shader)
 local flattenColor = nil -- tightly scoped hit-flash state for shader swaps
@@ -980,7 +964,6 @@ end
 
 -- Returns false when the pass could not start: then do not call endScene.
 function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrowed)
-  uniforms.forget()
   breezeNow = Voxel3D.breeze and (love.timer.getTime() % 3600) or 0
   Voxel3D.atmosphereCameraCandidate=nil
   Sky.resetDeferredBody()
@@ -1035,110 +1018,80 @@ function Voxel3D.beginScene(w, h, cx, cy, vw, vh, sky, slot, modelShadow, borrow
   love.graphics.setShader(sh)
   love.graphics.setColor(1, 1, 1, 1)
   give(sh, "vp", "row", Voxel3D.vp)
-  give(sh, "eye", Voxel3D.eye)
+  putList(sh, "eye", Voxel3D.eye or ZERO)
   local map = not borrowed and ShadowMap.active()
   give(sh, "sunVP", "row", map and ShadowMap.uvVP or IDENTITY)
   local tex = ShadowMap.texture()
   if tex then give(sh, "sunMap", tex) end
-  give(sh, "sunDark", map and Voxel3D.SHADOW_ALPHA or 0)
+  put(sh, "sunDark", map and Voxel3D.SHADOW_ALPHA or 0)
   local hdOK,hd=pcall(function()
     if V.require("Generation").isGen3() then return true end
     local game=require("src.core.Game")
     return game.world and V.require("CommunityVisuals").crystalHD(game.world.map)
   end)
-  give(sh, "crystalLight",hdOK and hd and 1 or 0)
+  put(sh, "crystalLight",hdOK and hd and 1 or 0)
   local outdoors=sky and sky.outdoors
-  give(sh, "openAir", outdoors and 1 or 0)
-  give(sh, "faceSun", outdoors and .55 or Voxel3D.faceSun or 0)
-  give(sh, "faceSunDraw", 1)
-  give(sh, "debugView",
+  put(sh, "openAir", outdoors and 1 or 0)
+  put(sh, "faceSun", outdoors and .55 or Voxel3D.faceSun or 0)
+  put(sh, "faceSunDraw", 1)
+  put(sh, "debugView",
     Voxel3D.debugView == "clay" and 1 or Voxel3D.debugView == "depth" and 2
     or Voxel3D.debugView == "art" and 3 or 0)
-  give(sh, "debugGround", Voxel3D.debugGround or 0)
+  put(sh, "debugGround", Voxel3D.debugGround or 0)
   local okSun, travel = pcall(ShadowMap.sunDir)
-  if okSun and travel then give(sh, "sunTravel", travel) end
-  give(sh, "sunBias", ShadowMap.bias)
+  if okSun and travel then putList(sh, "sunTravel", travel) end
+  put(sh, "sunBias", ShadowMap.bias)
   local texel = 1 / ShadowMap.res
-  give(sh, "sunTexel", { texel, texel })
+  put(sh, "sunTexel", texel, texel)
   local external = type(modelShadow) == "table" and modelShadow or nil
   give(sh, "modelSunVP", "row",
     external and external.sunVP or IDENTITY)
-  give(sh, "modelSunOrigin",
-    external and external.origin or { 0, 0, 0 })
+  putList(sh, "modelSunOrigin", external and external.origin or ZERO)
   if external and external.map then
     give(sh, "modelSunMap", external.map)
   elseif tex then
     give(sh, "modelSunMap", tex)
   end
-  give(sh, "modelSunDark",
+  put(sh, "modelSunDark",
     external and not Shadows.off() and (tonumber(external.sunDark) or 0) or 0)
-  give(sh, "modelSunBias",
+  put(sh, "modelSunBias",
     external and (tonumber(external.sunBias) or 0) or 0)
-  give(sh, "modelSunTexel",
-    external and external.sunTexel or { 1, 1 })
-  give(sh, "ghost", 0)
-  give(sh, "ghostColor", Voxel3D.GHOST_COLOR)
+  putList(sh, "modelSunTexel", external and external.sunTexel or ONE)
+  put(sh, "ghost", 0)
+  putList(sh, "ghostColor", Voxel3D.GHOST_COLOR)
   flattenColor, flattenAmount = nil, 0
   effectLightOn = 1
-  give(sh, "effectSurface", 0)
-  give(sh, "lightOn", 1)
-  give(sh, "dayTint", Voxel3D.tint or { 1, 1, 1 })
+  put(sh, "effectSurface", 0)
+  put(sh, "lightOn", 1)
+  putList(sh, "dayTint", Voxel3D.tint or ONE)
   local weather = (not borrowed and sky and V.companion and V.companion.atmosphereSnapshot)
     and V.companion:atmosphereSnapshot() or {}
-  give(sh, "weatherHaze", weather.haze and weather.haze.density or 0)
-  give(sh, "weatherHazeColor", weather.haze and weather.haze.color or {0,0,0})
-  give(sh, "weatherMul", weather.tint and weather.tint.multiplier or {1,1,1})
-  give(sh, "weatherAdd", weather.tint and weather.tint.additive or {0,0,0})
-  local fog = Voxel3D.fog
-  local fogMode = fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0
-  give(sh, "fogColor", (fog and fog.color) or { 0, 0, 0 })
-  give(sh, "fogBounds", (fog and fog.bounds) or {0,0,0,0})
-  give(sh, "farHole", (fog and fog.hole) or {0,0,0,0})
-  give(sh, "fogOrigin", (fog and fog.origin) or {0,0,0})
-  give(sh, "fogInfo", fog and
-        { fog.density or 0, fog.start or 0, fog.heightK or 0, fogMode }
-        or { 0, 0, 0, 0 })
-  give(sh, "horizonMode", fog and (fog.horizon and 2 or fog.horizonActive and 1) or 0)
+  put(sh, "weatherHaze", weather.haze and weather.haze.density or 0)
+  putList(sh, "weatherHazeColor", weather.haze and weather.haze.color or ZERO)
+  putList(sh, "weatherMul", weather.tint and weather.tint.multiplier or ONE)
+  putList(sh, "weatherAdd", weather.tint and weather.tint.additive or ZERO)
+  putFog(sh, Voxel3D.fog)
   local mask = Voxel3D.glassMask or GlassMask.blank()
-  if mask then
-    give(sh, "glassMask", mask)
-    local ok, mw, mh = pcall(mask.getDimensions, mask)
-    give(sh, "glassSize", { ok and mw or 1, ok and mh or 1 })
-  end
-  give(sh, "glassNight", Voxel3D.glassNight or 0)
-  local fire=slot=="battle" and Voxel3D.battleFireLight or nil
-  local fireEye=Voxel3D.eye or {0,0,0}
-  give(sh, "fireLightPower",fire and fire.strength or 0)
-  for _,item in ipairs({{"fireLightA",fire and fire.a},{"fireLightB",fire and fire.b}}) do
-    local p=item[2]
-    give(sh, item[1],p and {p[1]-fireEye[1],p[2]-fireEye[2],p[3]-fireEye[3],p[4]} or {0,0,0,1})
-  end
+  if mask then putMask(sh, mask) end
+  put(sh, "glassNight", Voxel3D.glassNight or 0)
   local room=Voxel3D.interior
-  give(sh, "interiorOn",room and 1 or 0)
-  give(sh, "interiorCut",room and 1 or 0)
+  put(sh, "interiorOn",room and 1 or 0)
+  put(sh, "interiorCut",room and 1 or 0)
   if room then
     local b,e=room.bounds,Voxel3D.eye
-    give(sh, "interiorBounds",{b[1]-e[1],b[2]-e[3],b[3]-e[1],b[4]-e[3]})
-    give(sh, "interiorFloor",-e[2])
+    put(sh, "interiorBounds",b[1]-e[1],b[2]-e[3],b[3]-e[1],b[4]-e[3])
+    put(sh, "interiorFloor",-e[2])
   end
-  local lamps=Voxel3D.streetLamps
-  give(sh, "streetLampOn",lamps and (Voxel3D.glassNight or 0) or 0)
-  if lamps then
-    for i,name in ipairs({"streetLampA","streetLampB","streetLampC","streetLampD"}) do
-      local p=lamps[i];local e=Voxel3D.eye or {0,0,0}
-      give(sh, name,{p[1]-e[1],p[2]-e[2],p[3]-e[3]})
-    end
-  end
-  give(sh, "glassPhase", Voxel3D.glassPhase or 0)
-  give(sh, "glassGlint", Voxel3D.glassGlint or 0)
-  give(sh, "glassOn", 1)
+  put(sh, "glassPhase", Voxel3D.glassPhase or 0)
+  put(sh, "glassGlint", Voxel3D.glassGlint or 0)
+  put(sh, "glassOn", 1)
   local m = Voxel3D.vp
   Voxel3D.focusW = m[13] * cx + m[14] * 0 + m[15] * cy + m[16]
   sceneShader = sh
   activeShader = sh
-  battleCutScope=nil
-  give(sh, "battleCutOn", 0)
-  give(sh, "foliageCutOn", 0)
+  battleCutScope, flatVP = nil, nil
+  put(sh, "battleCutOn", 0)
+  put(sh, "foliageCutOn", 0)
   active = true
   return true
 end
@@ -1158,11 +1111,11 @@ function Voxel3D.flatten(color, amount)
   if color then
     flattenColor = color
     flattenAmount = math.max(0, math.min(1, amount or 1))
-    pcall(sh.send, sh, "ghostColor", flattenColor)
-    pcall(sh.send, sh, "ghost", flattenAmount)
+    putList(sh, "ghostColor", flattenColor)
+    put(sh, "ghost", flattenAmount)
   else
     flattenColor, flattenAmount = nil, 0
-    pcall(sh.send, sh, "ghost", 0)
+    put(sh, "ghost", 0)
   end
 end
 
@@ -1262,20 +1215,18 @@ function Voxel3D.withEffect(mode, draw)
   local ok, err = pcall(function()
     Voxel3D.lighting(false)
     usedShader = activeShader
-    usedShader:send("effectSurface", 1)
+    put(usedShader, "effectSurface", 1)
     effectScopeShader = usedShader
     g.setBlendMode(mode, "alphamultiply")
     g.setDepthMode("lequal", false)
     if g.setMeshCullMode then g.setMeshCullMode("none") end
     draw()
   end)
-  if usedShader then
-    pcall(usedShader.send, usedShader, "effectSurface", previousScope == usedShader and 1 or 0)
-  end
+  if usedShader then put(usedShader, "effectSurface", previousScope == usedShader and 1 or 0) end
   effectScopeShader = previousScope
   activeShader = previousShader
   effectLightOn = previousLight
-  if previousShader then pcall(previousShader.send, previousShader, "lightOn", previousLight) end
+  put(previousShader, "lightOn", previousLight)
   g.pop()
   if not ok then error(err, 0) end
   return true
@@ -1285,13 +1236,11 @@ function Voxel3D.glassMaskNow(mask)
   Voxel3D.glassMask=mask
   if not (active and activeShader) then return end
   local m=mask or GlassMask.blank()
-  if m then pcall(activeShader.send,activeShader,"glassMask",m); local ok,w,h=pcall(m.getDimensions,m); pcall(activeShader.send,activeShader,"glassSize",{ok and w or 1,ok and h or 1}) end
+  if m then putMask(activeShader, m) end
 end
 
 function Voxel3D.glass(on)
-  if not (active and activeShader) then return end
-  local seen, value = uniforms.of(activeShader), on and 1 or 0
-  if seen.glassOn ~= value then seen.glassOn = value; give(activeShader, "glassOn", value) end
+  if active and activeShader then put(activeShader, "glassOn", on and 1 or 0) end
 end
 
 Voxel3D.SHADOW_KX = ShadowMap.KX -- west drift per pixel of height
@@ -1299,7 +1248,7 @@ Voxel3D.SHADOW_KZ = ShadowMap.KZ -- north drift per pixel of height
 Voxel3D.SHADOW_EPS = 0.25 -- float above the ground to dodge z-fighting
 Voxel3D.SHADOW_ALPHA = 0.40 -- how far into black a shadowed surface goes
 
--- `seen` is what this shader got last in this scene: a value goes to the graphics card only when it changed.
+-- `seen` is what this shader got last: most values are the same as in the draw before, and then this costs no call.
 function Voxel3D.draw(mesh, texture, model, pull, sunModel)
   if not (active and mesh) then return end
   local sh = activeShader
@@ -1308,31 +1257,31 @@ function Voxel3D.draw(mesh, texture, model, pull, sunModel)
   if type(mesh) == "table" and mesh.instanceMesh then mesh = mesh.instanceMesh end
   local seen = uniforms.of(sh)
   local value = Voxel3D.surfaceDetail and 1 or 0
-  if seen.surfaceDetail ~= value then seen.surfaceDetail = value; give(sh, "surfaceDetail", value) end
+  if seen.surfaceDetail ~= value then put(sh, "surfaceDetail", value) end
   local calm = Voxel3D.waterCalm
   value = calm and 1 or 0
-  if seen.waterCalm ~= value then seen.waterCalm = value; give(sh, "waterCalm", value) end
+  if seen.waterCalm ~= value then put(sh, "waterCalm", value) end
   if calm and texture and seen.waterTexture ~= texture and texture.getDimensions then
     local tw, th = texture:getDimensions()
-    if tw > 0 and th > 0 then seen.waterTexture = texture; give(sh, "waterTexel", { 1 / tw, 1 / th }) end
+    if tw > 0 and th > 0 then seen.waterTexture = texture; put(sh, "waterTexel", 1 / tw, 1 / th) end
   end
   value = Voxel3D.nearCut or 0
-  if seen.nearCut ~= value then seen.nearCut = value; give(sh, "nearCut", value) end
+  if seen.nearCut ~= value then put(sh, "nearCut", value) end
   value = Voxel3D.canopyFacing and 1 or 0
-  if seen.canopyFacing ~= value then seen.canopyFacing = value; give(sh, "canopyFacing", value) end
+  if seen.canopyFacing ~= value then put(sh, "canopyFacing", value) end
   local cut = battleCutScope or false
   if seen.battleCut ~= cut then
     seen.battleCut = cut
-    give(sh, "battleCutOn", cut and 1 or 0)
+    put(sh, "battleCutOn", cut and 1 or 0)
     if cut then
-      give(sh, "battleCutFloor", cut.floor)
-      give(sh, "battleCutA", cut[1])
-      give(sh, "battleCutB", cut[2])
+      put(sh, "battleCutFloor", cut.floor)
+      putList(sh, "battleCutA", cut[1])
+      putList(sh, "battleCutB", cut[2])
     end
   end
   value = pull or 0
-  if seen.pull ~= value then seen.pull = value; give(sh, "pull", value) end
-  if seen.breeze ~= breezeNow then seen.breeze = breezeNow; give(sh, "breeze", breezeNow) end
+  if seen.pull ~= value then put(sh, "pull", value) end
+  if seen.breeze ~= breezeNow then put(sh, "breeze", breezeNow) end
   if texture then mesh:setTexture(texture) end
   -- Only the unmoved world is known to be the same matrix again: a caller may refill its own table.
   if model or not seen.modelAtRest then
@@ -1341,7 +1290,7 @@ function Voxel3D.draw(mesh, texture, model, pull, sunModel)
   end
   local own = sunModel and sunModel ~= model
   value = own and 1 or 0
-  if seen.sunOwn ~= value then seen.sunOwn = value; give(sh, "sunOwn", value) end
+  if seen.sunOwn ~= value then put(sh, "sunOwn", value) end
   if own then give(sh, "sunModel", "row", sunModel) end
   if batch == mesh then love.graphics.draw(mesh) else Instances.draw(batch, sh) end
 end
@@ -1353,23 +1302,12 @@ end
 
 function Voxel3D.setFog(fog)
   Voxel3D.fog = fog
-  if not (active and activeShader) then return end
-  local sh = activeShader
-  local fogMode = fog and (fog.horizon and 3 or fog.bounds and 2 or fog.origin and 1) or 0
-  pcall(sh.send, sh, "fogColor", (fog and fog.color) or { 0, 0, 0 })
-  pcall(sh.send, sh, "fogBounds", (fog and fog.bounds) or {0,0,0,0})
-  pcall(sh.send, sh, "farHole", (fog and fog.hole) or {0,0,0,0})
-  pcall(sh.send, sh, "fogOrigin", (fog and fog.origin) or {0,0,0})
-  pcall(sh.send, sh, "fogInfo", fog and
-        { fog.density or 0, fog.start or 0, fog.heightK or 0, fogMode }
-        or { 0, 0, 0, 0 })
-  pcall(sh.send, sh, "horizonMode", fog and (fog.horizon and 2 or fog.horizonActive and 1) or 0)
+  if active and activeShader then putFog(activeShader, fog) end
 end
 
 function Voxel3D.dayTint(tint)
   if not (active and activeShader) then return end
-  pcall(activeShader.send, activeShader, "dayTint",
-        tint or Voxel3D.tint or { 1, 1, 1 })
+  putList(activeShader, "dayTint", tint or Voxel3D.tint or ONE)
 end
 
 function Voxel3D.lighting(on)
@@ -1378,17 +1316,15 @@ function Voxel3D.lighting(on)
   if on == false then
     local flat = Voxel3D.unlitShader()
     if flat then
-      local seen = uniforms.of(flat)
-      if seen.vp ~= Voxel3D.vp then seen.vp = Voxel3D.vp; give(flat, "vp", "row", Voxel3D.vp) end
-      if seen.eye ~= Voxel3D.eye then seen.eye = Voxel3D.eye; give(flat, "eye", Voxel3D.eye) end
-      pcall(flat.send, flat, "ghost", flattenAmount)
-      pcall(flat.send, flat, "ghostColor",
-            flattenColor or Voxel3D.GHOST_COLOR)
+      if flatVP ~= Voxel3D.vp and give(flat, "vp", "row", Voxel3D.vp) then flatVP = Voxel3D.vp end
+      putList(flat, "eye", Voxel3D.eye or ZERO)
+      put(flat, "ghost", flattenAmount)
+      putList(flat, "ghostColor", flattenColor or Voxel3D.GHOST_COLOR)
       love.graphics.setShader(flat)
       activeShader = flat
       return
     end
-    pcall(activeShader.send, activeShader, "lightOn", 0)
+    put(activeShader, "lightOn", 0)
     return
   end
 
@@ -1396,7 +1332,7 @@ function Voxel3D.lighting(on)
     love.graphics.setShader(sceneShader)
     activeShader = sceneShader
   end
-  pcall(activeShader.send, activeShader, "lightOn", 1)
+  put(activeShader, "lightOn", 1)
 end
 
 function Voxel3D.coverRect(iw, ih, cw, ch, topOffset)
@@ -1418,8 +1354,8 @@ function Voxel3D.backdrop(image, topOffset, sharp)
   local blur = not sharp and Voxel3D.backdropShader() or nil
   love.graphics.setShader(blur)
   if blur then
-    pcall(blur.send, blur, "texel", { 1 / iw, 1 / ih })
-    pcall(blur.send, blur, "radius", Voxel3D.BACKDROP_BLUR_RADIUS)
+    put(blur, "texel", 1 / iw, 1 / ih)
+    put(blur, "radius", Voxel3D.BACKDROP_BLUR_RADIUS)
   end
   love.graphics.setDepthMode()
   love.graphics.setColor(1, 1, 1, 1)
@@ -1446,13 +1382,11 @@ function Voxel3D.project(wx, wy, wz)
 end
 
 function Voxel3D.interiorClip(on)
-  if activeShader then pcall(activeShader.send,activeShader,"interiorCut",on and Voxel3D.interior and 1 or 0)end
+  if activeShader then put(activeShader, "interiorCut", on and Voxel3D.interior and 1 or 0) end
 end
 
 function Voxel3D.endScene()
   Voxel3D.interior = nil
-  Voxel3D.streetLamps = nil
-  Voxel3D.battleFireLight = nil
   if not active then return nil end
   love.graphics.setShader()
   love.graphics.setDepthMode()

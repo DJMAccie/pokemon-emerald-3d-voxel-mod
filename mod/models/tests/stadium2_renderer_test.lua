@@ -931,6 +931,30 @@ do
   ok(not gpuRig.shadowShader.code:find(flag, 1, true), "battle shadow packing is unchanged")
   field:release()
 end
+do -- bodies of any kind share their shaders
+  local make, compiled = g.newShader, 0
+  g.newShader = function(code) compiled = compiled + 1; return make(code) end
+  local plain = assert(Renderer.new(assert(Pack.parse(bytes)), {gpuPose=false}))
+  ok(compiled == 0 and plain.shader == gpuRig.shader and plain.shadowShader == gpuRig.shadowShader,
+    "a second body compiles nothing")
+  local one = assert(Renderer.new(assert(Pack.parse(bytes)), {gpuPose=true}))
+  ok(compiled == 2 and one.slots and one.shader.code:find("bonePoint", 1, true), "bones in the shader: only those two are compiled")
+  local two = assert(Renderer.new(assert(Pack.parse(bytes)), {gpuPose=true}))
+  ok(compiled == 2 and two.shader == one.shader and two.shadowShader == one.shadowShader, "two bodies with bones share both")
+  local shader, unit = one.shader, {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}
+  local released, bones = false, {}
+  shader.release = function() released = true end
+  shader.send = function(self, name, value) if name == "bones" then bones[#bones + 1] = value end end
+  local function draw(rig) assert(rig:drawScene("opaque", unit, {viewProjection=unit})) end
+  draw(one); draw(one); draw(two); draw(one)
+  ok(#bones == 3 and bones[1] == one.boneRows[1] and bones[2] == two.boneRows[1] and bones[3] == one.boneRows[1],
+    "the bones go out once, and again after another body used the shader")
+  one:release()
+  draw(two)
+  ok(not released and #bones == 4, "a body that goes leaves the shader to the others")
+  two:release(); plain:release()
+  g.newShader = make
+end
 gpuRig:release()
 
 p1.vertexSemantics, p1.lighting = "color", false
@@ -1010,7 +1034,7 @@ function g.newShader(code)
   function sh:release() end
   return sh
 end
-local fallbackRig, fallbackErr = Renderer.new(assert(Pack.parse(bytes)))
+local fallbackRig, fallbackErr = Renderer.new(assert(Pack.parse(bytes)), {forceMediumpShader=true})
 ok(fallbackRig ~= nil, fallbackErr or "camera shader fallback")
 ok(fallbackRig.shaderTier == "camera" and fallbackRig.shaderError:find("lit shader rejected", 1, true),
   "shader failure keeps projected camera rendering instead of raw top-left geometry")
