@@ -1,7 +1,7 @@
 {
   "id": "emerald_3d_voxel_mod",
   "name": "Emerald 3D Voxel Mod",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "github": "DJMAccie/pokemon-emerald-3d-voxel-mod",
   "api": 2,
   "entry": "main.lua",

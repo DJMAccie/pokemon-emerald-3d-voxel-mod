@@ -1,5 +1,5 @@
 -- Must match manifest.json's version.
-local MOD_BUILD = "0.3.1"
+local MOD_BUILD = "0.3.2"
 
 local Importer = require("mods.emerald_3d_voxel_mod.models.lib.importer")
 local Fx = require("mods.emerald_3d_voxel_mod.models.lib.fx")

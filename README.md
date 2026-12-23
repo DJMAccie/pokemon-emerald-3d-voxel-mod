@@ -4,7 +4,7 @@ Pokémon Emerald rebuilt as a 3D voxel world. You walk the same Hoenn, but the m
 with a camera you can turn. A free app for Mac and Windows, and also a mod for gen1recomp, the Gen 1-3 native
 recompilation engine that it is built on.
 
-**Version 0.3.1.** The whole of Hoenn is in 3D, every Gen 1-3 Pokémon walks the overworld, and 3D battles work.
+**Version 0.3.2.** The whole of Hoenn is in 3D, every Gen 1-3 Pokémon walks the overworld, and 3D battles work.
 Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod>
 
 **Trailer:** <https://petyabouianov.com/emerald-voxel#trailer> (gameplay, recorded in the game)
@@ -39,6 +39,7 @@ You need your own **Pokémon Emerald** ROM (USA/Europe version).
 
 1. Download the app: [Mac](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases/latest/download/Emerald-3D-mac.dmg)
    or [Windows](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases/latest/download/Emerald-3D-windows.zip).
+   There is a first test version for [Android](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases/latest/download/Emerald-3D-android.apk) too.
 2. Open it and drop your Emerald ROM on the window. The app unpacks it once, in a minute or two.
 3. Press **Play**.
 
@@ -49,9 +50,12 @@ ISO first. Without them the game uses Emerald's own 2D sprites. More help: the
 
 Windows warns about an unknown publisher, because the app is not signed there: *More info*, then *Run anyway*.
 
+On Android, open the `.apk` on the phone and allow your browser or file app to install it. It has only run in an emulator so far,
+not on a real phone: please [open an issue](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/issues) if something goes wrong.
+
 ### As a mod in gen1recomp
 
-Download `emerald_3d_voxel_mod-0.3.1.zip` from the [releases page](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases),
+Download `emerald_3d_voxel_mod-0.3.2.zip` from the [releases page](https://github.com/DJMAccie/pokemon-emerald-3d-voxel-mod/releases),
 unzip it and copy the single folder `emerald_3d_voxel_mod` into the game's `mods` folder
 (macOS: `~/Library/Application Support/pokemon-love2d/mods/`). Tested on gen1recomp 0.4.20. The game asks for Stadium 2 itself;
 a Colosseum disc image goes in `mods/emerald_3d_voxel_mod/baseroms/`.
@@ -80,7 +84,7 @@ not in this repository: the mod makes them on your computer from your own ROMs. 
 | Folder | What |
 |---|---|
 | `mod/` | The mod, installed in the game as `emerald_3d_voxel_mod`: `lib/` and `data/` build the voxel world, `models/` makes the 3D battle models, `wilds/` puts Pokémon in the overworld. |
-| `app/` | The app for Mac and Windows, and for Android and iPhone (not released yet): the launcher and the build scripts. |
+| `app/` | The app for Mac, Windows and Android, and for iPhone (not released yet): the launcher and the build scripts. |
 | `tools/` | Install and release scripts, QA capture scripts and drivers, height-map and tile-rule generators. |
 | `docs/` | Design rules and lessons (`docs/knowledge/`), and the hand-drawn height maps (`docs/elevation/`). |
 
