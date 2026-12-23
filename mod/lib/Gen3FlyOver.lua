@@ -335,7 +335,7 @@ local function buildRows(m,ts,deadline,rect)
    if mesh then
     if not pcall(mesh.setVertices,mesh,m.v) then mesh:release();mesh=nil;m.alloc[m.nextBand-1]=false end
    else
-    mesh=V.require('Gen3Scene').fastMesh(m.v,full)
+    mesh=V.require('Gen3Figures').fastMesh(m.v,full)
    end
    local t2=now()
    if mesh then
@@ -695,7 +695,7 @@ local function sea()
   v[b+1]={X,0,Z,.5,.5,1};v[b+2]={X+cell,0,Z,.5,.5,1};v[b+3]={X+cell,0,Z+cell,.5,.5,1};v[b+4]={X,0,Z+cell,.5,.5,1}
   idx[#idx+1]=b+1;idx[#idx+1]=b+2;idx[#idx+1]=b+3;idx[#idx+1]=b+1;idx[#idx+1]=b+3;idx[#idx+1]=b+4
  end end
- seaMesh=V.require('Gen3Scene').fastMesh(v,idx)
+ seaMesh=V.require('Gen3Figures').fastMesh(v,idx)
  return seaMesh,seaImage
 end
 function M.drawGround(draw)
@@ -753,7 +753,7 @@ local function shadow()
   local img=love.graphics.newImage(d);img:setFilter('nearest','nearest');shadowImages[level]=img
  end
  local v={{-12,0,-6,0,0,1},{12,0,-6,1,0,1},{12,0,6,1,1,1},{-12,0,6,0,1,1}}
- shadowMesh=V.require('Gen3Scene').fastMesh(v,{1,2,3,1,3,4})
+ shadowMesh=V.require('Gen3Figures').fastMesh(v,{1,2,3,1,3,4})
  return shadowMesh,shadowImages
 end
 local function mountWidth(sheet)return M.MOUNT_W*Path.mountScale(sheet.height)/M.SCALE_REF end
@@ -766,11 +766,11 @@ function M.collect(Bodies)
 end
 function M.drawRider(draw,cam)
  local s=S;if not (s and s.pose) then return end
- local Scene=V.require('Gen3Scene');local Sprites=eng('src.core.game3.ow_sprites');local Player=eng('src.core.game3.player')
+ local Scene,Figures=V.require('Gen3Scene'),V.require('Gen3Figures');local Sprites=eng('src.core.game3.ow_sprites');local Player=eng('src.core.game3.player')
  local Integration=V.require('Gen3Integration')
  local view=s.view or {yaw=0,pitch=.8,w=0}
  local Voxel=V.require('VoxelState')
- local rest=(cam.level>=6) and Scene.ACTOR_LEAN*(cam.pitch or 0) or Scene.ACTOR_LEAN*(Voxel.angle or 0)
+ local rest=(cam.level>=6) and Figures.ACTOR_LEAN*(cam.pitch or 0) or Figures.ACTOR_LEAN*(Voxel.angle or 0)
  local lean=rest+(view.pitch*.85-rest)*(view.w or 0)
  local pose=Mat.mul(Mat.rotateY(-view.yaw),Mat.rotateX(-lean))
  local m=s.mount
@@ -796,7 +796,7 @@ function M.drawRider(draw,cam)
   if sheet then frame,mirror=M.ROWS[facing]*sheet.frames+(s.col or 0),sheet.mirror==facing
   elseif not m.bird then local ph,fl=flap(s);frame,mirror=Sprites.pose(spr,facing,ph,fl)end
   local q=spr.quads[frame] or spr.quads[0]
-  local mesh=q and Scene.cardMesh(spr,frame,mirror)
+  local mesh=q and Figures.cardMesh(spr,frame,mirror)
   if mesh then
    local _,_,qw,qh=q:getViewport()
    local model
@@ -823,7 +823,7 @@ function M.drawRider(draw,cam)
  if spr then
   local pf=s.pose.riding and facing or (s.phase=='dismount' and 'down' or Player.facing or 'down')
   local frame,mirror=Sprites.pose(spr,pf,0,false,{fieldMove=not s.pose.riding and (Player.fieldMoveAnim or 0)>0})
-  local mesh=Scene.cardMesh(spr,frame,mirror)
+  local mesh=Figures.cardMesh(spr,frame,mirror)
   if mesh then
    local pp=s.pose.player
    local rideBob=(s.pose.riding and bob) or 0
@@ -898,10 +898,10 @@ end
 
 function M.warm(s)
  local t0=now()
- local Scene=V.require('Gen3Scene');local Sprites=eng('src.core.game3.ow_sprites')
+ local Figures=V.require('Gen3Figures');local Sprites=eng('src.core.game3.ow_sprites')
  local function cards(spr)
   if not (spr and spr.quads) then return end
-  for frame in pairs(spr.quads)do for _,mirror in ipairs(spr.groundPadding==0 and {false} or {false,true})do pcall(Scene.cardMesh,spr,frame,mirror)end end
+  for frame in pairs(spr.quads)do for _,mirror in ipairs(spr.groundPadding==0 and {false} or {false,true})do pcall(Figures.cardMesh,spr,frame,mirror)end end
  end
  cards(s.mount and s.mount.spr)
  local gid=Sprites.playerGraphicsId(s.game)

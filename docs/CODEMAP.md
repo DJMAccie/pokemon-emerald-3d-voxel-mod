@@ -18,8 +18,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@264 hasEdge@287 groundProps@300 isGreen@341 profile@346 capPixel@382 sideProfile@392 sideLedge@421 ownsFaces@481 ledgeFloor@489 turnLedge@509 cornerLedge@547 ledge@603 hsh@690 tuftInfo@691 blades@739 tufts@754 append@785 maskedTile@918 movingPlants@930 image@943 release@977
 - `Gen3PinData` 280: Height pins for the current layout, including changes made by map scripts.
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 3487: Native FireRed art in the depth/shadow renderer
-  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@284 tileIdentity@308 tilesetsReady@327 camSettle@351 walkGate@363 directNeighbours@366 tourWorld@373 tourBounds@385 nearBounds@395 request@400 shiftedLathe@447 seaAround@464 openSky@470 firstArea@473 build@474 [inside build, first calls: Pairs.outdoor@490 Budget.tick@492 Pairs.resolve@514 Tiles.get@585 SceneCache.key@589 Budget.check@592 BuildingModels.prepare@631 Elevation.daisPrepare@656 Decks.prepare@657 Stairs.flatten@660 Furniture.extract@661 Shapes.layout@670 Interior.fitWall@671 Interior.paintWall@672 Interior.forMap@674 Outdoor.groundProps@686 Elevation.bind@692 Decks.settle@846 Mass.prepare@895 Reef.settle@979 BattleClear.ground@981 Mass.append@1011 Stairs.append@1077 Lamp.is@1084 Stairs.appendWall@1089 Fence.append@1404 Gate.append@1442 Reef.append@1490 Mass.ground@1522 Terrain.append@1667 VoxelBuildings.append@1865 Roof.sideVisible@1974 Elevation.lift@2101 Furniture.append@2287 BuildingModels.mesh@2306 CamClear.addQuads@2325 CamClear.addTrees@2380] aheadRequest@2393 aheadHooks@2434 warmAhead@2445 pinTilesets@2482 prepare@2494 panesOf@2558 ink@2563 eyeUnderCrown@2576 paint@2591 paintTerrain@2596 terrain@2618 waterMeshes@2627 rideDust@2640 weak@2668 meshesOf@2670 fastMesh@2675 monStackImage@2687 stackMesh@2688 cardMesh@2713 standing@2754 forgetFigures@2771 fill@2779 inCell@2786 make@2788 look@2849 inSight@2864 collect@2870 admit@2879 paintFigures@2896 debugRaw@2914 builtBounds@2915 readyFor@2916 groundAt@2917 deckCut@2932 onCutDeck@2957 objectGraphics@2964 legendPosition@2975 playerRise@2989 admitPlayer@2996 playerActors@3014 newFigure@3019 gather@3025 gatherReplay@3067 actors@3080 fieldEffects@3099 restore@3162 presentField@3173 fieldOfView@3182 draw@3186 blowUp@3455 invalidate@3469 release@3470
+- `Gen3Scene` 799: Native FireRed art in the depth/shadow renderer: which map is built and when, the camera, and the passes of a 
+  - context@41 nativeEffects@45 nativeRequired@49 releaseGeometry@63 tileIdentity@87 tilesetsReady@106 camSettle@130 walkGate@141 directNeighbours@144 tourWorld@151 tourBounds@163 nearBounds@173 request@178 firstArea@220 build@221 show@222 aheadRequest@229 aheadHooks@270 warmAhead@281 pinTilesets@318 prepare@330 panesOf@394 ink@399 eyeUnderCrown@412 paint@427 paintTerrain@432 terrain@454 waterMeshes@463 builtBounds@474 readyFor@475 restore@477 presentField@488 fieldOfView@497 draw@501 blowUp@770 invalidate@784 release@785
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 98: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 287: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
@@ -142,6 +142,13 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 ### Other
 - `BodyPalette` 55: The colours of a Pokemon as the game itself draws it: the few colours of its battle picture in the player's ow
 - `CommunityVisuals` 21: Native-map checks and cache invalidation shared by the atmosphere modules
+- `Gen3BuildCells` 667: First half of building a map: one cell for each tile, with its shape, its height and what stands on it. No mes
+  - isDeck@33 underBridges@41 shiftedLathe@65 seaAround@79 openSky@85 readCells@88 crownEdges@190 buildingGround@226 openings@252 wallPieces@265 moundGround@279 stillSheet@309 seaLevel@324 riverLevel@348 lowWater@380 doorSteps@407 seaObjects@425 fallingWater@439 caveRock@454 slopes@484 ledges@541 battleRoom@565 read@578
+- `Gen3BuildPieces` 631: Pieces of a map that fill one cell: steps, stands, rails, boats, piers, trees. J = the job (Gen3BuildCells), c
+  - steps@17 stand@65 rail@93 railRock@156 obliqueWall@181 boat@198 extrude@222 raftStep@246 logs@267 pier@299 hang@412 underProp@440 canopyTree@463
+- `Gen3BuildScene` 555: Second half of building a map: the pieces of each cell go into batches, one for each tileset, and the batches 
+  - piece@32 cell@276 labWall@376 furniture@389 meshes@438 build@500
+- `Gen3BuildWalls` 427: Walls of a map: cliffs, buildings and rooms that are not a model, and the open sides of raised ground. J, c, b
 - `Gen3CliffLines` 175: One cliff line has one height. The drawn heights give every cell its own rise; where a line bends, neighbours 
 - `Gen3Crystal` 64: Crystals that grow out of a cave wall. The tile draws a bunch of blue or red stones on the rock; the wall itse
 - `Gen3DryDock` 146: Slateport's dry-dock boat: the 3x2 metatiles beside the shipyard stood up as a hull on two props
@@ -149,15 +156,19 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3FarLand` 260: The maps past the streamed cells, as they are: one coarse body per map, a box per cell at the height of the dr
 - `Gen3FarSea` 171: What lies past the streamed cells beside open sea: flat quads at the height of the sea on the rim. Land that r
 - `Gen3FieldBake` 318: One Pokemon model -> data the graphics card animates by itself: key poses of one clip in a float image, all
+- `Gen3FieldEffects` 107: The small effects of the field on cards in the 3D world: dust, emotes, doors that open, the balls of the heali
 - `Gen3FieldModels` 506: The Pokemon of the overworld as moving 3D models. Every species has one set of key poses on the graphics card
   - channel@179 drop@180 release@184 start@191 storage@210 ask@215 receive@229 begin@253 warm@272 has@274 collect@283 beat@285 wings@296 solid@314 away@318 room@325 add@338 seat@389 fly@392 spots@412 drawn@421 send@422 view@423 body@437 area@442 pass@443 drawShadows@450 pixels@459 render@475 reflect@487 contacts@502
 - `Gen3FieldPixels` 252: The pixel look of the 3D Pokemon, in the world and in battle: each body is drawn small on a shared sheet, its 
+- `Gen3Figures` 413: The player, the people, the items and the Pokemon of a map: one list for each frame, drawn by the shadow, colo
 - `Gen3Flowstone` 77: The yellow flowstone columns of Meteor Falls: round fluted pillars from the lower floor to the upper one,
 - `Gen3Horizon` 362: Simplified distant terrain / mountain horizon built from aligned floorFields
 - `Gen3Legends` 246: Real models share the field camera and depth buffer. The event or wild row still owns all gameplay.
 - `Gen3Masonry` 239: The brick walls of the Sky Pillar rooms: straight, two courses high, the art drawn once over the whole front.
 - `Gen3OctaHall` 105: The League champion's room: an eight-sided glass hall with a raised eight-sided platform, built whole from one
 - `Gen3PikeTail` 95: Battle Pike: the blade of Seviper's tail behind the building model. The model starts at row 19 with the thick
+- `Gen3Quads` 180: What every mesh of a map is made of: a quad, the place of a tile in its sheet, a flat tile, a flight of steps 
+- `Gen3Shown` 59: The scene that is on the screen now, and what the others ask of it: a cell, the height of the floor, the deck 
 - `Gen3SurfMount` 168: Gen3SurfMount The player's own Pokemon carries them over the water: the one that used Surf, drawn under the pl
 - `Gen3TrainerBody` 76: The player's back picture ends at the waist. Draws it on the 3D picture (not cut at the old 240 pixels) with t
 - `Generation` 42: Which cart is running, asked once and answered the same way everywhere

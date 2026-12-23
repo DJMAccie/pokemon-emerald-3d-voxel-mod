@@ -31,7 +31,7 @@ end
 -- Many at once: one change of shader and blend mode for them all. `paint` calls M.spot for each.
 M.spot=spot
 function M.many(paint)if Shadows.enabled() and ready() then R.withEffect('alpha',paint)end end
--- The same for a list of figures, see Gen3Scene.
+-- The same for a list of figures, see Gen3Figures.
 local list,count
 local function all()
  for i=1,count do local f=list[i];spot(f.x+8,f.contactZ,f.floor,f.rise,f.wide)end

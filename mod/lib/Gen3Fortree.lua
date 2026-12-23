@@ -85,7 +85,7 @@ local function bridge(c,cells,emit,uvFor)
  end
 end
 
--- Gen3Scene lowers a bridge cell's leaf layer by this much (nil: not a bridge).
+-- Gen3BuildScene lowers a bridge cell's leaf layer by this much (nil: not a bridge).
 function M.bridgeDrop(c)return isBridge(c)and -M.DROP or nil end
 
 local function column(emit,uv,x0,z0,ya,yb,w)

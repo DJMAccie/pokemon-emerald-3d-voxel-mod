@@ -490,3 +490,7 @@ Fix: Use the object itself as the key of a table with weak keys (Gen3Scene meshe
 ### L-153 The 3D flowers never moved: tileset_anim.counter is always 0 in Emerald
 Cause: Emerald tiles move in TilesetAnim.stepRse, per bank (TilesetAnim._pairs[pair].banks[i].frame); the counter belongs to FireRed. The picture of the plants was made once and kept.
 Fix: Gen3Outdoor.image follows bank.frame of the banks that hold a plant and pastes only those 16x16 tiles in the same picture, so the kept shadows stay valid.
+
+### L-154 Gen3Scene is split: where the pieces went
+Cause: One file of 3486 lines built, drew and placed everything
+Fix: Cells: Gen3BuildCells, pieces: Gen3BuildPieces, walls: Gen3BuildWalls, batches and meshes: Gen3BuildScene, figures: Gen3Figures, dust and emotes: Gen3FieldEffects, the shown scene: Gen3Shown. The probe is now Gen3Quads.probeBox / probeY. The vertex count of a map depends on the maps built before it (Pacifidlog, Route 131-133): compare old and new code in the same order from a fresh game

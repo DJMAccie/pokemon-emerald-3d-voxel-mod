@@ -152,7 +152,7 @@ function M.prepare(cells,regions,def)
  for _,c in pairs(cells)do c.blocks=nil end
  if not on then return 0 end
  M.looseStones(cells);Budget.check()
- -- A blocked tile without a kind of its own (in a cave it becomes cave wall later, Gen3Scene; outdoors a grass corner of a cliff).
+ -- A blocked tile without a kind of its own (in a cave it becomes cave wall later, Gen3BuildCells; outdoors a grass corner of a cliff).
  -- Where the height drawing pins it as a rock face it is rock like the wall it stands in: left out, it is a pit.
  local cave=V.require('Gen3Rock').isCave(def)
  for _,c in pairs(cells)do
@@ -173,7 +173,7 @@ function M.prepare(cells,regions,def)
   local face=s and s.kind=='flat' and (cave or c.primary=='general' and not s.reviewedSurface) and c.collision==7 and c.floor and c.floor.cls=='FACE'
    and not (c.prop or c.stairs or c.object or c.objectTop or c.civic or c.bldModel or c.column or c.noFurniture)
    and not (c.pair=='general__lilycove' and STAIR_RAIL[c.mid])
-  for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3Scene), so it is no rock
+  for dx=-1,1 do -- but a wall tile under a door row stays open floor (Gen3BuildCells), so it is no rock
    local m=face and cells[key(c.cx+dx,c.cy-1)];if m and m.collision==114 then face=false end
   end
   if cave and s and s.kind=='flat' and M.secretRock(c) and not c.prop then face=true end
@@ -1373,7 +1373,7 @@ local function cliffArt(c)
    or m>=0x0A8 and m<=0x0AC or m>=0x0B4 and m<=0x0B7 or m==0x0BF or m==0x0A0 or m==0x0A2 or m==0x0A3 or MIXED[m] or c.shape.coastalRidge then
   return 0x071,0x0A9,0x07C
  end
- -- Rock wall with an end of the bike rail over it: the bar is a model (Gen3Scene), the rock is plain.
+ -- Rock wall with an end of the bike rail over it: the bar is a model (Gen3BuildPieces), the rock is plain.
  if c.pair=='general__lilycove' and (m==0x312 or m==0x314 or m==0x320 or m==0x322) then return 0x071,0x0A9,0x07C end
 end
 -- The seabed gets darker with its depth: three kinds of rock, each with its own top and wall.
