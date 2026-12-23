@@ -422,3 +422,7 @@ Fix: pcall(require,'src.core.game3.X')
 ### L-136 Shiny colours by the difference alone give olive in place of silver or gold
 Cause: The models of the Colosseum disc have other tints than the pictures in the ROM (Metagross teal, picture blue)
 Fix: lib/shiny.lua: pairs of colours from front and front_shiny; find the colour by hue, and at a large change take the shiny colour itself, not the difference
+
+### L-137 A flat floor tile has one height on the whole map
+Cause: A cave floor tile (0x228) had ramps and heights 0 to 1.5 in the solved heightmaps, so the flat floor showed a dark staircase
+Fix: One floor metatile = one height: list the cells of that metatile per map (tools/gridscan.py maps), set them all to flat 0; do not patch single cells
