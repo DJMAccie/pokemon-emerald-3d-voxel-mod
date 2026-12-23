@@ -458,3 +458,15 @@ Fix: Work the haze out per pixel from the distance to the eye (Voxel3D.lua airFo
 ### L-145 A battle on a standing screen lost a Pokemon at the side
 Cause: camera.fov in a battle belongs to the native 3:2 frame, not to the whole picture.
 Fix: Gen3Battle.pictureFov(fov, vw, vh) turns it into the field of view of the picture; M.fit measures with the shape of that picture.
+
+### L-146 On a phone the repeated sends of the same shader values and of posed points cost more than the drawing
+Cause: No JIT on phones: every love call per figure per frame counts
+Fix: Send a value only when it changed (DrawUniforms give), pose on the graphics card, no closures in the draw loop
+
+### L-147 A full garbage collect at 256 MB probably gave the hitch of 1.5 s on entering a town
+Cause: The engine forces a full collect at its ceiling; our scenes keep 350 MB alive
+Fix: BuildBudget collects in small rounds of 1-2 ms; the app raises the ceiling to 512 MB on phones
+
+### L-148 A speed profile of the world measured a battle
+Cause: A trainer saw the player, or the battle of the last test was still on
+Fix: Switch the sight of trainers off and print Battle.isActive() with every number; measure wall time, not instructions

@@ -9,6 +9,7 @@ local TiltShift=V.require('TiltShift')
 M.invert=V.require('CameraSettings').invertY
 local Tour=V.require('TourMode')
 local DebugWalk=V.require('DebugWalk')
+local PhoneScale=V.require('PhoneScale')
 M.tour=V.require('ModSetting').new('tour','TOUR',{false,true},{'OFF','ON'},1)
 -- Battles: draw the 3D scene (models and arena) at a lower resolution and blow it up with hard pixels,
 -- so the smooth Stadium models sit in the pixel-art world (Petya 2026-11-19). GAME = the game's own pixel size.
@@ -85,11 +86,12 @@ function M.finish(canvas,w,h)
  local top,bottom=V.require('Gen3StadiumModels').focusRange()
  if not top then top,bottom=V.require('Gen3Legends').focusRange()end
  canvas=TiltShift.apply(canvas,top,bottom,V.require('Gen3FieldModels').spots())
+ if PhoneScale.scaled then canvas=PhoneScale.blowUp(canvas,w,h);w,h=canvas:getDimensions() end
  Tour.overlay(canvas,w,h)
  return canvas
 end
 function M.release()
- TiltShift.invalidate()
+ TiltShift.invalidate();PhoneScale.release()
  R.tint={1,1,1};R.fog=nil
 end
 return M

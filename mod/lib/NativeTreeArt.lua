@@ -226,7 +226,24 @@ function M.stack(vol,A)
   end end
  end
  A.touch()
- return quads
+ return M.nearFirst(quads)
+end
+-- The camera looks down and north. Top slice first, then south to north, then the two sides inwards: a slice that is
+-- drawn later is mostly hidden by one that is there already, and the depth test drops those pixels before the shader.
+function M.nearFirst(quads)
+ local lying,side,front={},{},{}
+ for _,q in ipairs(quads)do
+  local a,c=q[1],q[3]
+  if a[2]==c[2] then lying[#lying+1]=q;q.order=-a[2]
+  elseif a[1]==c[1] then side[#side+1]=q;q.order=-math.abs(a[1])*2-(a[1]>0 and .5 or 0)
+  else front[#front+1]=q;q.order=-a[3] end
+ end
+ local out={}
+ for _,set in ipairs({lying,front,side})do
+  table.sort(set,function(a,b)return a.order<b.order end)
+  for _,q in ipairs(set)do out[#out+1]=q end
+ end
+ return out
 end
 -- Any small hull object (bush, hedge) as a stack: its pixels are copied into this atlas, so the slices
 -- can live here too; the caller emits the quads into the leaf batch, which draws with M.image().
@@ -306,9 +323,12 @@ function M.addInstance(c,groups,x,y,z)
 end
 function M.buildInstances(groups,v,i,out,onBatch)
  out=out or {}
+ local Instances=V.require('ModelInstances')
+ local field=Instances.field()
  for _,group in pairs(groups)do
   Budget.check()
-  local batch=V.require('ModelInstances').new(group.mesh,group.positions)
+  local c=group.card
+  local batch=Instances.newCulled(group.mesh,group.positions,field,math.max(c.w,c.treeDepth or M.TREE_DEPTH)/2+8,c.h+8)
   if batch then out[#out+1]=batch;if onBatch then onBatch(batch)end
   else for _,p in ipairs(group.positions)do M.appendModel(group.card,v,i,0,p[1],p[2],p[3])end end
  end

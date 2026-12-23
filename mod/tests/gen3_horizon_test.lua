@@ -14,6 +14,7 @@ local Horizon = assert(loadfile("lib/Gen3Horizon.lua"))({
     if n == "TerrainLevels" then return Levels end
     if n == "Gen3Tilesets" then return Pairs end
     if n == "RenderDistance" then return Distance end
+    if n == "ScreenBounds" then return assert(loadfile("lib/ScreenBounds.lua"))() end
     if n == "BuildBudget" then return { check = function() end } end
     if n == "Gen3Elevation" then return { field = function() return nil end } end
     if n == "Mat4" then return { translate = function(x, y, z) return { x, y, z } end } end
@@ -161,6 +162,7 @@ do
       if n == "TerrainLevels" then return Levels end
       if n == "Gen3Tilesets" then return Pairs end
       if n == "RenderDistance" then return Distance end
+      if n == "ScreenBounds" then return assert(loadfile("lib/ScreenBounds.lua"))() end
       if n == "BuildBudget" then return { check = function() end } end
       if n == "Gen3Elevation" then return { field = fieldFn } end
       if n == "Mat4" then return { translate = function(x, y, z) return { x, y, z } end } end

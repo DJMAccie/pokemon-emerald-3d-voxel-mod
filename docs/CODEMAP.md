@@ -18,10 +18,10 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@264 hasEdge@287 groundProps@300 isGreen@341 profile@346 capPixel@382 sideProfile@392 sideLedge@421 ownsFaces@481 ledgeFloor@489 turnLedge@509 cornerLedge@547 ledge@603 hsh@690 tuftInfo@691 blades@739 tufts@754 append@785 image@918 release@938
 - `Gen3PinData` 280: Height pins for the current layout, including changes made by map scripts.
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 3343: Native FireRed art in the depth/shadow renderer
-  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@285 tileIdentity@309 tilesetsReady@328 camSettle@352 walkGate@364 directNeighbours@367 tourWorld@374 tourBounds@386 nearBounds@396 request@401 shiftedLathe@448 seaAround@465 openSky@471 firstArea@474 build@475 [inside build, first calls: Pairs.outdoor@491 Budget.tick@493 Pairs.resolve@515 Tiles.get@586 SceneCache.key@590 Budget.check@593 BuildingModels.prepare@632 Elevation.daisPrepare@657 Decks.prepare@658 Stairs.flatten@661 Furniture.extract@662 Shapes.layout@671 Interior.fitWall@672 Interior.paintWall@673 Interior.forMap@675 Outdoor.groundProps@687 Elevation.bind@693 Decks.settle@847 Mass.prepare@896 Reef.settle@980 BattleClear.ground@982 Mass.append@1012 Stairs.append@1078 Lamp.is@1085 Stairs.appendWall@1090 Fence.append@1405 Gate.append@1443 Reef.append@1491 Mass.ground@1523 Terrain.append@1668 VoxelBuildings.append@1866 Roof.sideVisible@1975 Elevation.lift@2102 Furniture.append@2288 BuildingModels.mesh@2307 CamClear.addQuads@2326 CamClear.addTrees@2381] aheadRequest@2394 aheadHooks@2435 warmAhead@2446 pinTilesets@2483 prepare@2495 panesOf@2557 ink@2562 eyeUnderCrown@2575 terrain@2586 waterMeshes@2625 rideDust@2635 fastMesh@2662 monStackImage@2674 stackMesh@2675 cardMesh@2701 standing@2742 actor@2753 debugRaw@2818 builtBounds@2819 readyFor@2820 groundAt@2821 deckCut@2835 onCutDeck@2860 objectGraphics@2867 legendPosition@2878 playerRise@2892 playerActors@2898 actors@2911 fieldEffects@2964 restore@3025 presentField@3036 fieldOfView@3045 draw@3049 blowUp@3311 invalidate@3325 release@3326
+- `Gen3Scene` 3478: Native FireRed art in the depth/shadow renderer
+  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@285 tileIdentity@309 tilesetsReady@328 camSettle@352 walkGate@364 directNeighbours@367 tourWorld@374 tourBounds@386 nearBounds@396 request@401 shiftedLathe@448 seaAround@465 openSky@471 firstArea@474 build@475 [inside build, first calls: Pairs.outdoor@491 Budget.tick@493 Pairs.resolve@515 Tiles.get@586 SceneCache.key@590 Budget.check@593 BuildingModels.prepare@632 Elevation.daisPrepare@657 Decks.prepare@658 Stairs.flatten@661 Furniture.extract@662 Shapes.layout@671 Interior.fitWall@672 Interior.paintWall@673 Interior.forMap@675 Outdoor.groundProps@687 Elevation.bind@693 Decks.settle@847 Mass.prepare@896 Reef.settle@980 BattleClear.ground@982 Mass.append@1012 Stairs.append@1078 Lamp.is@1085 Stairs.appendWall@1090 Fence.append@1405 Gate.append@1443 Reef.append@1491 Mass.ground@1523 Terrain.append@1668 VoxelBuildings.append@1866 Roof.sideVisible@1975 Elevation.lift@2102 Furniture.append@2288 BuildingModels.mesh@2307 CamClear.addQuads@2326 CamClear.addTrees@2381] aheadRequest@2394 aheadHooks@2435 warmAhead@2446 pinTilesets@2483 prepare@2495 panesOf@2559 ink@2564 eyeUnderCrown@2577 paint@2590 paintTerrain@2595 terrain@2617 waterMeshes@2626 rideDust@2639 fastMesh@2666 monStackImage@2678 stackMesh@2679 cardMesh@2706 standing@2752 forgetFigures@2769 fill@2773 inCell@2780 make@2782 look@2843 inSight@2858 collect@2864 admit@2873 paintFigures@2890 debugRaw@2908 builtBounds@2909 readyFor@2910 groundAt@2911 deckCut@2926 onCutDeck@2951 objectGraphics@2958 legendPosition@2969 playerRise@2983 admitPlayer@2990 playerActors@3008 newFigure@3013 gather@3019 gatherReplay@3061 actors@3074 fieldEffects@3093 restore@3154 presentField@3165 fieldOfView@3174 draw@3178 blowUp@3446 invalidate@3460 release@3461
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
-- `Gen3SceneOptions` 96: Shared presentation consumers for Game3
+- `Gen3SceneOptions` 98: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 287: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
 - `Gen3TileShape` 272: Emerald's native metatiles, scoped to their PRIMARY/SECONDARY tileset pair
 - `Gen3Tilesets` 27: The importer adds generated pairs to Versions only while importing a ROM
@@ -48,9 +48,9 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3Terrain` 158: Native General cliff masses
 - `VoxelHull` 502: Closed, greedy-meshed voxel volumes
   - meshVox@21 wobble@71 lathe@72 build@178 finish@470 volume@474 card@481 append@492
-- `Water` 970: Voxel world mode
-  - level@18 enabled@25 lean@37 waveRate@60 craterSource@725 trainSource@736 source@760 shader@778 waveTime@797 begin@808 sendSky@887 draw@942 finish@955 invalidate@959
-- `WaterSurfacePass` 42: A generation-neutral water pass using the shared reflection shader
+- `Water` 997: Voxel world mode
+  - level@18 enabled@25 lean@37 waveRate@60 craterSource@732 trainSource@743 source@767 shader@785 put@806 putList@819 animFrame@826 waveTime@829 begin@838 putShade@914 sendSky@920 draw@970 finish@981 invalidate@985
+- `WaterSurfacePass` 85: A generation-neutral water pass using the shared reflection shader
 - `WorldUnderlay` 92: One cheap, curved floor beneath the loaded voxel neighborhood
 ### Buildings and interiors
 - `BuildingDome` 104: Round roofs for the flat-topped battle tent models: the 1px column model gets a domed top (quarter-circle rise
@@ -59,7 +59,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `BuildingRoof` 201: 
 - `BuildingVoxels` 985: BuildingVoxels
   - raise@32 deepen@53 gymPanels@85 tower@118 windowBays@166 palaceBack@204 bareStep@234 model@260 windowBody@490 prepare@520 twinPanes@785 mesh@861
-- `Gen3Furniture` 227: Whole-object recipes for Emerald's Building primary art
+- `Gen3Furniture` 240: Whole-object recipes for Emerald's Building primary art
 - `Gen3LeagueGate` 205: Ever Grande's two gates on the way up to the Pokemon League, built as real gates you walk through
 - `Gen3Market` 56: Slateport's merchandise: round baskets, with the original rim and contents on top.
 - `Gen3ObliqueWall` 392: Interior walls drawn obliquely as blocks
@@ -83,12 +83,12 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - like@33 like@39 piece@40 postEnds@47 posts@88 kind@118 key@129 notFence@130 lumOf@153 extrude@154 overInk@233 stoneRail@242 ids@259 whitePiece@270 whiteCut@279 offRail@365 white@374 runX@477 deckPiece@502 deckRail@504 bollard@548 bollard@549 append@570
 - `Gen3Forest` 20: Viridian/Pattern Bush's overlapping crowns each denote a complete tree
 - `Gen3Fortree` 360: Fortree City's treetop walks, built as real wood
-- `Gen3Lamp` 286: Rustboro's street lamps as slender standing lamps that light up at night
+- `Gen3Lamp` 296: Rustboro's street lamps as slender standing lamps that light up at night
 - `Gen3Lathe` 172: Round things drawn from the front
 - `Gen3Objects` 970: Generic standing objects for Emerald's outdoor maps
   - blocked@11 unknown@12 rim@17 walkableGround@22 key@26 livePixel@28 pristine@52 stillOf@58 overData@69 pixel@73 underPixel@82 origin@87 same@91 shade@94 newBuild@104 cut@106 overInk@167 colourKey@179 paletteOf@180 share@188 oliveRim@202 joinRock@208 tone@247 leafInk@263 flood@274 bank@285 vote@335 prepare@344 fillHoles@657 treeLike@676 memberOf@708 sampler@714 shadowRing@728 treePixels@729 hull@752 segmentTrees@765 append@857
 - `Gen3TreeStamps` 218: Which tiles draw a tree and how each is stood up
-- `NativeTreeArt` 409: Original, palette-baked game art on grounded cards
+- `NativeTreeArt` 429: Original, palette-baked game art on grounded cards
 - `SpriteVoxel` 202: Sprite-to-voxel
 - `TowerGraveMist` 406: Test 135
 - `TreePresentation` 14: Scenery options: rocks & plants, textures
@@ -114,29 +114,30 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3BattleHud` 44: Classic Emerald healthboxes, nudged to sit right under the 3D battle models; the battle textbox loses its pane
 - `Gen3BattleStage` 153: Where the 3D battle stands
 - `Gen3StadiumModels` 275: Stadium 2 models inside native Gen 3 battles
-- `ModelInstances` 37: Reuse one immutable model on the GPU
+- `ModelInstances` 132: Reuse one immutable model on the GPU
 - `StadiumModels` 499: 3D model adapter for the staged voxel arena: models/ serves the instances, this draws them
 ### Renderer, light, sky
-- `ActorContact` 26: A small ground-contact shadow survives wide shadow-map texels and grazing sun angles
-- `BuildBudget` 56: Voxel world mode
+- `ActorContact` 45: A small ground-contact shadow survives wide shadow-map texels and grazing sun angles
+- `BuildBudget` 124: Voxel world mode
 - `DayNight` 253: Voxel world mode
-- `DrawUniforms` 15: Reuse unchanged scalar draw state inside one scene pass
+- `DrawUniforms` 35: Reuse unchanged scalar draw state inside one scene pass
 - `FlatMesh` 63: FlatMesh
 - `ForestAtmos` 709: The air under the canopy
   - cullAt@11 cullShape@16 cullRect@21 update@29 configFor@37 say@58 invalidate@67 setOverride@79 frame@99 bxor32@139 newRng@152 Rng:next@158 Rng:unit@167 lattice@171 smoothstep01@181 torus@185 leafTexture@197 layout@232 layoutFor@258 rayShaderFor@407 rayQuad@430 partShader@534 pushQuad@553 buildPartMesh@563 meshesFor@581 billboardAxes@595 draw@609
 - `Gen3SpriteAnchor` 59: Ground visible feet in each frame
 - `Gen3SpriteLight` 40: Native actors stay on the UI plane
 - `GlassMask` 356: Voxel world mode
-- `Mat4` 138: Minimal 4x4 matrix math for voxel world mode
-- `NativeAtmosphere` 82: Native maps feed the shared depth-aware atmosphere without changing engine map tables
+- `Mat4` 157: Minimal 4x4 matrix math for voxel world mode
+- `NativeAtmosphere` 86: Native maps feed the shared depth-aware atmosphere without changing engine map tables
 - `SceneryMask` 24: Background-connected alpha masks for native 2.5D scenery drawings
-- `ShadowMap` 355: Voxel world mode
+- `ShadowMap` 533: Voxel world mode
+  - toUnit@118 getShader@137 getCanvas@145 dropKept@162 canKeep@170 getKept@185 getBlank@196 probeVSign@208 texture@242 active@247 discard@252 sunDir@257 groundReach@267 fit@278 snug@346 casterState@354 begin@365 roomClip@405 sprites@415 draw@421 still@432 keptIsGood@442 settle@462 settle@500 finish@514 invalidate@526
 - `Shadows` 22: Global cast-shadow switch for both free roam and staged battles
 - `Sky` 568: The sky, generated rather than shipped
   - bands@23 dress@59 region@68 clouds@80 rampFor@232 ramp@254 getShader@268 paintFlat@289 discShades@330 looming@335 discRadius@339 discCells@347 paintDisc@372 celestialTarget@393 resetDeferredBody@395 deferBody@398 paint@420 invalidate@554
 - `TiltShift` 140: Voxel world mode
-- `Voxel3D` 1400: Voxel world mode
-  - newDepth@586 depthTarget@602 releaseSlot@609 shader@619 unlitShader@627 backdropShader@663 available@671 newMesh@680 finiteDelta@727 normalize3@735 cross3@742 rotateAxis@746 cameraWithDelta@756 setLook@796 viewProjection@808 horizonY@873 skyBody@897 beginScene@916 depth@1079 flatten@1088 beginWater@1102 beginCast@1138 endCast@1156 endWater@1163 depthReadable@1171 blend@1175 withEffect@1187 glassMaskNow@1217 glass@1224 draw@1234 battleOcclusion@1262 setFog@1267 dayTint@1282 lighting@1288 coverRect@1314 backdrop@1323 project@1347 interiorClip@1360 endScene@1364 canvas@1377 size@1381 invalidate@1385
+- `Voxel3D` 1490: Voxel world mode
+  - newDepth@633 depthTarget@649 releaseSlot@656 lite@668 shader@678 unlitShader@693 backdropShader@729 available@737 newMesh@746 finiteDelta@793 normalize3@801 cross3@808 rotateAxis@812 cameraWithDelta@822 setLook@862 viewProjection@874 horizonY@939 skyBody@963 beginScene@982 depth@1146 flatten@1155 beginWater@1169 beginCast@1205 endCast@1223 endWater@1230 depthReadable@1238 blend@1242 withEffect@1254 glassMaskNow@1284 glass@1291 draw@1303 battleOcclusion@1349 setFog@1354 dayTint@1369 lighting@1375 coverRect@1402 backdrop@1411 project@1435 interiorClip@1448 endScene@1452 canvas@1467 size@1471 invalidate@1475
 - `VoxelState` 42: Voxel world mode
 ### Other
 - `BodyPalette` 52: The colours of a Pokemon as the game itself draws it: the few colours of its battle picture in the player's ow
@@ -151,7 +152,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Gen3FieldModels` 498: The Pokemon of the overworld as moving 3D models. Every species has one set of key poses on the graphics card
 - `Gen3FieldPixels` 221: The pixel look of the 3D Pokemon, in the world and in battle: each body is drawn small on a shared sheet, its 
 - `Gen3Flowstone` 77: The yellow flowstone columns of Meteor Falls: round fluted pillars from the lower floor to the upper one,
-- `Gen3Horizon` 349: Simplified distant terrain / mountain horizon built from aligned floorFields
+- `Gen3Horizon` 362: Simplified distant terrain / mountain horizon built from aligned floorFields
 - `Gen3Legends` 246: Real models share the field camera and depth buffer. The event or wild row still owns all gameplay.
 - `Gen3Masonry` 239: The brick walls of the Sky Pillar rooms: straight, two courses high, the art drawn once over the whole front.
 - `Gen3OctaHall` 105: The League champion's room: an eight-sided glass hall with a raised eight-sided platform, built whole from one
@@ -161,7 +162,9 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Generation` 42: Which cart is running, asked once and answered the same way everywhere
 - `ModSetting` 91: One of this mod's own settings
 - `NewShader` 65: love.graphics.newShader for our own shaders. LÖVE 11 on a computer gets the source as it is.
+- `PhoneScale` 164: PhoneScale: a phone draws the 3D world smaller when it cannot hold 60 frames a second, and blows it up sharply
 - `PixelCanvas` 12: 
+- `ScreenBounds` 51: Where a box in the world lands on the screen, so a pass can skip what the camera does not see
 - `TileClock` 34: The engine's tile-animation clock
 - `UiBackplates` 25: ARENA FILL and SPRITE LIGHT
 - `field_model_worker` 49: The thread of Gen3FieldModels: reads the pack of one Pokemon and turns it into data for the graphics card.
@@ -194,8 +197,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `palette` 290: 
 - `patch_scope` 48: Own direct engine replacements, including raw/inherited fields and sentinels. A later mod may wrap ours: retai
 - `render_contract` 52: Renderer-facing state that is part of Stadium's model format contract. Keep it separate from the drawing imple
-- `renderer` 3146: Render animated 3D models, material effects and shadows in battle and in the overworld.
-  - shaderSource@700 identity@711 matMul@720 perspective@732 lookAt@743 modelMatrix@762 normalMatrix@790 normalize3@803 sampleComponent@809 safeScale@824 safeTranslation@828 samplePose@832 nextFrame@855 lerp@862 angleDelta@874 samplePoseInterpolated@881 sourceFrame@932 meshRows@943 makeMesh@971 makeDynamicMesh@980 sendFlameBillboard@994 cameraFacingAxes@1028 dynamicObjectRuntime@1036 makeCanvas@1052 imageDimensions@1070 resolvedTextureWrap@1078 callbackPrimaryWrap@1091 callbackSecondaryWrap@1095 phase5IntensityAlpha@1108 sendTextureWrapMode@1121 surfaceLit@1131 smoothSampled@1143 combinerUsesShade@1148 sendN64Combiner@1164 physicalTextureWrap@1187 foldedTextureScroll@1193 shouldBoundTextureUV@1201 graphicsRendererLabel@1215 isAndroidGraphics@1223 isMobileGraphics@1231 shouldUseSimpleMobileShader@1238 activeShaderSource@1245 shouldReceiveModelSunShadows@1253 battleFxRenderMode@1264 isArenaModel@1275 arenaCombinerCoveragePassthrough@1280 textureAlphaMode@1289 prepareArenaRenderQueues@1304 partViewDepth@1348 arenaRenderOrder@1369 new@1405 coordinateKey@1523 triangleKey@1528 planarInfo@1542 pointInTriangleXZ@1559 planarPartsOverlap@1570 resolveArenaCoplanarLayers@1590 Renderer:currentShaderStyle@1752 Renderer:geometryAnchor@1760 Renderer:setAnimation@1773 Renderer:setMove@1793 Renderer:setContext@1803 Renderer:setHandlerRuntime@1813 Renderer:rapidashCutEffectEnabled@1818 Renderer:handlerValues@1828 Renderer:updateHandlers@1851 boneGroups@1875 Renderer:poseAnchor@1900 Renderer:updatePose@1917 Renderer:poseBounds@2069 Renderer:fitCamera@2105 Renderer:step@2126 Renderer:seekFrame@2139 callbackRecord@2150 Renderer:callbackOwnsTexture@2156 Renderer:callbackUsesMaterialFx@2172 Renderer:battleFxMaterialState@2193 Renderer:currentMaterial@2223 callbackTextureScroll@2260 Renderer:currentTexture@2266 callbackTextureCoordinateScale@2284 Renderer:worldMetrics@2302 dynamicObjectRecord@2317 dynamicObjectCarrier@2326 dynamicObjectEmitters@2336 primitiveRenderState@2387 meshCullMode@2419 Renderer:drawDynamicObjects@2428 Renderer:drawScene@2519 Renderer:drawShadowMap@2804 Renderer:drawShadow@2826 Renderer:renderToCanvas@2834 Renderer:draw@3089 Renderer:release@3105 ortho@3140
+- `renderer` 3372: Render animated 3D models, material effects and shadows in battle and in the overworld.
+  - shaderSource@700 put@712 identity@735 matMul@744 perspective@756 lookAt@767 modelMatrix@786 normalMatrix@814 normalize3@827 sampleComponent@833 safeScale@848 safeTranslation@852 samplePose@856 nextFrame@879 lerp@886 angleDelta@898 samplePoseInterpolated@905 sourceFrame@956 meshRows@967 makeMesh@995 bonedSource@1031 makeDynamicMesh@1040 sendFlameBillboard@1054 cameraFacingAxes@1088 dynamicObjectRuntime@1096 makeCanvas@1112 imageDimensions@1130 resolvedTextureWrap@1138 callbackPrimaryWrap@1151 callbackSecondaryWrap@1155 phase5IntensityAlpha@1168 sendTextureWrapMode@1181 surfaceLit@1191 smoothSampled@1203 combinerUsesShade@1208 sendN64Combiner@1224 physicalTextureWrap@1247 foldedTextureScroll@1253 shouldBoundTextureUV@1261 graphicsRendererLabel@1275 isAndroidGraphics@1283 isMobileGraphics@1291 shouldUseSimpleMobileShader@1298 activeShaderSource@1305 shouldReceiveModelSunShadows@1313 battleFxRenderMode@1324 isArenaModel@1335 arenaCombinerCoveragePassthrough@1340 textureAlphaMode@1349 prepareArenaRenderQueues@1364 partViewDepth@1408 arenaRenderOrder@1429 new@1465 coordinateKey@1601 triangleKey@1606 planarInfo@1620 pointInTriangleXZ@1637 planarPartsOverlap@1648 resolveArenaCoplanarLayers@1668 Renderer:currentShaderStyle@1830 Renderer:geometryAnchor@1838 Renderer:setAnimation@1857 Renderer:setMove@1877 Renderer:setContext@1887 Renderer:setHandlerRuntime@1897 Renderer:rapidashCutEffectEnabled@1902 Renderer:handlerValues@1912 Renderer:updateHandlers@1935 boneGroups@1959 Renderer:poseAnchor@1984 points@2002 Renderer:boneSlots@2052 Renderer:boneMeshes@2065 Renderer:poseSlots@2098 Renderer:sendBones@2124 farthest@2131 Renderer:updatePose@2150 Renderer:poseBounds@2269 Renderer:fitCamera@2329 Renderer:step@2350 Renderer:seekFrame@2363 callbackRecord@2374 Renderer:callbackOwnsTexture@2380 Renderer:callbackUsesMaterialFx@2396 Renderer:battleFxMaterialState@2417 Renderer:currentMaterial@2447 callbackTextureScroll@2484 Renderer:currentTexture@2490 callbackTextureCoordinateScale@2508 Renderer:worldMetrics@2526 dynamicObjectRecord@2541 dynamicObjectCarrier@2550 dynamicObjectEmitters@2560 primitiveRenderState@2611 meshCullMode@2643 Renderer:drawDynamicObjects@2652 Renderer:drawScene@2743 Renderer:drawShadowMap@3029 Renderer:drawShadow@3052 Renderer:renderToCanvas@3060 Renderer:draw@3315 Renderer:release@3331 ortho@3366
 - `rom` 204: 
 - `sampler` 87: Shared translation of Stadium/N64 texture sampler state into the normalized UV and wrap controls used by the s
 - `shiny` 131: Shiny colours for the Colosseum models that have no shiny model on the disc (only the starters

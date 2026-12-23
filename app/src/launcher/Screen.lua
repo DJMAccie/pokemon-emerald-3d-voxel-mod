@@ -163,16 +163,19 @@ function Screen:draw(rows, fill, play, complete, newer)
     self:button("newer", "Get version " .. newer, x0 + devW, at, false, nil, { x = x0 + devW - 150, y = at - 8, w = 158, h = 38 })
   end
 
-  if above > 0 then small = s end            -- a standing phone has room for large letters on more lines
+  -- the credit: small and without a box, but always there and easy to read (the licence of the engine asks for that)
   love.graphics.scale(small / s)
-  local bottom, long, lines = H / small, 0, {}
+  local bottom, lines = H / small, {}
   for _, text in ipairs(CREDIT) do
     local _, parts = self.font:getWrap(text, W / small - 24)
-    for _, part in ipairs(parts) do lines[#lines + 1] = part; long = math.max(long, self.font:getWidth(part)) end
+    for _, part in ipairs(parts) do lines[#lines + 1] = part end
   end
   if love.system.getOS() == "Android" then bottom = bottom - 26 / small end   -- its home bar covers our picture after the file picker
-  rect(t.slate, -X / small, bottom - 17 * #lines - 7, long + 24 + X / small, 17 * #lines + 7 + love.graphics.getHeight() / small)
-  for i, line in ipairs(lines) do self:text(line, 12, bottom - 17 - (#lines - i) * 17, t.white) end
+  for i, line in ipairs(lines) do
+    local tx, ty = (W / small - self.font:getWidth(line)) / 2, bottom - 17 - (#lines - i) * 17
+    self:text(line, tx + 1, ty + 1, t.shadow)
+    self:text(line, tx, ty, t.white)
+  end
   love.graphics.pop()
 end
 

@@ -205,16 +205,29 @@ function M.append(p,emit,uvFor)
   Pixel.append(p,x,z,pixel,colours,source,box,sample)
  end
 end
+-- The cell at x,y. The names 'x:y' are kept: to write one again for each figure in each frame costs a phone more
+-- than the look itself.
+local names,named={},0
+function M.cell(cells,x,y)
+ if not cells then return nil end
+ local at=x*65536+y
+ local name=names[at]
+ if not name then
+  if named>=8192 then names,named={},0 end
+  name=x..':'..y;names[at]=name;named=named+1
+ end
+ return cells[name]
+end
 -- Presentation only: never alter native interaction cells, scripted motion or collision.
 function M.flightHeight(cells,px,pz)
- local c=cells and cells[math.floor(px/16)..':'..math.floor(pz/16)]
+ local c=M.cell(cells,math.floor(px/16),math.floor(pz/16))
  local r=c and c.prop and c.prop.recipe
  if not (r and r.kind=='flight') then return 0 end
  return (px%16)<8 and (r.h or 0) or (r.lo or 0)
 end
 function M.support(cells,gid,px,py,stationary)
  gid=tonumber(gid)
- local c=cells and cells[math.floor(px/16)..':'..math.floor(py/16)]
+ local c=M.cell(cells,math.floor(px/16),math.floor(py/16))
  local p=c and c.prop;local r=p and p.recipe
  if r and r.kind=='pixel' and r.dais then return r.h+Pixel.lift(r.h,r)+.12,0 end
  if gid==88 and stationary~=false and r and r.seat then

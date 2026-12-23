@@ -24,8 +24,12 @@ function M.kind(map)
  local def=map.def or {}
  if def.environment=='CAVE' or map.nativeType==4 then return 'cave' end
 end
+local quiet=setmetatable({},{__mode='k'}) -- maps of gen3() without an atmosphere: their kind never changes
 local function profile(map)
- local kind=M.kind(map);if not kind then return end
+ if not map or quiet[map] then return end
+ local kind=M.kind(map)
+ if kind~='pyre' and kind~='underwater' and proxies[map.nativeDef]==map then quiet[map]=true end
+ if not kind then return end
  local key=tostring(map.id)..':'..kind
  if not configured[key]then
   if kind=='underwater' then

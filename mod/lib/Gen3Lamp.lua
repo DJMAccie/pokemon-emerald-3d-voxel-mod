@@ -262,24 +262,34 @@ local function haze(R,x,y,z)
  return (1-math.exp(-f.density*math.max(0,run-(f.start or 0))))*math.exp(-math.max(y,0)*(f.heightK or 0))
 end
 
+local shown,shownK={},{}
+local function paint()
+ local R,g=V.require('Voxel3D'),love.graphics
+ local pool,white=images()
+ for i=1,#shown do
+  local l,k=shown[i],shownK[i]
+  if l.pool then
+   g.setColor(M.POOL[1],M.POOL[2],M.POOL[3],k*M.POOL_ALPHA)
+   R.draw(l.pool,pool)
+  end
+  if l.glass then
+   g.setColor(M.GLASS[1],M.GLASS[2],M.GLASS[3],k*M.GLASS_ALPHA)
+   R.draw(l.glass,white)
+  end
+ end
+end
 function M.draw(cache,R,strength)
  local list=cache and cache.lamps
  if not list or not strength or strength<=.003 then return end
- local pool,white=images()
- R.withEffect('alpha',function()
-  for _,l in ipairs(list)do
+ local Bounds,vp,r=V.require('ScreenBounds'),R.vp,M.POOL_R+1
+ local n=0
+ for _,l in ipairs(list)do
+  if not vp or Bounds.rect(vp,l.x-r,l.y-1,l.z-r,l.x+r,l.y+40,l.z+r)then
    local k=strength*(1-haze(R,l.x,l.y+16,l.z))
-   if k>.01 then
-    if l.pool then
-     love.graphics.setColor(M.POOL[1],M.POOL[2],M.POOL[3],k*M.POOL_ALPHA)
-     R.draw(l.pool,pool)
-    end
-    if l.glass then
-     love.graphics.setColor(M.GLASS[1],M.GLASS[2],M.GLASS[3],k*M.GLASS_ALPHA)
-     R.draw(l.glass,white)
-    end
-   end
+   if k>.01 then n=n+1;shown[n],shownK[n]=l,k end
   end
- end)
+ end
+ for i=#shown,n+1,-1 do shown[i],shownK[i]=nil,nil end
+ if n>0 then R.withEffect('alpha',paint)end
 end
 return M

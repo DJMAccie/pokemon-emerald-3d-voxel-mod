@@ -17,6 +17,13 @@ patch() { grep -qF -- "$2" "$OUT/$1" || { echo "$1: the engine changed, not foun
   A="$2" B="$3" perl -0pi -e 's/\Q$ENV{A}\E/$ENV{B}/g' "$OUT/$1"; }
 patch conf.lua 'or "pokemon-love2d"' 'or "emerald-3d"'                                        # our own save folder
 patch src/core/Version.lua 'base = base or "gen1recomp"' 'do return "Emerald 3D" end'         # our own window title
+# the screen already makes a phone wait: the extra sleep of 1 ms only takes time away from a heavy frame
+patch main.lua '  local SLEEP_FLOOR = 0.001' '  local SLEEP_FLOOR = 0.001
+  local osName = love.system and love.system.getOS()
+  local onPhone = osName == "Android" or osName == "iOS"'
+patch main.lua '        love.timer.sleep(0.001)' '        if not (onPhone and visible and PresentSync.displaySyncConfirmed()) then love.timer.sleep(0.001) end'
+# our maps take about 380 MB: at 256 MB the engine stops the game once for a full clean-up (over a second on a phone). The small steps per frame go on
+patch src/core/Game3.lua 'Game3.GC_CEILING_KB = 256 * 1024' 'Game3.GC_CEILING_KB = (love and love.system and (love.system.getOS() == "Android" or love.system.getOS() == "iOS") and 512 or 256) * 1024'
 rsync -a --exclude /tests --exclude /tools --exclude /docs --exclude __pycache__ --exclude .DS_Store --include '*NOTICE*.md' --exclude '*.md' \
   "$E/mod/" "$OUT/mods/emerald_3d_voxel_mod/"
 cp "$E/LICENSE" "$OUT/mods/emerald_3d_voxel_mod/"; cp "$E/app/LICENSE.md" "$OUT/LICENSES-Emerald-3D.md"

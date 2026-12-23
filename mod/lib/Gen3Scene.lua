@@ -2554,9 +2554,11 @@ local function prepare(game,vw,vh,cam)
  for _,name in ipairs(SCENE_FIELDS)do M[name]=cache[name]end
  return true
 end
+-- Modules that need this one, or that load late: the first use keeps them, V.require is not called per figure or mesh.
+local late=setmetatable({},{__index=function(t,name)local m=V.require(name);t[name]=m;return m end})
 local function panesOf(ts,image)
  if not ts then return nil end
- return V.require('GlassMask').panes(ts,image)
+ return late.GlassMask.panes(ts,image)
 end
 local overInk=setmetatable({},{__mode='k'})
 local function ink(ts,mid)
@@ -2583,50 +2585,52 @@ local function eyeUnderCrown()
  end end end
  return false
 end
-local function terrain(draw)
- local original=draw
- local lit=false
- local function draw(mesh,image,panes)
-  -- Each mesh sets its own panes, so later sprites never inherit a tileset's windows.
-  if original==R.draw and panes~=lit then R.glassMaskNow(panes);lit=panes end
-  local previous=R.surfaceDetail
-  R.surfaceDetail=TreeStyle.surfaces:get()=='detailed'
-  local ok,err=pcall(original,mesh,image)
-  R.surfaceDetail=previous
-  if not ok then error(err,0)end
- end
- local under=original==R.draw and V.require('Gen3Integration').level==6 and eyeUnderCrown()
- local function crowns(mesh,image)
-  R.nearCut=under and 20 or nil
-  local ok,err=pcall(draw,mesh,image)
-  R.nearCut=nil
-  if not ok then error(err,0)end
- end
+-- One pass over the ground, buildings and trees. One pcall for the whole pass; `lit` = the panes the shader has now.
+local lit
+local function paint(draw,mesh,image,panes)
+ -- Each mesh sets its own panes, so later sprites never inherit a tileset's windows.
+ if draw==R.draw and panes~=lit then R.glassMaskNow(panes);lit=panes end
+ draw(mesh,image)
+end
+local function paintTerrain(draw)
  for _,p in ipairs(cache.parts)do
   local ts=Tiles._pairs[p.pair]
   if ts then
    if p.deckV and p.under and p.underIdx then M.deckCut(p) end
-   draw(p.under,ts.image,panesOf(ts,ts.image))
-   if ts.overImage then draw(p.over or p.under,ts.overImage,panesOf(ts,ts.overImage))end
-   if p.canopy then draw(p.canopy,ts.overImage or ts.image)end
-   if p.plants then local img=Outdoor.image(ts,math.floor((require('src.core.game3.tileset_anim').counter or 0)/16)) or ts.image;draw(p.plants,img)end
+   paint(draw,p.under,ts.image,panesOf(ts,ts.image))
+   if ts.overImage then paint(draw,p.over or p.under,ts.overImage,panesOf(ts,ts.overImage))end
+   if p.canopy then paint(draw,p.canopy,ts.overImage or ts.image)end
+   if p.plants then paint(draw,p.plants,Outdoor.image(ts,math.floor((require('src.core.game3.tileset_anim').counter or 0)/16)) or ts.image)end
    if p.roof then
     local material=Roof.image(ts,p.secondary,Shapes.of,p.roofMids)
-    draw(p.roof,material or ts.image)
-    if not material and ts.overImage then draw(p.roof,ts.overImage)end
+    paint(draw,p.roof,material or ts.image)
+    if not material and ts.overImage then paint(draw,p.roof,ts.overImage)end
    end
   end
  end
- for _,bld in ipairs(cache.buildingModels or {})do draw(bld.mesh,bld.image,bld.panes)end
- crowns(cache.leaves,V.require('NativeTreeArt').image())
- for _,batch in ipairs(cache.treeInstances or {})do crowns(batch,V.require('NativeTreeArt').image())end
- if original==R.draw and lit then R.glassMaskNow(nil);lit=nil end
+ if cache.buildingModels then for _,bld in ipairs(cache.buildingModels)do paint(draw,bld.mesh,bld.image,bld.panes)end end
+ local bark=late.NativeTreeArt.image()
+ R.nearCut=draw==R.draw and late.Gen3Integration.level==6 and eyeUnderCrown() and 20 or nil
+ paint(draw,cache.leaves,bark)
+ if cache.treeInstances then for _,batch in ipairs(cache.treeInstances)do paint(draw,batch,bark)end end
+end
+local function terrain(draw)
+ local previous=R.surfaceDetail
+ R.surfaceDetail=TreeStyle.surfaces:get()=='detailed'
+ lit=false
+ local ok,err=pcall(paintTerrain,draw)
+ R.surfaceDetail=previous;R.nearCut=nil
+ if not ok then error(err,0)end
+ if draw==R.draw and lit then R.glassMaskNow(nil)end
 end
 local function waterMeshes()
- local out={}
+ local out,n={},0
  for _,p in ipairs(cache.parts)do
-  local ts=Tiles._pairs[p.pair]
-  if ts then for _,water in ipairs(p.waters or {})do out[#out+1]={water.mesh,ts.image,nil,water.height}end end
+  local ts=p.waters and Tiles._pairs[p.pair]
+  if ts then for _,water in ipairs(p.waters)do
+   local row=water.row;if not row then row={water.mesh,nil,nil,water.height};water.row=row end
+   row[2]=ts.image;n=n+1;out[n]=row
+  end end
  end
  return out
 end
@@ -2698,9 +2702,14 @@ local function stackMesh(spr,frame,mirror)
  end
  return mesh or nil
 end
+local cards=setmetatable({},{__mode='k'}) -- [sprite] = its cards of before, found without writing the long name again
 local function cardMesh(spr,frame,mirror)
  local q=spr.quads[frame];if not q then return end
  local padding=SpriteAnchor.framePadding(spr,frame)
+ local own=cards[spr]
+ if not own or own.image~=spr.image then own={image=spr.image,[true]={},[false]={}};cards[spr]=own end
+ local kept=own[mirror and true or false][frame]
+ if kept and kept.padding==padding then return kept.mesh end
  local key=tostring(spr)..':'..tostring(spr.image)..':'..frame..':'..tostring(mirror)..':'..padding
  local mesh=spriteMeshes[key]
  if not mesh then
@@ -2735,6 +2744,7 @@ local function cardMesh(spr,frame,mirror)
   end
   mesh=M.fastMesh(v,i);spriteMeshes[key]=mesh
  end
+ if mesh then own[mirror and true or false][frame]={mesh=mesh,padding=padding} end
  return mesh
 end
 M.cardMesh=cardMesh
@@ -2742,27 +2752,40 @@ M.cardMesh=cardMesh
 local function standing(x,z,deep,elevation)
  local floor=M.groundAt(x+8,z+deep-.001,elevation)
  local setBack=(M.sceneDef and Decks.MAPS[M.sceneDef.id or '']) and floor or 0
- local contact=cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]
+ local contact=Furniture.cell(cache.cells,math.floor((x+8)/16),math.floor((z+8)/16))
  if contact and contact.prop then floor=contact.prop.groundHeight or floor end
  if cache.mounds then -- on a boulder: up to its top, a sprite with its feet over the middle
-  local Blocks=V.require('Gen3Blocks');local up=Blocks.climb(cache.mounds,x+8,z+8)
+  local Blocks=late.Gen3Blocks;local up=Blocks.climb(cache.mounds,x+8,z+8)
   floor=floor+Blocks.MOUND*up;setBack=setBack-(deep-8)*up
  end
  return floor+Furniture.flightHeight(cache.cells,x+8,z+8),setBack
 end
-local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
- if not (cache.cells and cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]) then return end
- local body=Bodies.has(gid,opts.who,draw)
- if draw==Bodies.collect and body then
-  local floor,setBack=standing(x,z,8,opts.elevation)
-  Bodies.add(body,gid,opts.who,x+8,floor,z+8+setBack+(opts.depthOffset or 0),opts.lift or 0,facing,opts.scale)
- end
- if body or draw==Bodies.collect then return end
- local spr=Sprites.getDraw(gid);if not spr then return end
- if M.FLAT_GFX[tonumber(gid) or -1] then
-  if draw==Shadow.draw or reflectPlane then return end
-  local frame=Sprites.pose(spr,'down',0,false,opts)
-  local q=spr.quads[frame] or spr.quads[0];if not q then return end
+-- A figure = one actor in this frame. The first pass (Bodies.collect) writes the list; the shadow, colour, water and
+-- mirror passes share it. Its floor, mesh and matrices are worked out once, for the first pass that sees it.
+local figures,figureCount={},0
+local riders={{},{}} -- the Pokemon that carries the player, and the player
+local shown,contacts={},{}
+local reach={} -- [graphics id] = how far its sprite sticks out; nil = never made yet
+function M.forgetFigures()
+ figures,figureCount,riders,shown,contacts,reach={},0,{{},{}},{},{},{}
+ cards=setmetatable({},{__mode='k'})
+end
+local function fill(f,gid,x,z,facing,phase,flip,who,mon,elevation,frame,bow,upright,depthOffset,lift)
+ f.gid,f.x,f.z,f.facing,f.phase,f.flip,f.who,f.mon,f.elevation=gid,x,z,facing,phase,flip,who,mon,elevation
+ f.frame,f.bow,f.upright,f.depthOffset,f.lift=frame,bow,upright,depthOffset or 0,lift or 0
+ f.eo,f.fieldMove,f.scale,f.pull,f.again=nil,nil,nil,nil,nil
+ f.floor,f.made,f.flat=nil,nil,nil
+ return f
+end
+local function inCell(x,z)return Furniture.cell(cache.cells,math.floor((x+8)/16),math.floor((z+8)/16))end
+-- Mesh, texture and matrices; false = nothing to draw. Sprites.pose reads frame, bow and fieldMove from the figure.
+local function make(f,cam)
+ local gid,x,z=f.gid,f.x,f.z
+ local spr=Sprites.getDraw(gid);if not spr then return false end
+ local number=tonumber(gid)
+ if M.FLAT_GFX[number or -1] then
+  local frame=Sprites.pose(spr,'down',0,false,f)
+  local q=spr.quads[frame] or spr.quads[0];if not q then return false end
   local key=tostring(spr.image)..':'..frame
   local mesh=flatMeshes[key]
   if not mesh then
@@ -2771,11 +2794,12 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
    quad(v,i,{{-qw/2,0,-qh},{qw/2,0,-qh},{qw/2,0,0},{-qw/2,0,0}},{{qx/iw,qy/ih},{(qx+qw)/iw,qy/ih},{(qx+qw)/iw,(qy+qh)/ih},{qx/iw,(qy+qh)/ih}})
    mesh=R.newMesh(v,i);flatMeshes[key]=mesh
   end
-  local floor=M.groundAt(x+8,z+16-.001,opts.elevation)
-  local c=cache.cells[math.floor((x+8)/16)..':'..math.floor((z+8)/16)]
+  local floor=M.groundAt(x+8,z+16-.001,f.elevation)
+  local c=inCell(x,z)
   if c and c.shape and c.shape.kind=='water' then floor=c.base or floor end
-  draw(mesh,spr.image,Mat.translate(x+8,floor+.15,z+16),0)
-  return
+  f.flat,f.contact,f.mesh,f.texture=true,false,mesh,spr.image
+  f.model,f.caster,f.pullNow=Mat.translate(x+8,floor+.15,z+16),nil,0
+  return true
  end
  if M.logActors then
   local k=tostring(gid)..':'..math.floor(x/16)..':'..math.floor(z/16)
@@ -2783,51 +2807,118 @@ local function actor(gid,x,z,facing,phase,flip,opts,cam,draw)
  end
  local solid=Landmarks.mesh(gid,spr) or RockSprites.mesh(gid,spr)
  local mesh,texture=solid,spr.image
- local grow=solid and Landmarks.SCALE[tonumber(gid) or 0]
+ local landmark=solid and Landmarks.SCALE[number or 0]
+ local grow=landmark
+ local size=128
  if not solid then
-  facing=V.require('Gen3Integration').worldDirection(facing,-(cam.level>=6 and cam.yaw or 0))
-  local frame,mirror=Sprites.pose(spr,facing,phase,flip,opts)
-  local stacked=opts.mon and V.require('NativeTreeArt').stacked() and stackMesh(spr,frame,mirror)
+  local facing=late.Gen3Integration.worldDirection(f.facing,-(cam.level>=6 and cam.yaw or 0))
+  local frame,mirror=Sprites.pose(spr,facing,f.phase,f.flip,f)
+  local stacked=f.mon and late.NativeTreeArt.stacked() and stackMesh(spr,frame,mirror)
+  local from,unit=spr,1
   if stacked then mesh,texture=stacked,monStackImage()
-  elseif spr.hd then mesh,texture,grow=cardMesh(spr.hd,frame,mirror),spr.hd.image,spr.hd.unit -- world units per pixel (wilds/lib/gen3/presentation.lua)
-   if not mesh then return end
-  else mesh=cardMesh(spr,frame,mirror);if not mesh then return end end
-  if opts.scale and opts.scale~=1 then grow=(grow or 1)*opts.scale end
+  elseif spr.hd then
+   from,unit=spr.hd,spr.hd.unit -- world units per pixel (wilds/lib/gen3/presentation.lua)
+   mesh,texture,grow=cardMesh(spr.hd,frame,mirror),spr.hd.image,unit
+   if not mesh then return false end
+  else mesh=cardMesh(spr,frame,mirror);if not mesh then return false end end
+  if f.scale and f.scale~=1 then grow=(grow or 1)*f.scale end
+  local q=from.quads[frame]
+  if q then local _,_,w,h=q:getViewport();size=(w+h)*(unit or 1)*math.max(1,f.scale or 1)end
  end
- local yaw=solid and 0 or (cam.level>=6 and -cam.yaw or 0)
- local floor,setBack=standing(x,z,16,opts.elevation)
- local height=floor+(opts.lift or 0)
- if draw~=Shadow.draw and not reflectPlane and not opts.again and (opts.depthOffset or 0)==0 then
-  V.require("ActorContact").draw(x+8,z+16+setBack-(solid and Landmarks.SCALE[tonumber(gid) or 0] and 8 or 0),floor,height-floor,spr.width*(solid and Landmarks.SCALE[tonumber(gid) or 0] or 1))
+ reach[gid]=math.max(size,reach[gid] or 0)
+ if not f.floor then f.floor,f.back=standing(x,z,16,f.elevation)end
+ local floor,deep=f.floor,z+16+f.back
+ local height=floor+f.lift
+ f.contact=not f.again and f.depthOffset==0
+ f.contactZ,f.rise,f.wide=deep-(landmark and 8 or 0),height-floor,spr.width*(landmark or 1)
+ local viewAngle=cam.level>=6 and (cam.pitch or 0) or (late.VoxelState.angle or 0)
+ local lean=((f.upright or solid) and 0 or M.ACTOR_LEAN)*viewAngle
+ f.mesh,f.texture,f.pullNow=mesh,texture,solid and 0 or (f.pull or 7)
+ f.model=Mat.place(x+8,height,deep+f.depthOffset,solid and 0 or (cam.level>=6 and -cam.yaw or 0),-lean,grow)
+ f.caster=Shadow.snug(f.model)
+ return true
+end
+-- The planes that shut in what a pass can see: the four sides, and the lens itself. Five times a, b, c, d.
+local planes,planeCount={},0
+local function look(m)
+ planeCount=0
+ if not m then return end
+ for n=0,4 do
+  local row,sign=n<2 and 0 or 4,n%2==0 and 1 or -1
+  local a,b,c,d=m[13],m[14],m[15],m[16]
+  if n<4 then a,b,c,d=a+sign*m[row+1],b+sign*m[row+2],c+sign*m[row+3],d+sign*m[row+4] end
+  local long=math.sqrt(a*a+b*b+c*c)
+  if long>1e-9 then -- the lens of the sun has no plane: it is flat
+   local at=planeCount*4
+   planes[at+1],planes[at+2],planes[at+3],planes[at+4]=a/long,b/long,c/long,d/long
+   planeCount=planeCount+1
+  end
  end
- local viewAngle=cam.level>=6 and (cam.pitch or 0) or (V.require('VoxelState').angle or 0)
- local lean=((opts.upright or solid) and 0 or M.ACTOR_LEAN)*viewAngle
- local pose=lean~=0 and Mat.mul(Mat.rotateY(yaw),Mat.rotateX(-lean)) or Mat.rotateY(yaw)
- local base=Mat.mul(Mat.translate(x+8,height,z+16+setBack+(opts.depthOffset or 0)),pose)
- if grow then pose=Mat.mul(pose,Mat.scale(grow,grow,grow));base=Mat.mul(base,Mat.scale(grow,grow,grow)) end
- local caster=Shadow.snug(base)
- if reflectPlane then height=2*reflectPlane-height+V.require('Water').CAST_RAISE end
- local model=reflectPlane and Mat.mul(Mat.translate(x+8,height,z+16+setBack+(opts.depthOffset or 0)),pose) or base
- if reflectPlane then model=Mat.mul(model,Mat.scale(1,-1,1))end
+end
+local function inSight(x,y,z,radius)
+ for at=0,planeCount*4-4,4 do
+  if planes[at+1]*x+planes[at+2]*y+planes[at+3]*z+planes[at+4]<-radius then return false end
+ end
+ return true
+end
+local function collect(f)
+ local body=Bodies.has(f.gid,f.who,Bodies.collect)
+ if body then
+  local floor,setBack=standing(f.x,f.z,8,f.elevation)
+  Bodies.add(body,f.gid,f.who,f.x+8,floor,f.z+8+setBack+f.depthOffset,f.lift,f.facing,f.scale)
+ end
+end
+local shownCount,contactCount=0,0
+-- Takes a figure into this pass, unless a 3D model stands there or nobody can see it.
+local function admit(f,cam,draw,always)
+ if Bodies.has(f.gid,f.who,draw) then return end
+ local far=not always and reach[f.gid]
+ if far and f.made==nil then
+  if not f.floor then f.floor,f.back=standing(f.x,f.z,16,f.elevation)end
+ end
+ if far and f.floor then
+  local y=f.floor+f.lift
+  if reflectPlane then y=2*reflectPlane-y+late.Water.CAST_RAISE end
+  if not inSight(f.x+8,y,f.z+16+f.back+f.depthOffset,far+24)then return end
+ end
+ if f.made==nil then f.made=make(f,cam)end
+ if not f.made or f.flat and (draw==Shadow.draw or reflectPlane) then return end
+ shownCount=shownCount+1;shown[shownCount]=f
+ if f.contact then contactCount=contactCount+1;contacts[contactCount]=f end
+end
+-- The contact shadows of a pass come first, all in one go: they lie on the ground and write no depth.
+local function paintFigures(draw)
+ local n,spots=shownCount,contactCount
+ shownCount,contactCount=0,0
  if draw==Shadow.draw then
-  draw(mesh,texture,caster)
- else
-  draw(mesh,texture,model,solid and 0 or (opts.pull or 7),caster)
+  for i=1,n do local f=shown[i];draw(f.mesh,f.texture,f.caster)end
+  return
  end
+ if reflectPlane then
+  local raise=late.Water.CAST_RAISE
+  for i=1,n do
+   local f=shown[i];local m=f.model
+   draw(f.mesh,f.texture,{m[1],-m[2],m[3],m[4],m[5],-m[6],m[7],2*reflectPlane-m[8]+raise,m[9],-m[10],m[11],m[12],0,0,0,1},f.pullNow,f.caster)
+  end
+  return
+ end
+ late.ActorContact.batch(contacts,spots)
+ for i=1,n do local f=shown[i];draw(f.mesh,f.texture,f.model,f.pullNow,f.caster)end
 end
 function M.debugRaw(cx,cy)return cache.cells and cache.cells[cx..':'..cy] end
 function M.builtBounds()return M.distance and M.distance.bounds or nil end
 function M.readyFor(id)return M.sceneDef~=nil and M.sceneDef.id==id end
 function M.groundAt(x,z,elev)
- for _,r in ipairs(cache.floorRegions or {})do
+ if not cache.floorRegions then return 0 end
+ for _,r in ipairs(cache.floorRegions)do
   local lx,lz=x-r.x*16,z-r.y*16
   if lx>=0 and lz>=0 and lx<r.w*16 and lz<r.h*16 then
-   local dc=cache.cells and cache.cells[(r.x+math.floor(lx/16))..':'..(r.y+math.floor(lz/16))]
+   local dc=Furniture.cell(cache.cells,r.x+math.floor(lx/16),r.y+math.floor(lz/16))
    if dc and dc.rockSupport then return dc.rockSupport end
    if elev==3 or elev==1 then
     if dc and dc.shape and dc.shape.cyclingRoad=='deck' then return r.floorOffset or 0 end
    end
-   return V.require('TerrainLevels').at(r.floorField,lx,lz)+(r.floorOffset or 0)
+   return late.TerrainLevels.at(r.floorField,lx,lz)+(r.floorOffset or 0)
   end
  end
  return 0
@@ -2894,42 +2985,50 @@ local function playerRise()
  if y==0 and Player.jumpSpriteY then y=Player.jumpSpriteY() or 0 end
  return -y
 end
--- The player and the Pokemon that carries them. `again` draws them a second time: no contact shadow.
-local function playerActors(game,cam,draw,again)
-  -- the player's own Pokemon carries them over the water (Gen3SurfMount)
-  local Surf=V.require('Gen3SurfMount')
-  local mount,mx,mz,bob,scale,seat,pull,back=Surf.pose(V.require('Gen3Integration').worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
-  if mount then
-   actor(mount,mx,mz,Player.facing,Player.walkPhase(),Player.drawFlip(),
-    {who=Surf,mon=true,elevation=Player.elevation,lift=bob,scale=scale,pull=pull,again=again},cam,draw)
-  end
-  local inside,most=Landmarks.inside(Player.px or 0,Player.py or 0) -- still in the back of the moving truck
-  actor(Sprites.playerGraphicsId(game),(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0,
-   Player.facing,Player.walkPhase(),Player.drawFlip(),
-   {again=again,fieldMove=(Player.fieldMoveAnim or 0)>0,elevation=Player.elevation,depthOffset=inside or back,pull=inside and 0 or nil,lift=(mount and seat or 0)+math.min(playerRise(),most or math.huge)},cam,draw)
-end
-local function actors(game,cam,draw)
- if cam.replay then
-  local frame=cam.replay.frame
-  for _,a in ipairs(frame.actors or {})do
-   if a.graphicsId and not (a.id==255 and cam.level==6) then
-    local support,offset=Furniture.support(cache.cells,a.graphicsId,a.x,a.y,(a.walkPhase or 0)==0)
-    local z=a.id==255 and frame.y or a.y
-    actor(a.graphicsId,a.x,z,a.facing,a.walkPhase,a.stepFlip,
-     {frame=a.frame,bow=a.bow,fieldMove=a.fieldMove,depthOffset=offset or 0,lift=support+(z-a.y)},cam,draw)
-   end
-  end
-  return
+-- The player and the Pokemon that carries them, worked out for each pass: the seat depends on what the pass before drew.
+-- `again` draws them a second time: no contact shadow.
+local function admitPlayer(game,cam,draw,again)
+ -- the player's own Pokemon carries them over the water (Gen3SurfMount)
+ local Surf=late.Gen3SurfMount
+ local mount,mx,mz,bob,scale,seat,pull,back=Surf.pose(late.Gen3Integration.worldDirection(Player.facing,-(cam.level>=6 and cam.yaw or 0)))
+ local phase,flip=Player.walkPhase(),Player.drawFlip()
+ if mount and inCell(mx,mz) then
+  local f=fill(riders[1],mount,mx,mz,Player.facing,phase,flip,Surf,true,Player.elevation,nil,nil,nil,0,bob)
+  f.scale,f.pull,f.again=scale,pull,again
+  if draw==Bodies.collect then collect(f) else admit(f,cam,draw,true) end
  end
+ local inside,most=Landmarks.inside(Player.px or 0,Player.py or 0) -- still in the back of the moving truck
+ local x,z=(Player.px or 0)+(Player.spriteXOffset or 0),Player.py or 0
+ if not inCell(x,z) then return end
+ local f=fill(riders[2],Sprites.playerGraphicsId(game),x,z,Player.facing,phase,flip,nil,nil,Player.elevation,nil,nil,nil,
+  inside or back,(mount and seat or 0)+math.min(playerRise(),most or math.huge))
+ f.again,f.fieldMove,f.pull=again,(Player.fieldMoveAnim or 0)>0,inside and 0 or nil
+ if draw==Bodies.collect then collect(f) else admit(f,cam,draw,true) end
+end
+local function playerActors(game,cam,draw,again)
+ shownCount,contactCount=0,0
+ admitPlayer(game,cam,draw,again)
+ paintFigures(draw)
+end
+local function newFigure()
+ figureCount=figureCount+1
+ local f=figures[figureCount];if not f then f={};figures[figureCount]=f end
+ return f
+end
+-- Everybody on this map and on the maps beside it, in the order they are drawn.
+local function gather(flying,Fly)
+ figureCount=0
  local space=package.loaded['src.core.game3.scripting.space']
- local Fly=V.require('Gen3FlyOver')
- local flying=Fly.active()
- for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers()) and not Legends.replaced(eo,draw==Shadow.draw) and not onCutDeck(eo) then
-  local gid=objectGraphics(eo)
-  local support,depthOffset=Furniture.support(cache.cells,gid,eo.px or eo.cellX*16,eo.py or eo.cellY*16,not eo.moving)
-  actor(gid,(eo.px or eo.cellX*16)+(eo.raiseX or 0),eo.py or eo.cellY*16,
-   eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,
-   {who=eo,mon=eo.mon and true or nil,bow=(eo.bowFrames or 0)>0 or eo.raiseHand,elevation=eo.elevation,frame=eo.customFrame,upright=tonumber(gid)==92 or tonumber(gid)==94,depthOffset=depthOffset or 0,lift=support-(eo.raiseY or 0)},cam,draw)
+ for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers()) then
+  local px,pz=eo.px or eo.cellX*16,eo.py or eo.cellY*16
+  local x=px+(eo.raiseX or 0)
+  if inCell(x,pz) then
+   local gid=objectGraphics(eo)
+   local support,depthOffset=Furniture.support(cache.cells,gid,px,pz,not eo.moving)
+   local number=tonumber(gid)
+   fill(newFigure(),gid,x,pz,eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,eo,eo.mon and true or nil,eo.elevation,
+    eo.customFrame,(eo.bowFrames or 0)>0 or eo.raiseHand,number==92 or number==94,depthOffset,support-(eo.raiseY or 0)).eo=eo
+  end
  end end
  -- Connected maps use the engine's ghost snapshots; never advance those actors here.
  local Ghosts=require('src.core.game3.ghosts')
@@ -2938,9 +3037,10 @@ local function actors(game,cam,draw)
    local live=Ghosts.forDraw(entry.id)
    if live then
     for _,eo in ipairs(live)do
-     actor(eo.graphicsId or (eo.def and (eo.def.graphicsId or eo.def.graphics)),
-      (eo.px or eo.cellX*16)+entry.ox*16,(eo.py or eo.cellY*16)+entry.oy*16,
-      eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,{who=eo},cam,draw)
+     local x,z=(eo.px or eo.cellX*16)+entry.ox*16,(eo.py or eo.cellY*16)+entry.oy*16
+     if inCell(x,z) then
+      fill(newFigure(),eo.graphicsId or (eo.def and (eo.def.graphicsId or eo.def.graphics)),x,z,eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,eo)
+     end
     end
    else
     local event=space and space.bundle and space.bundle.events and space.bundle.events[entry.id]
@@ -2948,16 +3048,45 @@ local function actors(game,cam,draw)
     local bounds=Objects.layoutBounds(entry.def)
     for _,obj in ipairs(defs)do
      local x,y=tonumber(obj.x) or 0,tonumber(obj.y) or 0
-     local visible=not obj.flag or obj.flag==0 or (space and space.objectVisible and space.objectVisible(obj))
-     if visible and (not bounds or (x>=0 and y>=0 and x<bounds.w and y<bounds.h)) then
-      actor(obj.graphicsId or obj.graphics,(entry.ox+x)*16,(entry.oy+y)*16,
-       tostring(obj.facing or 'down'):lower(),0,false,{who=obj},cam,draw)
+     if inCell((entry.ox+x)*16,(entry.oy+y)*16) and (not bounds or (x>=0 and y>=0 and x<bounds.w and y<bounds.h))
+      and (not obj.flag or obj.flag==0 or (space and space.objectVisible and space.objectVisible(obj))) then
+      fill(newFigure(),obj.graphicsId or obj.graphics,(entry.ox+x)*16,(entry.oy+y)*16,tostring(obj.facing or 'down'):lower(),0,false,obj)
      end
     end
    end
   end
  end
- if cam.level~=6 and Player.isVisible() and not (flying and Fly.hidesPlayer()) then playerActors(game,cam,draw) end
+end
+-- The figures of a recorded frame (a battle remembers where everybody stood).
+local function gatherReplay(cam)
+ figureCount=0
+ local frame=cam.replay.frame
+ for _,a in ipairs(frame.actors or {})do
+  if a.graphicsId and not (a.id==255 and cam.level==6) then
+   local z=a.id==255 and frame.y or a.y
+   if inCell(a.x,z) then
+    local support,offset=Furniture.support(cache.cells,a.graphicsId,a.x,a.y,(a.walkPhase or 0)==0)
+    fill(newFigure(),a.graphicsId,a.x,z,a.facing,a.walkPhase,a.stepFlip,nil,nil,nil,a.frame,a.bow,nil,offset,support+(z-a.y)).fieldMove=a.fieldMove
+   end
+  end
+ end
+end
+local function actors(game,cam,draw)
+ local Fly=late.Gen3FlyOver
+ local flying=not cam.replay and Fly.active()
+ local collecting=draw==Bodies.collect
+ if cam.replay then gatherReplay(cam) elseif collecting then gather(flying,Fly) end
+ local shadow=draw==Shadow.draw
+ shownCount,contactCount=0,0
+ if not collecting then look(shadow and Shadow.clipVP or not shadow and R.vp or nil)end
+ for i=1,figureCount do
+  local f=figures[i];local eo=f.eo
+  if not eo or not Legends.replaced(eo,shadow) and not onCutDeck(eo) then
+   if collecting then collect(f) else admit(f,cam,draw) end
+  end
+ end
+ if not cam.replay and cam.level~=6 and Player.isVisible() and not (flying and Fly.hidesPlayer()) then admitPlayer(game,cam,draw) end
+ if not collecting then paintFigures(draw)end
 end
 -- Drawing these never advances their timers or script state.
 local effectCanvases={}
@@ -3079,6 +3208,9 @@ function M.draw(game,vw,vh,cam)
  local renderWidth,renderHeight=width,height
  local pixel=cam.battle and Options.battlePixelScale() or 1
  if pixel>1 then renderWidth,renderHeight=math.max(1,math.ceil(width/pixel)),math.max(1,math.ceil(height/pixel)) end
+ local PhoneScale=V.require('PhoneScale') -- a phone that is too slow draws the 3D a little smaller; menus and text stay sharp
+ if cam.battle then PhoneScale.size(width,height,nil,true)
+ else renderWidth,renderHeight=PhoneScale.size(width,height,Map.current,false,flying or cam.replay)end
  local def=M.sceneDef or Map.currentDef()
  if not def then return false end
  local indoor
@@ -3199,12 +3331,15 @@ function M.draw(game,vw,vh,cam)
  if built and not (plate or cam.battle or cam.replay)then actors(game,cam,Bodies.collect)end
  if flying then Fly.collect(Bodies)end
  savedCanvas=love.graphics.getCanvas();love.graphics.push('all');saved=true
- if not plate and built and Shadow.begin(cx,cz,vw,vh) then
+ -- the ground, trees and water stand still: their part of the shadow map is kept until the light or the scene changes
+ if not plate and built and Shadow.begin(cx,cz,vw,vh,true) then
   local room=not cam.battle and Interior.forMap(def,3) or nil
   Shadow.roomClip(room and room.bounds)
-  terrain(Shadow.draw)
-  for _,d in ipairs(waterMeshes())do Shadow.draw(d[1],d[2])end
-  if not cam.battle then
+  terrain(Shadow.still)
+  for _,d in ipairs(waterMeshes())do Shadow.still(d[1],d[2])end
+  local cut=M.cutAt
+  local ok=Shadow.settle(cut and cut[1]*65536+cut[2],math.floor((require('src.core.game3.tileset_anim').counter or 0)/16))
+  if ok and not cam.battle then
    Legends.drawShadows();Bodies.drawShadows()
    Shadow.sprites(true);actors(game,cam,Shadow.draw);Shadow.sprites(false)
   end
@@ -3332,7 +3467,7 @@ function M.release()
  for _,c in pairs(effectCanvases)do c:release()end;effectCanvases={}
  stream:clear();cache={}
  for _,mesh in pairs(spriteMeshes)do if mesh then mesh:release() end end
- spriteMeshes={}
+ spriteMeshes={};M.forgetFigures()
  Landmarks.release()
  Legends.release()
  Roof.release();Outdoor.release()

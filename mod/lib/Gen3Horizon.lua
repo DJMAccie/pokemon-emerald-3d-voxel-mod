@@ -5,6 +5,7 @@ local Budget = V.require("BuildBudget")
 local Distance = V.require("RenderDistance")
 local Elevation = V.require("Gen3Elevation")
 local Levels = V.require("TerrainLevels")
+local Bounds = V.require("ScreenBounds")
 local Mat4 = V.require("Mat4")
 local Pairs = V.require("Gen3Tilesets")
 local Voxel3D = V.require("Voxel3D")
@@ -297,6 +298,7 @@ local function cachedMesh(def, field)
   local verts, idx, maxH = M.buildGeometry(field, spec and spec.secondary, M.STEP, L)
   if Budget and Budget.check then Budget.check() end
   local mesh = verts and Voxel3D.newMesh(verts, idx) or nil
+  if mesh then Bounds.of(mesh, verts) end
   meshCache[L] = { sig = sig, mesh = mesh, maxH = maxH }
   touch(L)
   while #recent > M.KEEP do meshCache[table.remove(recent, 1)] = nil end
@@ -322,6 +324,14 @@ function M.draw(cache, bounds, background, cx, cz, weatherDensity)
   local okW, Weather = pcall(require, "src.core.game3.weather")
   local weatherId = okW and Weather and Weather.current or 0
   if weatherId == 10 or weatherId == 14 then return false end
+  local vp, any = Voxel3D.vp, false
+  for _, item in ipairs(list) do
+    local b = vp and Bounds.of(item.mesh)
+    local x, y, z = item.ox * 16, item.yOff, item.oy * 16
+    item.seen = not b or Bounds.rect(vp, b[1] + x, b[2] + y, b[3] + z, b[4] + x, b[5] + y, b[6] + z) ~= nil
+    any = any or item.seen
+  end
+  if not any then return false end
   local img = paletteImage()
   if not img then return false end
   local prevFog = Voxel3D.fog
@@ -330,7 +340,10 @@ function M.draw(cache, bounds, background, cx, cz, weatherDensity)
   Voxel3D.glassMaskNow(nil)
   Voxel3D.setFog(Distance.horizonHaze(background, { cx, 0, cz }, bounds, weatherDensity, weatherId))
   for _, item in ipairs(list) do
-    Voxel3D.draw(item.mesh, img, Mat4.translate(item.ox * 16, item.yOff, item.oy * 16))
+    if item.seen then
+      item.model = item.model or Mat4.translate(item.ox * 16, item.yOff, item.oy * 16)
+      Voxel3D.draw(item.mesh, img, item.model)
+    end
   end
   Voxel3D.surfaceDetail = prevDetail
   Voxel3D.setFog(prevFog)

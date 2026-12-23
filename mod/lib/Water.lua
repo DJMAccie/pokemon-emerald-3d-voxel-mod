@@ -546,6 +546,17 @@ vec2 waveUV(vec2 tc, vec2 col) {
   return org + (mod(col, 8.0) + 0.5) * texel;
 }
 
+float hazeAt(vec3 p) {
+  float distance = fogInfo.w > 0.5 ? length(p.xz - fogOrigin.xz) : length(p - eye);
+  if (fogInfo.w > 1.5) {
+    vec2 side = mix(fogOrigin.xz - fogBounds.xy,fogBounds.zw - fogOrigin.xz,step(fogOrigin.xz,p.xz));
+    vec2 progress = abs(p.xz - fogOrigin.xz) / max(side,vec2(1.0));
+    distance = max(progress.x,progress.y);
+  }
+  return (1.0 - exp(-fogInfo.x * max(0.0, distance - fogInfo.y)))
+         * exp(-max(p.y, 0.0) * fogInfo.z);
+}
+
 // The float parameters are pinned to mediump BECAUSE the stage default is
 // not: LOVE's own header forward-declares effect() under its default, and
 // at least one mobile compiler (Samsung's Xclipse, in so many words) holds
@@ -599,6 +610,12 @@ vec4 effect(mediump vec4 color, Image tex, mediump vec2 tc, mediump vec2 sc) {
   float selfZ = selfC.z / selfC.w * 0.5 + 0.5;
   if (selfZ > Texel(depthTex, uv).r + 2e-4) discard;
 #endif
+
+  // Water the haze has swallowed whole shows the haze's colour: no waves, no march.
+  if (fogInfo.x > 0.0 && hazeAt(vBent) > 0.998) {
+    if (Texel(tex, waveUV(tc, floor(vBent.xz))).a < 0.5) discard;
+    return vec4(fogColor, 1.0) * color;
+  }
 
   // THE COLUMN THIS FRAGMENT IS LOOKING AT. Every water pixel is a bar of
   // its own standing a whole number of pixels tall, and the ray decides
@@ -705,17 +722,7 @@ vec4 effect(mediump vec4 color, Image tex, mediump vec2 tc, mediump vec2 sc) {
     rgb = mix(rgb, person.rgb, clamp(person.a * castAlpha, 0.0, 1.0));
   }
 
-  if (fogInfo.x > 0.0) {
-    float distance = fogInfo.w > 0.5 ? length(hit.xz - fogOrigin.xz) : length(hit - eye);
-    if (fogInfo.w > 1.5) {
-      vec2 side = mix(fogOrigin.xz - fogBounds.xy,fogBounds.zw - fogOrigin.xz,step(fogOrigin.xz,hit.xz));
-      vec2 progress = abs(hit.xz - fogOrigin.xz) / max(side,vec2(1.0));
-      distance = max(progress.x,progress.y);
-    }
-    float haze = (1.0 - exp(-fogInfo.x * max(0.0, distance - fogInfo.y)))
-                 * exp(-max(hit.y, 0.0) * fogInfo.z);
-    rgb = mix(rgb, fogColor, haze);
-  }
+  if (fogInfo.x > 0.0) { rgb = mix(rgb, fogColor, hazeAt(hit)); }
   return vec4(rgb, 1.0) * color;
 }
 #endif
@@ -794,10 +801,33 @@ end
 
 local active = nil -- the shader this pass bound, or nil
 
+-- What each shader was last told: a shader keeps its values, so only a changed one is sent
+local told = {}
+local function put(sh, name, a, b, c, d)
+  local all = told[sh]
+  if not all then all = {}; told[sh] = all end
+  local v = all[name]
+  if not v then
+    v = {}
+    all[name] = v
+  elseif v[1] == a and v[2] == b and v[3] == c and v[4] == d then
+    return
+  end
+  v[1], v[2], v[3], v[4] = a, b, c, d
+  pcall(sh.send, sh, name, b == nil and a or v)
+end
+local function putList(sh, name, t)
+  put(sh, name, t[1], t[2], t[3], t[4])
+end
+
+local IDENTITY = Mat4.identity()
+local BLACK, WHITE, NORTH = { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0, -1 }
+
+local function animFrame()
+  return V.require("TileClock").animFrame()
+end
 local function waveTime()
-  local ok, frame = pcall(function()
-    return V.require("TileClock").animFrame()
-  end)
+  local ok, frame = pcall(animFrame)
   if not (ok and type(frame) == "number") then return 0 end
   local period = 60 / math.max(1, Water.WAVE_FPS)
   return (math.floor(frame / period) * period / 60) * Water.waveRate()
@@ -821,96 +851,96 @@ function Water.begin(ctx, skyOnly)
 
   love.graphics.setShader(sh)
   love.graphics.setColor(1, 1, 1, 1)
-  local function send(name, ...)
-    pcall(sh.send, sh, name, ...)
-  end
-
-  send("vp", "row", ctx.vp)
-  send("eye", ctx.eye)
-  send("screen", { ctx.screen[1], ctx.screen[2] })
-  send("cell", math.max(1, ctx.cell or 1))
-  send("pxAngle", (ctx.fov or 1) / math.max(1, ctx.screen[2]))
+  pcall(sh.send, sh, "vp", "row", ctx.vp)
+  putList(sh, "eye", ctx.eye)
+  put(sh, "screen", ctx.screen[1], ctx.screen[2])
+  put(sh, "cell", math.max(1, ctx.cell or 1))
+  put(sh, "pxAngle", (ctx.fov or 1) / math.max(1, ctx.screen[2]))
   if not skyOnly then
-    send("reflectTex", ctx.reflect)
-    send("depthTex", ctx.depth)
+    pcall(sh.send, sh, "reflectTex", ctx.reflect)
+    pcall(sh.send, sh, "depthTex", ctx.depth)
   end
 
   local map = ShadowMap.active()
-  send("sunVP", "row", map and ShadowMap.uvVP or Mat4.identity())
+  pcall(sh.send, sh, "sunVP", "row", map and ShadowMap.uvVP or IDENTITY)
   local tex = ShadowMap.texture()
   if not tex then
     tex = ctx.reflect or Sky.ramp()
   end
-  if tex then send("sunMap", tex) end
+  if tex then pcall(sh.send, sh, "sunMap", tex) end
   local Voxel3D = V.require("Voxel3D")
-  send("sunDark", map and Voxel3D.SHADOW_ALPHA or 0)
-  send("sunBias", ShadowMap.bias)
+  put(sh, "sunDark", map and Voxel3D.SHADOW_ALPHA or 0)
+  put(sh, "sunBias", ShadowMap.bias)
   local texel = 1 / ShadowMap.res
-  send("sunTexel", { texel, texel })
-  send("dayTint", Voxel3D.tint or { 1, 1, 1 })
+  put(sh, "sunTexel", texel, texel)
+  putList(sh, "dayTint", Voxel3D.tint or WHITE)
   local fog=Voxel3D.fog
-  send("fogColor", fog and fog.color or {0,0,0})
-  send("fogBounds", fog and fog.bounds or {0,0,0,0})
-  send("fogOrigin", fog and fog.origin or {0,0,0})
-  send("fogInfo", fog and {fog.density or 0,fog.start or 0,fog.heightK or 0,fog.bounds and 2 or fog.origin and 1 or 0} or {0,0,0,0})
+  putList(sh, "fogColor", fog and fog.color or BLACK)
+  if fog and fog.bounds then putList(sh, "fogBounds", fog.bounds) else put(sh, "fogBounds", 0, 0, 0, 0) end
+  putList(sh, "fogOrigin", fog and fog.origin or BLACK)
+  if fog then put(sh, "fogInfo", fog.density or 0, fog.start or 0, fog.heightK or 0, fog.bounds and 2 or fog.origin and 1 or 0)
+  else put(sh, "fogInfo", 0, 0, 0, 0) end
 
   local castTex = ctx.cast
-  send("castOn", castTex and 1 or 0)
-  send("castAlpha", Water.CAST_ALPHA)
-  send("castWobble", Water.CAST_WOBBLE)
+  put(sh, "castOn", castTex and 1 or 0)
+  put(sh, "castAlpha", Water.CAST_ALPHA)
+  put(sh, "castWobble", Water.CAST_WOBBLE)
   local castBound = castTex or ctx.reflect or Sky.ramp()
-  if castBound then send("castTex", castBound) end
+  if castBound then pcall(sh.send, sh, "castTex", castBound) end
 
-  if not skyOnly then send("rays", level >= 2 and 1 or 0) end
-  send("lookFlat", ctx.lookFlat or { 0, 0, -1 })
-  send("lean", Water.lean(ctx.descent))
-  send("leanElev", Water.LEAN_ELEV)
-  send("waveHeight", Water.WAVE_HEIGHT)
-  send("waveSlope", Water.WAVE_SLOPE)
-  send("waveSlopeLean", Water.WAVE_SLOPE_LEAN)
-  send("waveT", waveTime())
+  if not skyOnly then put(sh, "rays", level >= 2 and 1 or 0) end
+  putList(sh, "lookFlat", ctx.lookFlat or NORTH)
+  put(sh, "lean", Water.lean(ctx.descent))
+  put(sh, "leanElev", Water.LEAN_ELEV)
+  put(sh, "waveHeight", Water.WAVE_HEIGHT)
+  put(sh, "waveSlope", Water.WAVE_SLOPE)
+  put(sh, "waveSlopeLean", Water.WAVE_SLOPE_LEAN)
+  put(sh, "waveT", waveTime())
   local fs = Voxel3D.FACE_SHADE
-  send("faceShade", { fs[1], fs[2], fs[5], fs[6] }) -- east, west, south, north
-  send("fresnelFloor", Water.FRESNEL_FLOOR)
-  send("fresnelCeil", Water.FRESNEL_CEIL)
-  send("fresnelPower", Water.FRESNEL_POWER)
-  send("rayStep", Water.RAY_STEP)
-  send("rayGrow", Water.RAY_GROW)
-  send("rayThick", Water.RAY_THICK)
-  send("edgeFade", Water.EDGE_FADE)
+  put(sh, "faceShade", fs[1], fs[2], fs[5], fs[6]) -- east, west, south, north
+  put(sh, "fresnelFloor", Water.FRESNEL_FLOOR)
+  put(sh, "fresnelCeil", Water.FRESNEL_CEIL)
+  put(sh, "fresnelPower", Water.FRESNEL_POWER)
+  put(sh, "rayStep", Water.RAY_STEP)
+  put(sh, "rayGrow", Water.RAY_GROW)
+  put(sh, "rayThick", Water.RAY_THICK)
+  put(sh, "edgeFade", Water.EDGE_FADE)
 
   Water.sendSky(sh, ctx)
   active = sh
   return true
 end
 
+local function putShade(sh, name, shades, i)
+  local c = shades[i] or shades[#shades]
+  if c then put(sh, name, c[1] / 255, c[2] / 255, c[3] / 255)
+  else put(sh, name, 1, 1, 1) end
+end
+
 function Water.sendSky(sh, ctx)
-  local function send(name, ...)
-    pcall(sh.send, sh, name, ...)
-  end
   local ramp, count = Sky.ramp()
   local edge = ctx.skyEdge
   if not (ramp and count and edge and edge > 0) then
-    send("skyRamp", ctx.reflect)
-    send("skyCount", 1)
-    send("skyEdge", 1)
-    send("skyStart", 2)
-    send("skyOn", 0)
-    send("bodyOn", 0)
-    send("glowAmt", 0)
+    pcall(sh.send, sh, "skyRamp", ctx.reflect)
+    put(sh, "skyCount", 1)
+    put(sh, "skyEdge", 1)
+    put(sh, "skyStart", 2)
+    put(sh, "skyOn", 0)
+    put(sh, "bodyOn", 0)
+    put(sh, "glowAmt", 0)
     return
   end
-  send("skyRamp", ramp)
-  send("skyCount", count)
-  send("skyEdge", edge)
-  send("skyStart", Sky.DITHER and Sky.DITHER_START or 2)
-  send("skyOn", 1)
+  pcall(sh.send, sh, "skyRamp", ramp)
+  put(sh, "skyCount", count)
+  put(sh, "skyEdge", edge)
+  put(sh, "skyStart", Sky.DITHER and Sky.DITHER_START or 2)
+  put(sh, "skyOn", 1)
 
   local replaced = V.companion and V.companion.celestialWasReplaced and V.companion:celestialWasReplaced()
   local body = not replaced and DayNight.body() or nil
   if not body then
-    send("bodyOn", 0)
-    send("glowAmt", 0)
+    put(sh, "bodyOn", 0)
+    put(sh, "glowAmt", 0)
     return
   end
   local amt, glowColor = DayNight.glow()
@@ -920,34 +950,30 @@ function Water.sendSky(sh, ctx)
   local rpx = Sky.discRadius(h, cell,
                              { moon = body.moon, glowAmt = amt })
   local shades = Sky.discShades(body.moon)
-  local function shade(i)
-    local c = shades[i] or shades[#shades] or { 255, 255, 255 }
-    return { c[1] / 255, c[2] / 255, c[3] / 255 }
-  end
   local twilight = (amt or 0) > 0.25 and not body.moon
-  send("bodyOn", 1)
-  send("bodyMoon", body.moon and 1 or 0)
-  send("bodyDir", { body.dx, body.dy, body.dz })
-  send("bodyAng", rpx / perRadian)
-  send("bodyCore", shade(1))
-  send("bodyMain", shade(twilight and 3 or 2))
-  send("bodyDark", shade(3))
-  send("glowAmt", (not body.moon) and (amt or 0) or 0)
-  send("glowColor", glowColor
-       and { glowColor[1] / 255, glowColor[2] / 255, glowColor[3] / 255 }
-       or { 1, 0.88, 0.66 })
-  send("glowReach", (ctx.screen[1] * Sky.GLOW_REACH) / perRadian)
+  put(sh, "bodyOn", 1)
+  put(sh, "bodyMoon", body.moon and 1 or 0)
+  put(sh, "bodyDir", body.dx, body.dy, body.dz)
+  put(sh, "bodyAng", rpx / perRadian)
+  putShade(sh, "bodyCore", shades, 1)
+  putShade(sh, "bodyMain", shades, twilight and 3 or 2)
+  putShade(sh, "bodyDark", shades, 3)
+  put(sh, "glowAmt", (not body.moon) and (amt or 0) or 0)
+  if glowColor then
+    put(sh, "glowColor", glowColor[1] / 255, glowColor[2] / 255, glowColor[3] / 255)
+  else
+    put(sh, "glowColor", 1, 0.88, 0.66)
+  end
+  put(sh, "glowReach", (ctx.screen[1] * Sky.GLOW_REACH) / perRadian)
 end
 
 function Water.draw(mesh, texture, model)
   if not (active and mesh) then return end
   if texture then mesh:setTexture(texture) end
-  pcall(active.send, active, "model", "row", model or Mat4.identity())
+  pcall(active.send, active, "model", "row", model or IDENTITY)
   if texture and texture.getDimensions then
     local ok, w, h = pcall(texture.getDimensions, texture)
-    if ok and w and h then
-      pcall(active.send, active, "atlasSize", { w, h })
-    end
+    if ok and w and h then put(active, "atlasSize", w, h) end
   end
   love.graphics.draw(mesh)
 end
@@ -964,6 +990,7 @@ function Water.invalidate()
     end
   end
   active = nil
+  told = {}
 end
 
 return Water
