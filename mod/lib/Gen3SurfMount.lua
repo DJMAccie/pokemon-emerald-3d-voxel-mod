@@ -18,7 +18,7 @@ local M={
 }
 local chosen,pending,shownAt,warmAt
 local sprites={}
-local function eng(name)return package.loaded[name] or require(name)end
+local eng=require
 
 local function shinyOf(mon)
  local ok,shiny=pcall(function()return eng('src.core.game3.summary_data').isShiny(mon)end)

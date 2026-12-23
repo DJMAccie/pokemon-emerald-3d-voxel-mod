@@ -1,18 +1,5 @@
--- The host keeps a mod's modules in package.loaded across game sessions; evict them when the build changes.
--- MOD_BUILD must match manifest.json's version.
+-- Must match manifest.json's version.
 local MOD_BUILD = "0.3.1"
-do
-  local PREFIX = "mods.emerald_3d_voxel_mod.models."
-  local STAMP = PREFIX .. "__build"
-  if package.loaded[STAMP] ~= MOD_BUILD then
-    for name in pairs(package.loaded) do
-      if type(name) == "string" and name:sub(1, #PREFIX) == PREFIX then
-        package.loaded[name] = nil
-      end
-    end
-    package.loaded[STAMP] = MOD_BUILD
-  end
-end
 
 local Importer = require("mods.emerald_3d_voxel_mod.models.lib.importer")
 local Fx = require("mods.emerald_3d_voxel_mod.models.lib.fx")

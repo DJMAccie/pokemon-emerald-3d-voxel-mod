@@ -417,7 +417,7 @@ Fix: pack.lua FACE_FRAMES keeps the first frame (32 or 64 rows)
 
 ### L-135 A mod module silently sees nil for a loaded engine module
 Cause: package.loaded in mod code is not the game's own table
-Fix: pcall(require,'src.core.game3.X')
+Fix: require('src.core.game3.X'); run_tests.sh reports package.loaded in shipped files. A hook that never ran is new code once it does: look at it in the game (the battle wipe fell back to the flat map)
 
 ### L-136 Shiny colours by the difference alone give olive in place of silver or gold
 Cause: The models of the Colosseum disc have other tints than the pictures in the ROM (Metagross teal, picture blue)

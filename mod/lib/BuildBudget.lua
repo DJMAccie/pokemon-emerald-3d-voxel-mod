@@ -67,8 +67,8 @@ end
 -- phone). It only gets its turn back when no world has been drawn for a while (battle, menu).
 local function takeOver()
   wrapped = true
-  local Game3 = package.loaded["src.core.Game3"]
-  local own = type(Game3) == "table" and Game3.stepGC
+  local ok, Game3 = pcall(require, "src.core.Game3")
+  local own = ok and type(Game3) == "table" and Game3.stepGC
   if type(own) ~= "function" then return end
   Game3.stepGC = function(...)
     idle = idle + 1

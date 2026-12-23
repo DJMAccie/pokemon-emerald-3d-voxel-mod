@@ -17,7 +17,7 @@ local M={
  NEAR=650, -- px around the flight focus where trees and buildings are real models
  log=true,
 }
-local function eng(name)return package.loaded[name] or require(name)end
+local eng=require
 local function now()return love.timer.getTime()end
 local function note(fmt,...)if M.log then print('[FlyGround] '..string.format(fmt,...))end end
 local floor=math.floor

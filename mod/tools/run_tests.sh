@@ -12,10 +12,12 @@ TO=; command -v timeout >/dev/null && TO="timeout 300"
 pass=0; fail=0
 # Lint: every shipped file compiles, writes no global and reads no global the game does not give a mod.
 # A misspelt local is a global read: nil at run time, and nothing else reports it.
+# package.loaded is an empty table of its own inside a mod, so a check on it never fires: use require.
 std='^(love|require|pairs|ipairs|type|tostring|tonumber|math|string|table|os|io|print|error|assert|pcall|xpcall|select|unpack|setmetatable|getmetatable|rawget|rawset|rawequal|next|collectgarbage|coroutine|package|debug|bit|jit|_G|loadstring|load|dofile|loadfile|setfenv|getfenv)$'
 lint=$(find main.lua lib wilds models -name '*.lua' -not -path '*/tests/*' | sort | while IFS= read -r f; do
   luajit -bl "$f" 2>&1 | awk -v f="$f" -v std="$std" '
     /^luajit: /{print "LINT  " f ": " $0; exit}
+    p&&/"loaded"$/{print "LINT  " f ": reads package.loaded, always empty in a mod (use require)"} {p=/GGET .*"package"$/}
     {for(i=2;i<=3;i++) if($i=="GSET"||$i=="GGET"){n=$NF; gsub(/"/,"",n)
       if($i=="GSET") print "LINT  " f ": writes global " n; else if(n!~std) print "LINT  " f ": reads unknown global " n}}' | sort -u
 done)

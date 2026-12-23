@@ -12,12 +12,8 @@ local quiet = false
 local frame = 0
 
 local function engine(name)
-  local m = package.loaded[name]
-  if m == nil then
-    local ok, got = pcall(require, name)
-    if ok then m = got end
-  end
-  return type(m) == "table" and m or nil
+  local ok, m = pcall(require, name)
+  return ok and type(m) == "table" and m or nil
 end
 
 local function bikeRse()
@@ -47,7 +43,7 @@ local function crossEdge(Collision, game, fromX, fromY, dir, run)
     end
   end
   if not dest then return false end
-  local Runtime = package.loaded["src.core.game3.runtime"]
+  local Runtime = engine("src.core.game3.runtime")
   local mod = Runtime and Runtime._mod
   local g = game or (Runtime and Runtime._game)
   if not Map.load(mod, g, dest.id, { x = lx, y = ly, facing = dir, seamless = true, depth1Connections = true }) then
@@ -254,7 +250,7 @@ end
 
 function M.overlay(canvas, w, h)
   if not (on and canvas and w and h and h > 0) then return end
-  local Battle = package.loaded["src.core.game3.battle"]
+  local Battle = engine("src.core.game3.battle")
   if Battle and Battle.isActive and Battle.isActive() then return end
 
   local cam = (V.mod and V.mod.exports and V.mod.exports.gen3Camera) or {}

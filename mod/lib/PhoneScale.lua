@@ -91,8 +91,7 @@ function M.isPhone()
   return phone
 end
 local function limit()
-  local cap = package.loaded["src.core.FrameCap"]
-  cap = cap and tonumber(cap.current)
+  local cap = tonumber(require("src.core.FrameCap").current)
   return cap and cap > 0 and cap < 60 and 1.05 / cap or nil
 end
 -- The size to draw the scene of w x h at. place: the map; own: this picture chooses its own size (a battle);

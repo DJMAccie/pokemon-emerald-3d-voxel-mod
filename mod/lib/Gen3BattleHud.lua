@@ -10,12 +10,11 @@ function M.install(stage)
  local Chrome=require('src.ui.game3.battle_chrome')
  local Font=require('src.ui.game3.frlg_font')
  local panel,text=Chrome.drawPanel,Font.draw
+ local menus={}
+ for i,name in ipairs({'bag_menu','party_menu','summary_menu','help_system','pokedex'})do menus[i]=require('src.ui.game3.'..name)end
  local function active()
   if not (M.drawing and stage.active) then return false end
-  for _,name in ipairs({'bag_menu','party_menu','summary_menu','help_system','pokedex'})do
-   local menu=package.loaded['src.ui.game3.'..name]
-   if menu and menu.isOpen and menu.isOpen()then return false end
-  end
+  for _,menu in ipairs(menus)do if menu.isOpen()then return false end end
   return true
  end
  Chrome.drawPanel=function(mode,...)

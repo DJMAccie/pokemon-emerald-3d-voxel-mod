@@ -18,8 +18,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
   - registerPlant@10 sub@18 pixel@22 colorKey@29 mask@30 solidPlant@51 plant@109 groupAwnings@264 hasEdge@287 groundProps@300 isGreen@341 profile@346 capPixel@382 sideProfile@392 sideLedge@421 ownsFaces@481 ledgeFloor@489 turnLedge@509 cornerLedge@547 ledge@603 hsh@690 tuftInfo@691 blades@739 tufts@754 append@785 image@918 release@938
 - `Gen3PinData` 280: Height pins for the current layout, including changes made by map scripts.
 - `Gen3Recap` 63: Render recorded Quest Log scenery through the selected camera without moving the live player,
-- `Gen3Scene` 3478: Native FireRed art in the depth/shadow renderer
-  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@285 tileIdentity@309 tilesetsReady@328 camSettle@352 walkGate@364 directNeighbours@367 tourWorld@374 tourBounds@386 nearBounds@396 request@401 shiftedLathe@448 seaAround@465 openSky@471 firstArea@474 build@475 [inside build, first calls: Pairs.outdoor@491 Budget.tick@493 Pairs.resolve@515 Tiles.get@586 SceneCache.key@590 Budget.check@593 BuildingModels.prepare@632 Elevation.daisPrepare@657 Decks.prepare@658 Stairs.flatten@661 Furniture.extract@662 Shapes.layout@671 Interior.fitWall@672 Interior.paintWall@673 Interior.forMap@675 Outdoor.groundProps@687 Elevation.bind@693 Decks.settle@847 Mass.prepare@896 Reef.settle@980 BattleClear.ground@982 Mass.append@1012 Stairs.append@1078 Lamp.is@1085 Stairs.appendWall@1090 Fence.append@1405 Gate.append@1443 Reef.append@1491 Mass.ground@1523 Terrain.append@1668 VoxelBuildings.append@1866 Roof.sideVisible@1975 Elevation.lift@2102 Furniture.append@2288 BuildingModels.mesh@2307 CamClear.addQuads@2326 CamClear.addTrees@2381] aheadRequest@2394 aheadHooks@2435 warmAhead@2446 pinTilesets@2483 prepare@2495 panesOf@2559 ink@2564 eyeUnderCrown@2577 paint@2590 paintTerrain@2595 terrain@2617 waterMeshes@2626 rideDust@2639 fastMesh@2666 monStackImage@2678 stackMesh@2679 cardMesh@2706 standing@2752 forgetFigures@2769 fill@2773 inCell@2780 make@2782 look@2843 inSight@2858 collect@2864 admit@2873 paintFigures@2890 debugRaw@2908 builtBounds@2909 readyFor@2910 groundAt@2911 deckCut@2926 onCutDeck@2951 objectGraphics@2958 legendPosition@2969 playerRise@2983 admitPlayer@2990 playerActors@3008 newFigure@3013 gather@3019 gatherReplay@3061 actors@3074 fieldEffects@3093 restore@3154 presentField@3165 fieldOfView@3174 draw@3178 blowUp@3446 invalidate@3460 release@3461
+- `Gen3Scene` 3477: Native FireRed art in the depth/shadow renderer
+  - isDeck@55 underBridges@63 context@86 quad@90 uvFor@117 plane@131 stoneStair@136 plankStair@140 flightAxis@143 flightTreads@163 swatch@232 wallColumn@238 nativeEffects@266 nativeRequired@270 releaseGeometry@284 tileIdentity@308 tilesetsReady@327 camSettle@351 walkGate@363 directNeighbours@366 tourWorld@373 tourBounds@385 nearBounds@395 request@400 shiftedLathe@447 seaAround@464 openSky@470 firstArea@473 build@474 [inside build, first calls: Pairs.outdoor@490 Budget.tick@492 Pairs.resolve@514 Tiles.get@585 SceneCache.key@589 Budget.check@592 BuildingModels.prepare@631 Elevation.daisPrepare@656 Decks.prepare@657 Stairs.flatten@660 Furniture.extract@661 Shapes.layout@670 Interior.fitWall@671 Interior.paintWall@672 Interior.forMap@674 Outdoor.groundProps@686 Elevation.bind@692 Decks.settle@846 Mass.prepare@895 Reef.settle@979 BattleClear.ground@981 Mass.append@1011 Stairs.append@1077 Lamp.is@1084 Stairs.appendWall@1089 Fence.append@1404 Gate.append@1442 Reef.append@1490 Mass.ground@1522 Terrain.append@1667 VoxelBuildings.append@1865 Roof.sideVisible@1974 Elevation.lift@2101 Furniture.append@2287 BuildingModels.mesh@2306 CamClear.addQuads@2325 CamClear.addTrees@2380] aheadRequest@2393 aheadHooks@2434 warmAhead@2445 pinTilesets@2482 prepare@2494 panesOf@2558 ink@2563 eyeUnderCrown@2576 paint@2589 paintTerrain@2594 terrain@2616 waterMeshes@2625 rideDust@2638 fastMesh@2665 monStackImage@2677 stackMesh@2678 cardMesh@2705 standing@2751 forgetFigures@2768 fill@2772 inCell@2779 make@2781 look@2842 inSight@2857 collect@2863 admit@2872 paintFigures@2889 debugRaw@2907 builtBounds@2908 readyFor@2909 groundAt@2910 deckCut@2925 onCutDeck@2950 objectGraphics@2957 legendPosition@2968 playerRise@2982 admitPlayer@2989 playerActors@3007 newFigure@3012 gather@3018 gatherReplay@3060 actors@3073 fieldEffects@3092 restore@3153 presentField@3164 fieldOfView@3173 draw@3177 blowUp@3445 invalidate@3459 release@3460
 - `Gen3SceneCache` 24: Native layouts are immutable base cells plus sparse public overrides
 - `Gen3SceneOptions` 98: Shared presentation consumers for Game3
 - `Gen3ShapesByMap` 287: Every per-map metatile recipe: what a map's own tiles are built as. (Gen3Scene's SHAPE_BY_MAP block, moved out
@@ -100,18 +100,18 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `DebugWalk` 14: Debug walk
 - `FlyMotion` 60: Gen 1 Fly choreography
 - `Gen3FlyGround` 962: Gen3FlyGround
-  - eng@20 now@21 note@22 fill@26 fillAt@46 placement@58 origins@65 fullView@79 packFloats@97 state@107 chunkKey@108 begin@109 release@140 done@145 mapReady@147 guardRetain@159 pairReady@175 pause@184 treeShape@190 survey@204 mapAt@269 fillKind@280 fillTop@294 topAt@301 spread@316 reliefStep@351 offset@403 emit@409 wall@430 walls@440 buildCells@456 prepareBuildings@478 addTree@494 mapCell@519 fillCell@543 buildTrees@556 releaseTrees@574 planChunk@578 step@661 coverage@789 cutPart@802 cut@823 seaPair@848 refreshSea@855 seaMesh@886 warm@907 draw@911
+  - now@21 note@22 fill@26 fillAt@46 placement@58 origins@65 fullView@79 packFloats@97 state@107 chunkKey@108 begin@109 release@140 done@145 mapReady@147 guardRetain@159 pairReady@175 pause@184 treeShape@190 survey@204 mapAt@269 fillKind@280 fillTop@294 topAt@301 spread@316 reliefStep@351 offset@403 emit@409 wall@430 walls@440 buildCells@456 prepareBuildings@478 addTree@494 mapCell@519 fillCell@543 buildTrees@556 releaseTrees@574 planChunk@578 step@661 coverage@789 cutPart@802 cut@823 seaPair@848 refreshSea@855 seaMesh@886 warm@907 draw@911
 - `Gen3FlyOver` 1033: Gen3FlyOver
-  - eng@37 now@38 note@39 slow@41 active@46 frame@47 hidesPlayer@53 hidesFollowers@54 state@55 size@57 sectionTable@59 regionCentre@71 layout@80 place@87 worldFrom@103 groundMaps@112 supported@124 modelSprite@141 mountSprite@181 segRectDist@209 fullMap@221 allocBands@230 carpetPlan@242 cutBand@268 applyCut@295 buildRows@298 cutRect@353 carpetStep@359 releaseCarpet@393 restorePlayer@404 computePose@408 swap@460 showPopup@472 finish@476 abort@493 start@510 whiteAt@547 slice@552 stepRider@557 groundStep@577 update@593 focus@637 upFor@641 camera@647 fog@675 sea@686 drawGround@701 facingFor@728 flap@733 shadow@741 mountWidth@759 collect@761 drawRider@767 cloudImage@836 overlay@860 warm@899 prewarm@915 prewarmStep@926 install@938 plan@1016 eligible@1022
+  - now@38 note@39 slow@41 active@46 frame@47 hidesPlayer@53 hidesFollowers@54 state@55 size@57 sectionTable@59 regionCentre@71 layout@80 place@87 worldFrom@103 groundMaps@112 supported@124 modelSprite@141 mountSprite@181 segRectDist@209 fullMap@221 allocBands@230 carpetPlan@242 cutBand@268 applyCut@295 buildRows@298 cutRect@353 carpetStep@359 releaseCarpet@393 restorePlayer@404 computePose@408 swap@460 showPopup@472 finish@476 abort@493 start@510 whiteAt@547 slice@552 stepRider@557 groundStep@577 update@593 focus@637 upFor@641 camera@647 fog@675 sea@686 drawGround@701 facingFor@728 flap@733 shadow@741 mountWidth@759 collect@761 drawRider@767 cloudImage@836 overlay@860 warm@899 prewarm@915 prewarmStep@926 install@938 plan@1016 eligible@1022
 - `Gen3FlyPath` 152: Gen3FlyPath
-- `TourMode` 296: Tour
+- `TourMode` 292: Tour
 ### Battle
 - `BattleOcclusion` 33: A camera-relative opening to each complete battler group
 - `BattleShots` 231: The battle's own cutting
 - `BattleSpecies` 29: Species name and shininess of a battler, for the Stadium models
 - `Gen3Battle` 392: Presentation seam for the native FRLG battle engine
 - `Gen3BattleClear` 46: Whole-object visibility for a battle clearing and its camera corridor
-- `Gen3BattleHud` 44: Classic Emerald healthboxes, nudged to sit right under the 3D battle models; the battle textbox loses its pane
+- `Gen3BattleHud` 43: Classic Emerald healthboxes, nudged to sit right under the 3D battle models; the battle textbox loses its pane
 - `Gen3BattleStage` 153: Where the 3D battle stands
 - `Gen3StadiumModels` 275: Stadium 2 models inside native Gen 3 battles
 - `ModelInstances` 132: Reuse one immutable model on the GPU
@@ -130,8 +130,8 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Mat4` 157: Minimal 4x4 matrix math for voxel world mode
 - `NativeAtmosphere` 86: Native maps feed the shared depth-aware atmosphere without changing engine map tables
 - `SceneryMask` 24: Background-connected alpha masks for native 2.5D scenery drawings
-- `ShadowMap` 533: Voxel world mode
-  - toUnit@118 getShader@137 getCanvas@145 dropKept@162 canKeep@170 getKept@185 getBlank@196 probeVSign@208 texture@242 active@247 discard@252 sunDir@257 groundReach@267 fit@278 snug@346 casterState@354 begin@365 roomClip@405 sprites@415 draw@421 still@432 keptIsGood@442 settle@462 settle@500 finish@514 invalidate@526
+- `ShadowMap` 529: Voxel world mode
+  - toUnit@118 getShader@137 getCanvas@145 dropKept@162 canKeep@170 getKept@185 getBlank@196 probeVSign@208 texture@242 active@247 discard@252 sunDir@257 groundReach@267 fit@278 snug@346 casterState@354 begin@365 roomClip@405 sprites@415 draw@421 still@432 keptIsGood@442 settle@458 settle@496 finish@510 invalidate@522
 - `Shadows` 22: Global cast-shadow switch for both free roam and staged battles
 - `Sky` 568: The sky, generated rather than shipped
   - bands@23 dress@59 region@68 clouds@80 rampFor@232 ramp@254 getShader@268 paintFlat@289 discShades@330 looming@335 discRadius@339 discCells@347 paintDisc@372 celestialTarget@393 resetDeferredBody@395 deferBody@398 paint@420 invalidate@554
@@ -162,7 +162,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `Generation` 42: Which cart is running, asked once and answered the same way everywhere
 - `ModSetting` 91: One of this mod's own settings
 - `NewShader` 65: love.graphics.newShader for our own shaders. LÖVE 11 on a computer gets the source as it is.
-- `PhoneScale` 164: PhoneScale: a phone draws the 3D world smaller when it cannot hold 60 frames a second, and blows it up sharply
+- `PhoneScale` 163: PhoneScale: a phone draws the 3D world smaller when it cannot hold 60 frames a second, and blows it up sharply
 - `PixelCanvas` 12: 
 - `ScreenBounds` 51: Where a box in the world lands on the screen, so a pass can skip what the camera does not see
 - `TileClock` 34: The engine's tile-animation clock
@@ -216,7 +216,7 @@ functions (`name@line`). Data tables are in `mod/data/` (generated; never read t
 - `flyers` 171: Ambient flyers: a few peaceful birds crossing the sky over routes and towns. Plain billboard rows (not in
 - `followers` 145: Followers trace cells really traversed by the native player. Replacing the player's graphics leaves scripts, c
 - `identity` 59: Visible spawns keep one host-selected identity through drawing, battle and capture. No protocol extension or c
-- `init` 479: Native FireRed adapter. Rules use the same public settings as Gen1/Gen2; all map movement and battle/capture b
+- `init` 478: Native FireRed adapter. Rules use the same public settings as Gen1/Gen2; all map movement and battle/capture b
 - `presentation` 252: Native nine-frame art and presentation variants. Variants are baked sheets, so every renderer consuming OwSpri
 - `rules` 23: Pure option semantics shared by local and remote native simulation.
 - `settings` 20: The options of the wild Pokemon, with the values that an older version saved under another name.

@@ -275,11 +275,10 @@ function M.nativeRequired(game)
  local Shop=require('src.ui.game3.shop_menu')
  local Fx=require('src.core.game3.field_effects')
  local Special=require('src.core.game3.special_field_anim')
- local Transition=package.loaded['src.core.game3.battle_transition']
  local Warp=require('src.core.game3.warp')
  local escalator=Warp.isEscalatorActive and Warp.isEscalatorActive()
- return (Transition and Transition.isActive and Transition.isActive())
-  or (Special.isActive and Special.isActive() and not (escalator or Special.isEscalatorMoving and Special.isEscalatorMoving())) or M.nativeEffects(Fx._anims)
+ -- The wipe into a battle is not in this list: it runs over the 3D view.
+ return (Special.isActive and Special.isActive() and not (escalator or Special.isEscalatorMoving and Special.isEscalatorMoving())) or M.nativeEffects(Fx._anims)
   or (Shop.isShopCamera and Shop.isShopCamera()) or false
 end
 local function releaseGeometry(cache)
@@ -2486,7 +2485,7 @@ local function pinTilesets()
  local function hold(scene)for pair in pairs(scene and scene.tilesets or {})do pins[pair]=now end end
  hold(stream.active)
  -- The engine animates only the tilesets of its small 2D view: the sea of a neighbour map stood still beside a moving one.
- local anim=package.loaded['src.core.game3.tileset_anim'];local moving=anim and anim._visible
+ local anim=require('src.core.game3.tileset_anim');local moving=anim._visible
  if moving then for pair in pairs(stream.active and stream.active.tilesets or {})do if anim._pairs[pair] then moving[pair]=true end end end
  hold(stream.pending and stream.pending.value)
  hold(stream.warming and stream.warming.value)
@@ -3018,7 +3017,7 @@ end
 -- Everybody on this map and on the maps beside it, in the order they are drawn.
 local function gather(flying,Fly)
  figureCount=0
- local space=package.loaded['src.core.game3.scripting.space']
+ local space=require('src.core.game3.scripting.space')
  for _,eo in ipairs(Objects.forDraw())do if not (flying and eo.mon and Fly.hidesFollowers()) then
   local px,pz=eo.px or eo.cellX*16,eo.py or eo.cellY*16
   local x=px+(eo.raiseX or 0)

@@ -34,7 +34,7 @@ local M={
 local S,armed=nil,nil
 local pre,integ
 local popOriginal
-local function eng(name)return package.loaded[name] or require(name)end
+local eng=require
 local function now()return love.timer.getTime()end
 local function note(fmt,...)print('[FlyOver] '..string.format(fmt,...))end
 local slowLines=0

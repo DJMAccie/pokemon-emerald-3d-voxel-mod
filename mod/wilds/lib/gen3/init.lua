@@ -25,11 +25,10 @@ return function(mod)
  end
  local function simulationBusy()
   local g=game();if not g or g.phase~='field'or Field.locked or Field.running==false then return true end
-  local runtime=package.loaded['src.core.game3.runtime']
-  if runtime and runtime.uiBusy and runtime.uiBusy()then return true end
-  local space=package.loaded['src.core.game3.scripting.space'];local vm=space and((space.getVm and space.getVm())or space.vm)
-  if vm and vm.isRunning and vm:isRunning()then return true end
-  local warp=package.loaded['src.core.game3.warp'];return warp and warp.isBusy and warp.isBusy()or false
+  if require('src.core.game3.runtime').uiBusy()then return true end
+  local vm=require('src.core.game3.scripting.space').getVm()
+  if vm and vm:isRunning()then return true end
+  return require('src.core.game3.warp').isBusy()
  end
  local Sheets=loadfile('sheets')(mod)
  local Presentation=loadfile('presentation')(mod,Actors,Sheets)
