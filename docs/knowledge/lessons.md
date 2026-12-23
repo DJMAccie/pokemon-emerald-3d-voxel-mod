@@ -494,3 +494,7 @@ Fix: Gen3Outdoor.image follows bank.frame of the banks that hold a plant and pas
 ### L-154 Gen3Scene is split: where the pieces went
 Cause: One file of 3486 lines built, drew and placed everything
 Fix: Cells: Gen3BuildCells, pieces: Gen3BuildPieces, walls: Gen3BuildWalls, batches and meshes: Gen3BuildScene, figures: Gen3Figures, dust and emotes: Gen3FieldEffects, the shown scene: Gen3Shown. The probe is now Gen3Quads.probeBox / probeY. The vertex count of a map depends on the maps built before it (Pacifidlog, Route 131-133): compare old and new code in the same order from a fresh game
+
+### L-155 Pixel look of a 3D body: work per texel, not per screen pixel
+Cause: At level 7 a texel covers many screen pixels and each one ran up to five cells of four samples and fifteen colours
+Fix: Draw the look into a small sheet with one pixel per texel, then enlarge it (Gen3FieldPixels): Petalburg 3.4 -> 1.2 ms. A smaller copy of the frame gave no gain (measured)
