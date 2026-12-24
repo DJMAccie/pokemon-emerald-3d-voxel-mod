@@ -16,6 +16,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>LSRequiresIPhoneOS</key><true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+	<!-- SDL has code for a camera and for Bluetooth controllers, so Apple refuses the app without these two texts -->
+	<key>NSCameraUsageDescription</key><string>Emerald 3D does not use the camera.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>To play with a Bluetooth game controller.</string>
 	<key>UIFileSharingEnabled</key><true/>
 	<key>UILaunchStoryboardName</key><string>Launch Screen</string>
 	<key>UIStatusBarHidden</key><true/>

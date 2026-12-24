@@ -97,7 +97,7 @@ PLIST
   echo "$OUT: version $VERSION ($CODE), signed; now to App Store Connect"
   xcrun altool --upload-app -f "$OUT"/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" > "$OUT/upload.log" 2>&1 \
     || { grep ERROR "$OUT/upload.log" | tail -5; echo "the upload failed, see $OUT/upload.log"; exit 1; }
-  echo "sent: Apple needs some minutes before it is in TestFlight"; exit 0
+  echo "sent: Apple checks it for some minutes and can still refuse it (App Store Connect, TestFlight, Build Uploads)"; exit 0
 fi
 
 SIGN=(CODE_SIGNING_ALLOWED=NO)
