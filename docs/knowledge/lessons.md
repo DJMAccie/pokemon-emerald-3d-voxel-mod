@@ -498,3 +498,7 @@ Fix: Cells: Gen3BuildCells, pieces: Gen3BuildPieces, walls: Gen3BuildWalls, batc
 ### L-155 Pixel look of a 3D body: work per texel, not per screen pixel
 Cause: At level 7 a texel covers many screen pixels and each one ran up to five cells of four samples and fifteen colours
 Fix: Draw the look into a small sheet with one pixel per texel, then enlarge it (Gen3FieldPixels): Petalburg 3.4 -> 1.2 ms. A smaller copy of the frame gave no gain (measured)
+
+### L-156 Apple refuses the iPhone build after 'sent'
+Cause: LOVE 12 names the camera and Bluetooth, so Info.plist needs NSCameraUsageDescription and NSBluetoothAlwaysUsageDescription; a refused build never shows in /v1/builds
+Fix: Both texts are in app/ios/Info.plist; read the state and errors in /v1/apps/<id>/buildUploads after every upload
