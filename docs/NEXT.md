@@ -14,6 +14,21 @@ Built on 28 December (`app/src/launcher/Keep.lua`). To try on real phones: swipe
 
 Never two systems for one job (R-46). Nothing that works for a player now may stop working. Old saves and settings stay good.
 
+## Ideas for new features (28 December, asked for by the owner; he chooses, nothing is built)
+Found in the code of the engine and the mod, not seen on a screen. Best first; the lines are a guess.
+| What the player gets | What is there | To build |
+|---|---|---|
+| Your body in 3D: running legs, the rod while fishing, Acro Bike tricks (10 lines). Footprints, ripples, splashes, tyre tracks (80) | Engine: `player.lua:463,1188,1193`, `field.lua:1807`, effects in `field_effects.lua:1454-1525`, `field_effects_rse.lua:250-561` | `Gen3Figures.lua` admitPlayer passes only the walking step (friends already run); one adapter in `Gen3FieldEffects.lua` |
+| Berry trees in 3D (40): today only the soil | `object_prepare.lua:57` hides them because the 2D view draws them itself (`field_effects_rse.lua:1085`) | Add them in Gen3Figures with the picture of that berry and stage |
+| Weather in 3D (35 for the pictures of the game over the 3D, 145 more for drops and ash in the world): today sound and haze only | `field_weather_rse.lua:1801,1996,2230,2260`; `Voxel3D.lua:1031` and `Sky.lua:464` ask `V.companion`, which nobody sets | Draw it at the end of Scene.draw. Not indoors, not twice at Mt. Pyre and under water; fewer drops on phones |
+| The camera goes along with story scenes, and earthquakes shake (35) | `camera_object.lua:62,100`, `natives_field_rse.lua:299,335` | `Gen3Scene.lua:513` keeps it out on purpose: find out why first |
+| Signs to friends (heart, !, ?) and seeing them fish (90) | `field_effects.lua:1264`, `Gen3FieldEffects.lua:58`, `Step.lua` | One field in the step, extra rows in the menu of A beside a friend. The button is his taste |
+| Your Pokemon answers: turns, cries, a sign and a line that fits its HP, friendship and the weather (110) | `mod/wilds/lib/gen3/init.lua:340,348` say one fixed line; the cry is `audio.lua:1495` | One function that chooses. He reads the texts |
+| Friends on the map of Hoenn (90) | `rse/region_map.lua:255-345,672`, `rse/pokenav/region_map.lua:400` | A small message with the last outdoor map to everybody, not only to who is near |
+| Day and night Pokemon, and one outbreak a day (80) | `DayNight.lua`, `extraWeight` in `mod/wilds/lib/gen3/init.lua` | Weights per hour; the outbreak follows from the date. Only add, never make one impossible to catch |
+
+Just not in the list: photo mode (130; on phones the picture lands in the folder of the app), tag with friends (120), a twinkle and a cry for a wild shiny (40).
+
 ## C. The owner's computer or eyes first
 | What | Why it waits |
 |---|---|
