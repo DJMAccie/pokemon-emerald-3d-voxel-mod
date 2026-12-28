@@ -24,7 +24,7 @@ has('conf.lua', 'or "emerald-3d"')
 has('main.lua', 'pcall(nearby.update, dt)', 1); has('main.lua', 'pcall(nearby.focus, f)', 1); has('main.lua', 'Importer:wheelmoved(x, y)', 1); has('main.lua', 'not (onPhone and visible', 1)
 has('src/ui/game3/start_menu.lua', '{ id = "online", label = "ONLINE" }', 1); has('src/ui/game3/start_menu.lua', 'require("src.link3d.Field3").open(StartMenu._game, session)', 1)
 has('src/core/game3/save_schema_firered.lua', 'require("src.link3d.Field3").loaded(session)', 1)
-
+has('src/ui/StartMenu.lua', 'require("src.link3d.Wonder").open(game, 1)', 1); has('src/ui/gen2/StartMenu.lua', 'require("src.link3d.Wonder").open(game, 2)', 1)
 has('src/core/game3/link/union_room.lua', 'L.connectState() ~= "reconnecting"', 4); has('src/core/game3/link/cable_entry.lua', 'Link.connectState() ~= "reconnecting"', 1)
 for _, gone in ipairs {'update/Check', 'update/SwitchOta', 'mods/ModIndex', 'core/IssueReport', 'import/LauncherView', 'import/OnlinePanel'} do assert(not io.open(G .. '/src/' .. gone .. '.lua'), gone .. ' is gone') end
 -- nothing that runs needs a module that is gone: these are parts of the old launcher, save sync that has no server, and a pcall

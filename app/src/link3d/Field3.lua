@@ -3,7 +3,7 @@ local Strings = require("src.core.Strings")
 local Field3 = { LOCK = "online" }
 local yield = coroutine.yield
 local TRADE, SINGLE, DOUBLE = 3, 0, 1 -- the engine's Union.LINK_GROUP
-local ROWS = { { "TRADE", TRADE }, { "BATTLE", SINGLE }, { "DOUBLE BATTLE", DOUBLE }, { "UNION ROOM" }, { "EXIT" } }
+local ROWS = { { "TRADE", TRADE }, { "BATTLE", SINGLE }, { "DOUBLE BATTLE", DOUBLE }, { "UNION ROOM" }, { "WONDER TRADE" }, { "EXIT" } }
 
 -- texts of the wireless desk: RUBY and SAPPHIRE have only the cable desk, so their ROM does not have them
 local RS_TEXTS = {
@@ -53,7 +53,7 @@ function Field3.safe(map, def)
   if kind == 1 or kind == 2 then return true end
   if kind == 3 or kind == 6 then return map:find("ROUTE_?%d") ~= nil end
   if kind ~= 8 or map:find("SAFARI") then return false end
-  return (map:find("_POKEMON_CENTER_[12]F$") or map:find("_HOUSE%d?$") or map:find("_HOUSE_%dF$") or map:find("_MART$")) ~= nil
+  return (map:find("_POKEMON_CENTER_[12]F$") or map:find("^SEVII_ONE_ISLAND_POKECENTER") or map:find("_HOUSE%d?$") or map:find("_HOUSE_%dF$") or map:find("_MART$")) ~= nil
 end
 
 -- why not here and now, or nil
@@ -181,8 +181,9 @@ local function talk(session)
   local labels = {}
   for i, row in ipairs(ROWS) do labels[i] = Strings(row[1]) end
   while true do
-    local pick = ask(Strings("Play with TRAINERS nearby.\nWhat would you like to do?"), labels)
+    local pick = ask(Strings("Play with TRAINERS nearby,\nor do a WONDER TRADE alone."), labels)
     if not pick or pick == #ROWS then return end
+    if ROWS[pick][1] == "WONDER TRADE" then return require("src.link3d.Wonder").gen3(session, say, wait, Field3.refuse) end -- needs no connection
     local group = ROWS[pick][2]
     local bad = checkParty(session, group)
     if bad then

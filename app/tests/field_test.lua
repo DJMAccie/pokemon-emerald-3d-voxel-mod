@@ -17,7 +17,7 @@ local MAPS = {}
 for map, kind in pairs {EM_ROUTE101 = 3, FR_ROUTE_4 = 3, RU_ROUTE101 = 3, EM_LITTLEROOT_TOWN = 1, EM_SAFARI_ZONE_NORTH = 3, EM_VICTORY_ROAD_1F = 4, EM_LILYCOVE_CITY_CONTEST_HALL = 8,
   EM_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F = 8, EM_OLDALE_TOWN_POKEMON_CENTER_1F = 8, EM_OLDALE_TOWN_POKEMON_CENTER_2F = 8, EM_ROUTE104_MR_BRINEYS_HOUSE = 8, EM_OLDALE_TOWN_MART = 8, EM_ROUTE110_TRICK_HOUSE_ENTRANCE = 8,
   EM_LILYCOVE_CITY_DEPARTMENT_STORE_ELEVATOR = 8, EM_INSIDE_OF_TRUCK = 8, EM_BATTLE_FRONTIER_OUTSIDE_WEST = 6, EM_SECRET_BASE_RED_CAVE1 = 9, EM_UNDERWATER_ROUTE124 = 5, EM_PETALBURG_CITY_GYM = 8,
-  EM_SAFARI_ZONE_REST_HOUSE = 8, FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE = 8, FR_VIRIDIAN_CITY_HOUSE = 8, FR_SAFFRON_CITY_POKEMON_CENTER_1F = 8, EM_MARINE_CAVE_ENTRANCE = 4} do MAPS[map] = {mapType = kind, warps = {{x = 1, y = 1}}} end
+  EM_SAFARI_ZONE_REST_HOUSE = 8, FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE = 8, FR_VIRIDIAN_CITY_HOUSE = 8, FR_SAFFRON_CITY_POKEMON_CENTER_1F = 8, EM_MARINE_CAVE_ENTRANCE = 4, SEVII_ONE_ISLAND_POKECENTER = 8, SEVII_ONE_ISLAND_POKECENTER_2F = 8, SEVII_ONE_ISLAND_HARBOR = 8} do MAPS[map] = {mapType = kind, warps = {{x = 1, y = 1}}} end
 for _, room in ipairs {'TRADE_CENTER', 'BATTLE_COLOSSEUM_2P', 'BATTLE_COLOSSEUM_4P'} do
   for _, p in ipairs {'EM_', 'FR_', 'RU_'} do MAPS[p .. room] = {mapType = 8, warps = {{x = 5, y = 8, mapGroup = 0x7F, mapNum = 0x7F, destWarp = 128}}} end
 end
@@ -172,17 +172,17 @@ Plaza.ensure, Plaza.entry = function() end, function() return 6, 11 end
 Union.run, Union.onUnionRoomMap, Link.healPlayerParty = function() ran = ran + 1 end, function() return space.mapId == Plaza.MAP_ID end, function() healed = healed + 1 end
 open(); pick(4); save(); gone('in the UNION ROOM')
 assert(space.mapId == Plaza.MAP_ID and ran == 1 and healed == 1 and var() == 0 and session.dynamicWarp.map == 'EM_ROUTE101' and session.dynamicWarp.x == 12 and session.dynamicWarp.y == 7)
-new('emerald', 'EM_ROUTE101'); table.remove(session.party); open(); pick(4); read('at least two'); pick(5); gone('one Pokemon')
+new('emerald', 'EM_ROUTE101'); table.remove(session.party); open(); pick(4); read('at least two'); pick(6); gone('one Pokemon')
 Plaza.ensure, Plaza.entry, Union.run, Union.onUnionRoomMap, Link.healPlayerParty = unpack(keep)
 
 -- 4. away again at every step, nothing changed
 local function nothing(what) gone(what); assert(#warps == 0 and var() == 0 and session.dynamicWarp == nil and not Link.link, what) end
 new('emerald', 'EM_ROUTE101'); open(); menu(); frame('b'); nothing('B in the first list')
-new('emerald', 'EM_ROUTE101'); open(); pick(5); nothing('EXIT')
+new('emerald', 'EM_ROUTE101'); open(); pick(6); nothing('EXIT')
 new('emerald', 'EM_ROUTE101'); net.found = 1e6; open(); pick(2); box('Looking for'); run(200); frame('b'); assert(net.stopped, 'the search stops'); menu(); frame('b'); nothing('B while looking'); assert(saves == 0)
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(false); menu(); frame('b'); nothing('B in the save screen'); assert(saves == 0)
 new('emerald', 'EM_ROUTE101'); saves = -5; open(); pick(2); save(); read('Without a save'); menu(); frame('b'); nothing('a save that fails')
-new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); untilTrue('modes', function() return Direct.view == 'modes' end); frame('b'); pick(5); nothing('B in the modes'); assert(not client.last('queueDirect') and saves == 1)
+new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); untilTrue('modes', function() return Direct.view == 'modes' end); frame('b'); pick(6); nothing('B in the modes'); assert(not client.last('queueDirect') and saves == 1)
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('auto'); untilTrue('q', function() return client.last('queueDirect') end); run(100); frame('b'); assert(client.last('leaveDirect'), 'left the queue'); menu()
 pick(2); mode('auto'); untilTrue('q', function() return client.count('queueDirect') == 2 end); assert(saves == 1, 'saved once'); frame('b'); menu(); frame('b'); nothing('B while waiting')
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('choose'); untilTrue('the names', function() return Direct.view == 'choose' end); run(50); frame('b'); menu(); frame('b'); nothing('B in the names')
@@ -206,7 +206,7 @@ new('emerald', 'EM_ROUTE101')
 for map, yes in pairs {EM_ROUTE101 = 1, FR_ROUTE_4 = 1, EM_LITTLEROOT_TOWN = 1, EM_LITTLEROOT_TOWN_BRENDANS_HOUSE_1F = 1, EM_OLDALE_TOWN_POKEMON_CENTER_1F = 1, EM_OLDALE_TOWN_POKEMON_CENTER_2F = 1, EM_ROUTE104_MR_BRINEYS_HOUSE = 1,
   EM_OLDALE_TOWN_MART = 1, FR_VIRIDIAN_CITY_HOUSE = 1, FR_SAFFRON_CITY_POKEMON_CENTER_1F = 1, EM_SAFARI_ZONE_NORTH = 0, EM_VICTORY_ROAD_1F = 0, EM_LILYCOVE_CITY_CONTEST_HALL = 0, EM_ROUTE110_TRICK_HOUSE_ENTRANCE = 0,
   EM_LILYCOVE_CITY_DEPARTMENT_STORE_ELEVATOR = 0, EM_INSIDE_OF_TRUCK = 0, EM_BATTLE_FRONTIER_OUTSIDE_WEST = 0, EM_SECRET_BASE_RED_CAVE1 = 0, EM_UNDERWATER_ROUTE124 = 0, EM_PETALBURG_CITY_GYM = 0, EM_SAFARI_ZONE_REST_HOUSE = 0,
-  FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE = 0, EM_MARINE_CAVE_ENTRANCE = 0, EM_TRADE_CENTER = 0, EM_BATTLE_COLOSSEUM_2P = 0} do
+  FR_FUCHSIA_CITY_SAFARI_ZONE_ENTRANCE = 0, EM_MARINE_CAVE_ENTRANCE = 0, SEVII_ONE_ISLAND_POKECENTER = 1, SEVII_ONE_ISLAND_POKECENTER_2F = 1, SEVII_ONE_ISLAND_HARBOR = 0, EM_TRADE_CENTER = 0, EM_BATTLE_COLOSSEUM_2P = 0} do
   space.mapId = map; assert((Field3.refuse(session) == nil) == (yes == 1), map)
 end
 space.mapId = nil; session.map = nil; assert(Field3.refuse(session), 'no map')

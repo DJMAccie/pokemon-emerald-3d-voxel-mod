@@ -76,6 +76,9 @@ There is no server to run and no account. The app of one of the players is the m
 
 A friend who is somewhere else can join with a code, when your router lets the app open a door. Not every router does.
 
+**Wonder Trade** works alone, without a connection: give a Pokémon away and get a random one of about the same level back. For now the game makes that one itself; it does not
+come from another player. START > ONLINE > WONDER TRADE in Ruby, Sapphire, Emerald, FireRed and LeafGreen, START > WONDER in Red to Crystal. The game is saved at once and there is no way back.
+
 The rules of the games stay: a trade needs at least two Pokémon in your party. Emerald trades with FireRed and LeafGreen only when both players are far enough in the game.
 A trade between generations (Red with Emerald) needs a game of the other generation in both apps. A battle does not.
 When the player whose app is the meeting place closes it, a battle that is going on stops. A trade is finished or undone afterwards, never half.

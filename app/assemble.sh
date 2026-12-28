@@ -62,6 +62,14 @@ patch src/ui/game3/start_menu.lua '  elseif id == "mods" then' '  elseif id == "
     StartMenu.close(true)
     require("src.link3d.Field3").open(StartMenu._game, session)
   elseif id == "mods" then'
+# WONDER TRADE in the START menu of the games of generation 1 and 2 (generation 3 has it in ONLINE). No row in the Bug Catching Contest
+patch src/ui/StartMenu.lua '  table.insert(items, { label = Strings("QUIT"), onSelect = function()' '  table.insert(items, { label = Strings("WONDER"), onSelect = function() require("src.link3d.Wonder").open(game, 1) end })
+  table.insert(items, { label = Strings("QUIT"), onSelect = function()'
+patch src/ui/gen2/StartMenu.lua '    local hidden = contest and (id == "pack" or id == "quit")' '    if id == "quit" and not contest then
+      out[#out + 1] = { label = "WONDER", desc = "Random\ntrade", translateLabel = true, translateDesc = true,
+        onSelect = function(game) self:close(); require("src.link3d.Wonder").open(game, 2) end }
+    end
+    local hidden = contest and (id == "pack" or id == "quit")'
 # the app was closed in a link room that the player entered with START > ONLINE: he stands outside again
 patch src/core/game3/save_schema_firered.lua '  rules.useContinueGameWarp(session)
   if' '  rules.useContinueGameWarp(session)
