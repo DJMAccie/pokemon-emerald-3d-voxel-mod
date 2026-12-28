@@ -111,9 +111,9 @@ Source: Petya 2026-11-01: "de oude code mag gewoon gebruikt worden. ik wil gewoo
 Rule: write every fix as a rule for a kind of tile or terrain that holds in the whole game, never `if map == X` nor per house or ledge; per-map DATA the 2D lacks (pins) is fine, per-map CODE is not.
 Source: Petya 2026-11-01: "ik wil juist meer algemene regels hebben voor tiles. dus dat we niet per route allemaal weirde stukjes code hebben".
 
-### R-44 Emerald only
-Rule: code, tests, docs and assets that only serve other games (Gen 1/2, FireRed/LeafGreen, other ports) go; code Emerald runs stays even if named Gen2/FireRed. Battles: only Gen 3 sprites, plus Stadium 2 and Colosseum models. Applies to the bundled wilds and importer too.
-Source: Petya 2026-11-01: "even get rid of any fire red leaf green code. this is only for emerald!"; 2026-11-02: "haal alle sprites er uit behalve gen 3"; 2026-11-04: "get rid of anything that Emerald or our mod doesn't use".
+### R-44 The mod is for Emerald only; the app plays all 11 games
+Rule: in mod/, code, tests, docs and assets that only serve other games (Gen 1/2, FireRed/LeafGreen, other ports) go; the app (app/) starts, trades and battles with all 11 games of the engine, the others in their own 2D; code Emerald runs stays even if named Gen2/FireRed. Battles: only Gen 3 sprites, plus Stadium 2 and Colosseum models. Applies to the bundled wilds and importer too.
+Source: Petya 2026-11-01: "even get rid of any fire red leaf green code. this is only for emerald!"; 2026-11-02: "haal alle sprites er uit behalve gen 3"; 2026-11-04: "get rid of anything that Emerald or our mod doesn't use"; 2026-12-28 on online play: "elke rom en elke device".
 
 ### R-45 Short code
 Rule: lib/ around 30k lines. Comments only where essential, one short line (why or trap), no history or dates. Anything Emerald never calls may go without asking, but measure "never called" first (tools/deadcode, tools/probe_main.lua).
