@@ -8,8 +8,9 @@
 # dist/android-work stays, so the next build is quick (half a minute instead of 4). Full output: dist/android-work/gradle.log
 set -eu
 E="$(cd "$(dirname "$0")/.." && pwd)"; TAG=$("$E/app/assemble.sh" --tag); ID=com.petyabouianov.emerald3d
-VARIANT=debug; TASK=Debug; KEYS=~/.config/emerald-3d/android-signing.env
+VARIANT=debug; TASK=Debug; NAME="Emerald 3D"; KEYS=~/.config/emerald-3d/android-signing.env
 case "${1:-}" in --release) VARIANT=release; TASK=Release ;; "") ;; *) echo "usage: $0 [--release]"; exit 2 ;; esac
+[ $VARIANT = release ] || { ID=$ID.test; NAME="$NAME Test"; }                # an app of its own: it never touches the real one and its saves
 if [ $VARIANT = release ]; then
   [ -f "$KEYS" ] || { echo "no $KEYS: a release needs the signing key, see the top of $0"; exit 1; }
   set -a; . "$KEYS"; set +a
@@ -41,7 +42,7 @@ patch love/build.gradle "abiFilters += 'x86_64'" ''                    # phones 
 for g in app love; do patch $g/build.gradle "ndkVersion '25.2.9519653'" "ndkVersion '25.2.9519653'
     buildToolsVersion '36.0.0'"; done
 cat > "$A/gradle.properties" <<PROPS
-app.name=Emerald 3D
+app.name=$NAME
 app.application_id=$ID
 app.orientation=fullUser
 app.version_code=$CODE

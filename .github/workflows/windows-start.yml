@@ -7,7 +7,7 @@ name: Windows start test
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
     paths:
       - 'app/**'
       - 'tools/ci/**'
