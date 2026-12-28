@@ -17,6 +17,7 @@ jobs:
         run: |
           git clone -q --depth 1 --branch "$(app/assemble.sh --tag)" https://github.com/bryanthaboi/gen1recomp.git gen1recomp
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;25.2.9519653' > /dev/null
+          sudo apt-get update -q
           sudo apt-get install -qy imagemagick
           printf '#!/bin/bash\nconvert "$4" -resize "$3x$2!" "$6"\n' | sudo tee /usr/local/bin/sips > /dev/null
           sudo chmod +x /usr/local/bin/sips
