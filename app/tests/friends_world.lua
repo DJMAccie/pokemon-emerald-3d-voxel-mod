@@ -49,7 +49,7 @@ function World.side(name, version, map, x, y)
   mods["src.core.game3.warp"] = { isBusy = function() return s.warping == true end }
   mods["src.core.game3.battle"] = { isActive = function() return s.battle == true end }
   mods["src.core.game3.collision"] = { isWalkable = function(cx) return cx ~= s.wall end, isWater = function() return false end, warpAt = function() end }
-  mods["src.core.game3.ow_sprites"] = { avatars = function() return version ~= "firered" and version ~= "leafgreen" and {} or nil end, avatarGraphicsId = function(state, girl) return state .. (girl and "F" or "M") end,
+  mods["src.core.game3.ow_sprites"] = { avatars = function() return {} end, avatarGraphicsId = function(state, girl) return state .. (girl and "F" or "M") end,
     avatarState = function(p) return p.surfing and "SURFING" or p.underwater and "UNDERWATER" or p.biking and (p.bikeType == "acro" and "ACRO_BIKE" or "MACH_BIKE") or "NORMAL" end }
   mods["src.ui.game3.hud"] = { busy = function() return s.menu == true or s.battle == true end, startButtonAllowed = function() return not s.script and not s.warping end }
   mods["src.ui.game3.map_name_popup"] = { isActive = function() return s.popup == true end }

@@ -2,23 +2,13 @@
 local OldSave = {}
 local MOD = "mods/emerald_3d_voxel_mod/"        -- only ROM data from here: old mod files would hide the ones in the app
 
-local function saves(list, version)
-  for n = 1, 9 do list[#list + 1] = ("saves/%s/slot%d.lua"):format(version, n) end       -- the engine finds the slots on the disk itself
-end
-
 local function emerald()
   local list = {}
-  saves(list, "emerald")
+  for n = 1, 9 do list[n] = ("saves/emerald/slot%d.lua"):format(n) end       -- the engine finds the slots on the disk itself
   list[#list + 1] = MOD .. "baseroms/stadium2.z64"
   for _, look in ipairs({ "normal", "shiny" }) do
     for dex = 252, 386 do list[#list + 1] = ("%scolosseum/%s/%d.dsm"):format(MOD, look, dex) end
   end
-  return list
-end
-
-local function others()
-  local list = {}
-  for _, version in ipairs({ "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire" }) do saves(list, version) end
   return list
 end
 
@@ -63,12 +53,11 @@ local function active(from)
   end
 end
 
--- Returns the number of copied files. `from` is for tests. The other games came later, so they have a mark of their own.
+-- Returns the number of copied files. `from` is for tests.
 function OldSave.copy(from)
   from = from or love.filesystem.getSaveDirectory():gsub("[/\\]+$", ""):gsub("[^/\\]+$", "pokemon-love2d")
   local n, ok = once("emerald-3d.started", emerald(), from)
   if not ok then return n end
-  n = n + once("emerald-3d.started-all", others(), from)
   active(from)
   return n
 end

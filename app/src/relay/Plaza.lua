@@ -4,8 +4,6 @@ local Json = require("src.link.Json")
 local Protocol2 = require("src.online.Protocol2")
 local Limits = require("src.relay.Limits")
 
-local FAMILY = { red = 1, blue = 1, yellow = 1, gold = 2, silver = 2, crystal = 2, firered = 3, leafgreen = 3, emerald = 3, ruby = 3, sapphire = 3 }
-
 return function(Relay, on)
   -- The avatar that others see: a name that can be drawn and the generation, that the relay knows best.
   function Relay:setAvatar(s, avatar, engine)
@@ -14,18 +12,9 @@ return function(Relay, on)
     s.avatar = avatar
   end
 
-  -- What a game can do with the other generations. Nil = the client sent something wrong.
-  function Relay.goodCaps(caps)
-    if not caps then return end
-    for gen, list in pairs(caps.gens) do
-      for _, entry in ipairs(list) do if FAMILY[entry.version] ~= tonumber(gen) then return end end
-    end
-    return caps
-  end
-
   local function row(self, s)
     local room, g = s.room, s.group
-    local out = { id = s.id, name = s.name, verified = false, slot = s.slot, online = s.conn ~= nil, status = self:status(s), avatar = s.avatar, caps = s.caps, board = s.presence.board }
+    local out = { id = s.id, name = s.name, verified = false, slot = s.slot, online = s.conn ~= nil, status = self:status(s), avatar = s.avatar, board = s.presence.board }
     if g and g.leader == s then out.recruiting = { activity = g.activity, joined = #g.members, min = g.min, max = g.max } end
     if room and room.intent == "chat" then                     -- others may walk up to a chat and join it
       local ids = {}
@@ -105,11 +94,10 @@ return function(Relay, on)
     end
     local profile, avatar = msg.profile or {}, msg.avatar
     if (msg.cap or 0) < Protocol2.PLAZA_CAP then return self:refuse(s.conn, "This app is too old for the Union Room. Please update it.") end
-    if FAMILY[profile.version] ~= profile.engine or not profile.engine or profile.engine < 3 and profile.rulesetId ~= "union" then return self:fail(s, "bad_profile") end
-    if not avatar or FAMILY[avatar.version] ~= profile.engine then return self:fail(s, "bad_avatar") end
-    if msg.caps and not Relay.goodCaps(msg.caps) then return self:fail(s, "bad_caps") end
+    if profile.version ~= "emerald" or profile.engine ~= 3 then return self:fail(s, "bad_profile") end
+    if not avatar or avatar.version ~= "emerald" then return self:fail(s, "bad_avatar") end
     avatar.style = avatar.style or "player"
-    s.caps, s.plazaProfile = msg.caps, profile
+    s.plazaProfile = profile
     self:setAvatar(s, avatar, profile.engine)
     self:touch(s)
     if not s.plaza then enter(self, s) end
@@ -120,19 +108,14 @@ return function(Relay, on)
     if msg.kind == "wireless" then s.wireless = nil elseif msg.kind == "union" then self:leavePlaza(s) end
   end
 
-  function on.set_caps(self, s, msg)
-    if not Relay.goodCaps(msg.caps) then return self:fail(s, "bad_caps") end
-    s.caps = msg.caps
-    self:touch(s)
-    if s.room and s.room.xg then self:xgCaps(s.room, s.member, msg.caps) end
-  end
+  function on.set_caps() end                                   -- the engine says what it can do with older games: not here
 
   -- How many trainers do what, for the wireless screen.
   function Relay:tickCounts(now)
     if now - self.countsAt < self.limit.COUNTS then return end
     local counts = { type = "plaza_counts", union = 0, trade = 0, battle = 0, chat = 0, minigame = 0, link = 0 }
     for _, s in ipairs(self.people) do
-      local what = s.room and (s.room.xg and s.room.xg.mode or s.room.intent) or s.plaza and "union"
+      local what = s.room and s.room.intent or s.plaza and "union"
       if counts[what or ""] then counts[what] = counts[what] + 1 end
     end
     counts.total = counts.trade + counts.battle + counts.union

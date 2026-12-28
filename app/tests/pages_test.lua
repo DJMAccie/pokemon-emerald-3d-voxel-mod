@@ -74,8 +74,8 @@ end
 
 local LONG = "Your internet provider shares your address with others, so friends cannot reach it. Use a phone hotspot."
 local me = { id = "a", name = "WWWWWWWWWWWWWWWW", version = "emerald", me = true }
-local function players(n) local list = { me }; for i = 2, n do list[i] = { id = "p" .. i, name = "TRAINER#" .. i, version = "leafgreen" } end return list end
-local function hosts(n) local list = {}; for i = 1, n do list[i] = { id = "h" .. i, name = "HOST#" .. i, game = "gold", players = i, ok = i % 2 == 1, why = "Has another version of this app." } end return list end
+local function players(n) local list = { me }; for i = 2, n do list[i] = { id = "p" .. i, name = "TRAINER#" .. i, version = "emerald" } end return list end
+local function hosts(n) local list = {}; for i = 1, n do list[i] = { id = "h" .. i, name = "HOST#" .. i, game = "emerald", players = i, ok = i % 2 == 1, why = "Has another version of this app." } end return list end
 local STATES = {
   { "off", {} }, { "looking", { text = "Looking for trainers nearby..." } }, { "connecting", { text = "Joining LEAF..." } }, { "error", { error = LONG } },
   { "online", { text = "You are online.", hosting = true, players = players(1) } },
@@ -98,43 +98,36 @@ for _, size in ipairs(SIZES) do
     for id in pairs(keys) do assert(seen[id], what .. ": the focus never gets to " .. id) end
     count = count + 1
   end
-  local function have(...) I.have = {}; for _, version in ipairs({ ... }) do I.have[version] = true end; I.ready = I.have.emerald end
-  try("home", "empty"); assert(#S.boxes >= 3 and not I.ready)
-  try("games", "empty"); try("online", "without a game")
+  try("home", "empty"); assert(#S.boxes >= 3 and not I.ready); try("online", "without the game")
   I.wrong = { emerald = "This is not the USA/Europe version.", stadium = "This is not Stadium 2 (USA or Europe).", colosseum = "Copying failed. Is there room for it?" }; try("home", "wrong")
-  I.wrong = { rom = "This is another game.", red = "This is not the original USA version.", sapphire = "Unpacking failed. Try again." }; try("games", "wrong")
-  I.wrong = {}; have("emerald", "leafgreen"); I.chosen, I.newer, I.stadium, I.hoenn = "leafgreen", "10.10.10", true, 135; try("home", "ready"); try("games", "ready"); I.newer = nil
-  I.lefts.leafgreen, I.olds.leafgreen, I.olds.emerald = { at = 1735380000 }, true, true; try("home", "left"); assert(S.page.rows[1].id == "left"); try("games", "saves")
-  I.wrong = { left = "A trade is still open. Press Play." }; try("home", "left wrong"); I.wrong, I.lefts.leafgreen = {}, nil
-  I.saves = { version = "leafgreen", list = { { at = os.time(), name = "WWWWWWW", now = true } } }; try("saves", "one"); I.saves.done = true
+  I.wrong, I.ready, I.isSaved = {}, true, false; I.newer, I.stadium, I.hoenn = "10.10.10", true, 135; try("home", "ready"); I.newer = nil
+  I.isLeft, I.isSaved = { at = 1735380000 }, true; try("home", "left"); assert(S.page.rows[1].id == "left" and S.page.foot[1].id == "saves")
+  I.wrong = { left = "A trade is still open. Press Play." }; try("home", "left wrong"); I.wrong, I.isLeft = {}, false; try("home", "saves")
+  I.saves = { list = { { at = os.time(), name = "WWWWWWW", now = true } } }; try("saves", "one"); I.saves.done = true
   for n = 1, 5 do I.saves.list[n + 1] = { at = 1735380000 - n * 86400, name = "TRAINER", other = n == 2 } end; try("saves", "six"); I.wrong.saves = "There is no room on this device."; try("saves", "full"); I.wrong = {}
-  I.jobs.game, I.progress, I.queue, I.models, I.stadium = { version = "red" }, 1, { { version = "gold" } }, .5, false
-  T.state = { phase = "online", players = players(32), hosts = {} }; try("home", "busy"); try("games", "busy")
-  I.starts = "emerald"; try("home", "one moment"); try("games", "one moment"); I.starts, I.jobs, I.queue = nil, {}, {}
-  for _, version in ipairs({ "emerald", "red", "gold" }) do
-    have(version); I.chosen = version
-    for i, state in ipairs(STATES) do
-      local s = { phase = state[1], players = {}, hosts = {}, door = "closed" }
-      for k, v in pairs(state[2]) do s[k] = v end
-      T.state = s; try("online", version .. " " .. state[1] .. " " .. i)
-    end
+  I.ready, I.jobs.game, I.progress, I.models, I.stadium = nil, { again = true }, 1, .5, false; try("home", "unpacking")
+  T.state = { phase = "online", players = players(32), hosts = {} }; I.ready, I.jobs = true, { stadium = {} }; try("home", "busy"); I.starts = true; try("home", "one moment"); try("saves", "one moment"); I.starts, I.jobs = nil, {}
+  for i, state in ipairs(STATES) do
+    local s = { phase = state[1], players = {}, hosts = {}, door = "closed" }
+    for k, v in pairs(state[2]) do s[k] = v end
+    T.state = s; try("online", state[1] .. " " .. i)
   end
   for _, f in ipairs({ { kind = "name", text = "WWWWWWWWWWWWWWWW" }, { kind = "code", text = "ABC" }, { kind = "code", text = "", wrong = "This code is not right. Check each letter and number." }, { kind = "code", text = "", wrong = LONG:sub(1, 90) } }) do
     I.field = f; try("field", f.kind); I.field = nil
   end
 end
 
--- KEYS. From the first page to the games, down the list and back, with the keyboard
+-- KEYS. From the first page to the saves, down the list and back, with the keyboard
 T.W, T.H, T.dots, T.files = 480, 340, nil, { ["emerald/rom-cache.complete"] = "yes" }
 local I = T.start()
 local S = I.screen
+local function saves() I.isSaved = true; I.page = "saves"; I.saves = { list = {} }; for n = 1, 6 do I.saves.list[n] = { at = 1735380000 - n * 86400, name = "ANNA", now = n == 1, file = "f" .. n } end; S.first, S.focus = 1, nil; T.look() end
 assert(I.ready); T.key("return"); assert(T.booted == "emerald"); T.booted = nil
-T.key("up"); assert(S.focus == "play"); T.key("left"); T.key("left"); assert(S.focus == "games"); T.key("return"); assert(I.page == "games" and not S.focus)
-for _ = 1, 12 do T.key("down") end; assert(S.focus == "sapphire" and S.last == 12); T.key("down"); assert(S.focus == "back"); T.key("down"); assert(S.focus == "rom" and S.first == 1)
-T.key("pagedown"); assert(S.first == 5); T.key("pageup"); assert(S.first == 1); I:wheelmoved(0, -1); T.look(); assert(S.first == 2); I:wheelmoved(0, .4); I:wheelmoved(0, .7); assert(S.first == 1)
-T.key("escape"); assert(I.page == "home"); T.key("escape"); assert(I.page == "home")
+I.isSaved = true; T.look(); T.key("up"); assert(S.focus == "play"); T.key("left"); T.key("left"); assert(S.focus == "saves"); T.key("escape"); assert(I.page == "home")
+saves(); local n = #S.page.rows; for _ = 1, n + 4 do T.key("down") end; assert(S.last == n); T.key("pageup"); assert(S.first == 1); I:wheelmoved(0, -1); T.look(); assert(S.first == 2); I:wheelmoved(0, .4); I:wheelmoved(0, .7); assert(S.first == 1)
+T.key("escape"); assert(I.page == "home")
 -- a key that is held: a step goes on, Enter counts once
-T.press("games"); T.down.down = true; I:keypressed("down"); T.look(); assert(S.focus == "rom"); T.update(60); assert(S.focus ~= "rom" and S.first > 1); T.down.down = nil; T.update(); local at = S.focus; T.update(60); assert(S.focus == at)
+saves(); T.down.down = true; I:keypressed("down"); T.look(); local most = 1; for _ = 1, 60 do T.update(); most = math.max(most, S.first) end; assert(most > 1); T.down.down = nil; T.update(); local at = S.focus; T.update(60); assert(S.focus == at)
 T.press("back"); T.down["return"] = true; I:ignoreReturningPointer(); I:keypressed("return"); T.update(20); I:keypressed("return"); assert(not T.booted); T.down["return"] = nil; T.update(); T.key("return"); assert(T.booted)
 -- a controller, with its cross and its stick
 local pad = { on = {}, axis = 0 }
@@ -142,14 +135,14 @@ function pad:isGamepadDown(b) return self.on[b] end
 function pad:getGamepadAxis() return self.axis end
 I = T.start(); S = I.screen; I:gamepadpressed(pad, "dpup"); T.update(); assert(S.focus == "play"); I:gamepadpressed(pad, "dpleft"); T.update(); assert(S.focus == "online")
 I:gamepadpressed(pad, "a"); T.look(); assert(I.page == "online" and T.log[#T.log] == "go"); I:gamepadpressed(pad, "b"); T.look(); assert(I.page == "home")
-T.press("games"); pad.axis = .9; I:gamepadaxis(pad, "lefty", .9); I:gamepadaxis(pad, "lefty", .95); T.look(); assert(S.focus == "rom"); T.update(16); assert(S.focus ~= "rom"); pad.axis = 0; I:gamepadaxis(pad, "lefty", 0); T.update(); at = S.focus; T.update(30); assert(S.focus == at)
+saves(); pad.axis = .9; I:gamepadaxis(pad, "lefty", .9); I:gamepadaxis(pad, "lefty", .95); T.look(); most = 1; for _ = 1, 60 do T.update(); most = math.max(most, S.first) end; assert(most > 1); pad.axis = 0; I:gamepadaxis(pad, "lefty", 0); T.update(); at = S.focus; T.update(30); assert(S.focus == at)
 I:gamepadaxis(pad, "triggerleft", 1); assert(S.focus == at); I:gamepadpressed(pad, "guide"); T.press("back"); I:gamepadpressed(pad, "start"); assert(T.booted == "emerald")
 
 -- THE ONLINE PAGE
 T.state = { phase = "off", players = {}, hosts = {} }; I = T.start(); S = I.screen
 T.press("online"); assert(I.page == "online" and T.log[2] == "game emerald" and T.log[3] == "go")
 T.state = { phase = "online", hosting = true, hostName = "ME", text = "ok \195\169\n", players = { me, { id = "x", name = "\255<script>\0 and a very long name", version = {} } }, hosts = { { id = "h7", name = 5, game = "nothing", players = "many", ok = true } }, door = "closed" }
-T.look(); assert(S.page.rows[1].name == "ok " and S.page.rows[3].name == "<script> and a" and S.page.rows[3].hint == "Pokemon")       -- what the others send is never trusted
+T.look(); assert(S.page.rows[1].name == "ok " and S.page.rows[3].name == "<script> and a")       -- what the others send is never trusted
 T.press("join:h7"); assert(T.log[#T.log] == "join h7" and not S.page.rows[1].wrong); T.nearby.join = function() return nil, "This trainer is not here any more." end; T.press("join:h7"); assert(S.page.rows[1].wrong == "This trainer is not here any more."); T.press("door"); assert(T.log[#T.log] == "door"); T.press("back"); T.press("online"); assert(T.log[#T.log] == "game emerald")      -- already online
 T.state.door, T.state.code = "open", "ABCD-EFGH-JKMN"; T.look(); T.press("copy"); assert(T.clip == "ABCD-EFGH-JKMN" and I.didCopy); T.press("shut"); assert(T.log[#T.log] == "shut")
 T.kept = true; T.press("stop"); assert(T.log[#T.log] == "stop" and T.kept == false); T.press("go"); assert(T.log[#T.log] == "go"); T.press("play"); assert(T.booted == "emerald")
@@ -168,12 +161,13 @@ T.press("name"); T.key("escape"); assert(I.page == "online" and T.name == "bAsh 
 
 -- A MOUSE presses at once and shows where it is
 local function middle(id) for _, b in ipairs(S.boxes) do if b.id == id then return S.x + (b.x + b.w / 2) * S.scale, S.y + (b.y + b.h / 2) * S.scale end end end
-T.press("back"); I:mousemoved(middle("games")); assert(S.focus == "games"); I:mousemoved(1, 1); assert(not S.focus)
-local x, y = middle("games"); I:mousepressed(x, y, 2); assert(I.page == "home"); I:mousepressed(x, y, 1); T.look(); assert(I.page == "games"); I:mousereleased(x, y, 1); assert(I.page == "games")
+T.press("back"); I.isSaved = false; T.look(); I:mousemoved(middle("online")); assert(S.focus == "online"); I:mousemoved(1, 1); assert(not S.focus)
+local x, y = middle("online"); I:mousepressed(x, y, 2); assert(I.page == "home"); I:mousepressed(x, y, 1); T.look(); assert(I.page == "online"); I:mousereleased(x, y, 1); assert(I.page == "online")
 -- A FINGER presses when it leaves, and pulls the list
-T.W, T.H, T.dots, T.picked = 844, 390, 3, nil; I = T.start(true); S = I.screen; T.press("games")
-x, y = middle("red"); I:mousepressed(x, y, 1, true); assert(S.focus == "red" and not T.picked); I:mousemoved(x + 2, y - 3); T.look(); I:mousereleased(x + 2, y - 3, 1); assert(T.picked and I.picked == "red"); T.update(10); assert(not S.focus)
-T.picked = nil; I:mousepressed(x, y, 1, true); I:mousemoved(x, y - 100); T.look(); assert(S.first == 3 and not S.focus); I:mousemoved(x, y - 1000); T.look(); assert(S.last == 12); I:mousereleased(x, y - 1000, 1); assert(not T.picked)
+T.W, T.H, T.dots, T.picked = 844, 390, 3, nil; T.files = {}; I = T.start(true); S = I.screen
+x, y = middle("emerald"); I:mousepressed(x, y, 1, true); assert(S.focus == "emerald" and not T.picked); I:mousemoved(x + 2, y - 3); T.look(); I:mousereleased(x + 2, y - 3, 1); assert(T.picked and I.picked == "emerald"); T.update(10)
+T.files = { ["emerald/rom-cache.complete"] = "yes" }; I = T.start(true); S = I.screen; saves(); n = #S.page.rows
+x, y = S.x + S.card[1] * S.scale + 40, S.y + (S.card[2] + S.card[4] / 2) * S.scale; I:mousepressed(x, y, 1, true); I:mousemoved(x, y - 1000); T.look(); assert(S.last == n and not S.focus); I:mousereleased(x, y - 1000, 1); assert(I.page == "saves")
 I:mousereleased(x, y, 1)
 -- what a finger was doing on the page before does not count here
 T.press("back"); x, y = middle("play"); assert(x); I:mousereleased(x, y, 1); assert(not T.booted)

@@ -3,7 +3,7 @@ package.path = "app/tests/?.lua;" .. package.path
 local W = require("relay_world")
 local R = W.start()
 local P, A = W.profile, W.avatar
-local may, leaf, wes = W.player("MAY", P("emerald")), W.player("LEAF", P("firered")), W.player("WES", P("emerald"))
+local may, leaf, wes = W.player("MAY", P("emerald")), W.player("LEAF", P("emerald")), W.player("WES", P("emerald"))
 local all = { may, leaf, wes }
 local function id(C) return C.you().id end
 local function row(C, of) for _, m in ipairs(C.plaza() and C.plaza().members or {}) do if m.id == id(of) then return m end end end
@@ -14,7 +14,7 @@ local function leaveAll() for _, C in ipairs(W.clients) do if C.room() then C.le
 may.joinPlaza("wireless", P("emerald"), A("emerald", "MAY"))
 W.run(1.5)
 assert(may.plazaCounts().union == 0 and may.plazaCounts().total == 0)
-local version = { [may] = "emerald", [leaf] = "firered", [wes] = "emerald" }
+local version = { [may] = "emerald", [leaf] = "emerald", [wes] = "emerald" }
 for _, C in ipairs(all) do C.joinPlaza("union", P(version[C]), A(version[C], C.name), 40, { xgen = 1 }) W.run() end
 assert(#may.plaza().members == 3 and may.plaza().you == 1 and wes.plaza().you == 3 and wes.plaza().instance == 1)
 assert(row(leaf, may).avatar.gen == 3 and row(leaf, may).avatar.canLinkNationally and row(leaf, may).status == "idle")
@@ -44,7 +44,7 @@ W.offline = leaf W.cut(leaf) W.run() W.offline = nil W.run(2)
 assert(#leaf.invites() == 1, "he hears it again after a lost connection")
 leaf.replyInvite(leaf.invites()[1].id, true) W.run()
 assert(ask.state == "accepted" and may.room().room == leaf.room().room and may.room().intent == "trade" and may.room().stage == "battling" and may.seat() == 0 and leaf.seat() == 1)
-assert(may.room().players[2].avatar.version == "firered" and may.room().players[2].avatar.canLinkNationally, "the trade check needs the avatar")
+assert(may.room().players[2].avatar.version == "emerald" and may.room().players[2].avatar.canLinkNationally, "the trade check needs the avatar")
 assert(row(wes, may).status == "trading" and row(wes, leaf).status == "trading")
 local at, _ = select(2, W.last(may, "invite_closed")), nil
 assert(select(2, W.last(may, "room_state")) > at, "first the answer, then the room")
@@ -122,18 +122,18 @@ a = wes.invite(id(leaf), "chat", { join = true }, P("emerald")) W.run()
 assert(a.why == "no_room")
 
 -- ------- groups: the leader says yes, then starts
-local tom = W.player("TOM", P("ruby"))
-tom.groupList("battle_multi", P("ruby")) W.run()
+local tom = W.player("TOM", P("emerald"))
+tom.groupList("battle_multi", P("emerald")) W.run()
 assert(#tom.groups("battle_multi") == 0)
 may.openGroup("battle_multi", P("emerald", "g3_multi"), A("emerald", "MAY")) W.run(0.5)
 assert(tom.groups("battle_multi")[1].leader == id(may) and tom.groups("battle_multi")[1].version == "emerald" and row(leaf, may).recruiting.max == 4)
-for _, C in ipairs({ leaf, wes, tom }) do C.joinGroup(id(may), P("ruby", "g3_multi"), A("ruby", C.name)) W.run() end
+for _, C in ipairs({ leaf, wes, tom }) do C.joinGroup(id(may), P("emerald", "g3_multi"), A("emerald", C.name)) W.run() end
 assert(#may.group().pending == 3 and W.last(may, "group_request").name == "TOM")
 may.startGroup() W.run()
 assert(W.last(may, "join_error").reason == "group_below_min")
 may.acceptGroup(id(tom), false) W.run()
 assert(not tom.group() and W.last(tom, "group_closed").why == "declined")
-tom.joinGroup(id(may), P("ruby", "g3_multi"), A("ruby", "TOM")) W.run()
+tom.joinGroup(id(may), P("emerald", "g3_multi"), A("emerald", "TOM")) W.run()
 for _, C in ipairs({ leaf, wes, tom }) do may.acceptGroup(id(C), true) W.run() end
 assert(#may.group().members == 4 and may.group().members[4].seat == 3 and row(leaf, may).recruiting.joined == 4)
 W.offline = wes W.cut(wes) W.run()
@@ -146,9 +146,9 @@ assert(#wes.room().players == 4 and wes.seat() == 3 and tom.seat() == 2 and wes.
 assert(select(2, W.last(tom, "group_closed")) > select(2, W.last(tom, "match_start")), "first the room, then the end of the group")
 assert(#tom.groups("battle_multi") == 0 and not row(leaf, may).recruiting)
 leaveAll()
-tom.joinGroup("00000000", P("ruby"), A("ruby")) W.run()
+tom.joinGroup("00000000", P("emerald"), A("emerald")) W.run()
 assert(W.last(tom, "join_error").reason == "group_not_found")
-may.openGroup("record_corner", P("emerald"), A("emerald", "MAY")) W.run() leaf.joinGroup(id(may), P("firered"), A("firered", "LEAF")) W.run()
+may.openGroup("record_corner", P("emerald"), A("emerald", "MAY")) W.run() leaf.joinGroup(id(may), P("emerald"), A("emerald", "LEAF")) W.run()
 may.openGroup("trade", P("emerald"), A("emerald", "MAY")) W.run()
 assert(not leaf.group() and may.group().activity == "trade", "one group per leader")
 may.leaveGroup() W.run()
@@ -156,7 +156,7 @@ assert(not may.group() and not next(R.groups))
 
 -- ------- a minigame: when its leader is gone, another seat goes on
 may.openGroup("minigame_jump", P("emerald"), A("emerald", "MAY")) W.run()
-for _, C in ipairs({ leaf, tom }) do C.joinGroup(id(may), P("firered"), A("firered", C.name)) W.run() may.acceptGroup(id(C), true) W.run() end
+for _, C in ipairs({ leaf, tom }) do C.joinGroup(id(may), P("emerald"), A("emerald", C.name)) W.run() may.acceptGroup(id(C), true) W.run() end
 may.startGroup() W.run()
 assert(may.room().leader == 0 and may.room().intent == "minigame" and #may.room().players == 3)
 for _, C in ipairs({ may, leaf }) do W.send(C, { type = "game3_mg_state", epoch = 1, state = {} }) end W.run()
@@ -172,7 +172,7 @@ assert(tom.room().leader == 2 and #tom.room().players == 2)
 leaveAll()
 
 -- ------- the direct corner
-local function queue(C, activity, extra) local o = { activity = activity, ruleset = "g3_link", auto = true, profile = P(version[C] or "leafgreen"), avatar = A(version[C] or "leafgreen", C.name), preview = { 25, 6 } } for k, v in pairs(extra or {}) do o[k] = v end C.queueDirect(o) W.run() end
+local function queue(C, activity, extra) local o = { activity = activity, ruleset = "g3_link", auto = true, profile = P(version[C] or "emerald"), avatar = A(version[C] or "emerald", C.name), preview = { 25, 6 } } for k, v in pairs(extra or {}) do o[k] = v end C.queueDirect(o) W.run() end
 wes.directList("trade", P("emerald"), A("emerald", "WES")) W.run()
 queue(may, "trade")
 W.run(0.5)
@@ -186,24 +186,21 @@ assert(may.room() and may.room().room == leaf.room().room and may.seat() == 0 an
 W.run(0.5)
 assert(#wes.directEntries("trade") == 0)
 leaveAll()
--- Emerald without the national link does not trade with FireRed, but it does with Emerald
-local plain = A("emerald", "MAY") plain.canLinkNationally = false
-queue(may, "trade", { avatar = plain }) queue(leaf, "trade")
-assert(may.direct().queued and leaf.direct().queued and not may.room())
-wes.directList(nil) queue(wes, "trade")
-assert(may.room().room == wes.room().room and not leaf.room(), "the first two that fit")
+-- a third one waits, and can go away again
+queue(may, "trade") queue(wes, "trade") queue(leaf, "trade")
+assert(may.room().room == wes.room().room and not leaf.room() and leaf.direct().queued)
 leaveAll() leaf.leaveDirect() W.run()
 assert(leaf.direct().why == "left" and not R.byId[id(leaf)].queue)
 -- own room with a PIN, somebody chooses it
 queue(may, "battle_double", { auto = false, pin = "1234", profile = P("emerald", "g3_double"), ruleset = "g3_double" })
-leaf.directList("battle_double", P("firered", "g3_double")) W.run()
+leaf.directList("battle_double", P("emerald", "g3_double")) W.run()
 local entry = leaf.directEntries("battle_double")[1]
 assert(entry.kind == "room" and entry.locked and entry.players == 1 and entry.room == may.direct().hosting and entry.version == "emerald")
 queue(wes, "battle_double", { profile = P("emerald", "g3_double") })
 assert(not wes.room(), "a PIN keeps the queue out")
-local join = leaf.joinRoom(entry.room, "player", P("firered", "g3_double"), "9999") W.run()
+local join = leaf.joinRoom(entry.room, "player", P("emerald", "g3_double"), "9999") W.run()
 assert(join.reason == "bad_pin")
-join = leaf.joinRoom(entry.room, "player", P("firered", "g3_double"), "1234") W.run()
+join = leaf.joinRoom(entry.room, "player", P("emerald", "g3_double"), "1234") W.run()
 assert(not join.reason and leaf.room().stage == "battling" and leaf.room().locked)
 leaveAll()
 -- two friends who both set the same PIN meet; another PIN or another activity does not
@@ -220,14 +217,6 @@ local room = may.room().room
 queue(may, "trade") W.run(1)
 assert(may.room().room == room and wes.room().room == room and #wes.room().players == 2)
 leaveAll() may.leaveDirect() W.run()
--- Emerald and Ruby share one cable, FireRed is not on it
-local ruby = W.player("RUBY", P("ruby")) version[ruby] = "ruby"
-local cable = A("ruby", "RUBY") cable.canLinkNationally = false
-queue(ruby, "trade", { avatar = cable }) queue(leaf, "trade")
-assert(not leaf.room() and not ruby.room())
-queue(may, "trade", { avatar = plain })
-assert(may.room() and may.room().room == ruby.room().room and not leaf.room())
-leaveAll() leaf.leaveDirect() ruby.disconnect() W.kill(ruby) W.run()
 -- he left a room while his line was cut and nothing of it was confirmed: our app says it once more when he is back
 queue(may, "trade") queue(wes, "trade") room = may.room().room
 W.offline = may W.cut(may) may.leaveRoom() W.offline = nil W.run(2.5)
@@ -251,7 +240,7 @@ a = wes.invite(id(may), "battle_single", { ruleset = "g3_single" }, P("emerald",
 assert(a.state == "accepted" and wes.seat() == 0 and may.seat() == 1 and not may.direct().queued)
 leaveAll()
 -- four for a multi battle
-for i, C in ipairs({ may, leaf, wes, tom }) do assert(not may.room()) queue(C, "battle_multi", { profile = P(i == 4 and "leafgreen" or version[C], "g3_multi") }) end
+for i, C in ipairs({ may, leaf, wes, tom }) do assert(not may.room()) queue(C, "battle_multi", { profile = P(i == 4 and "emerald" or version[C], "g3_multi") }) end
 assert(#may.room().players == 4 and tom.seat() == 3 and #tom.room().players == 4)
 leaveAll()
 
@@ -267,16 +256,16 @@ assert(#leaf.plaza().members == 2)
 R = W.start({ maxPlayers = 60 })
 W.run(3)
 for i = 1, 40 do
-  local C = W.player("P" .. i, P("ruby"))
-  C.joinPlaza("union", P("ruby"), A("ruby", "P" .. i), 40, { xgen = 1 }) W.run()
+  local C = W.player("P" .. i, P("emerald"))
+  C.joinPlaza("union", P("emerald"), A("emerald", "P" .. i), 40, { xgen = 1 }) W.run()
 end
 local count = {}
 for _, plaza in ipairs(R.plazas) do count[#count + 1] = plaza.count end
 assert(count[1] == 40 and count[2] == 2 and #W.clients[#W.clients].plaza().members == 2 and W.clients[#W.clients].plaza().instance == 2)
 local full = R.plazas[1].members[5]
 for _, C in ipairs(W.clients) do if C.you().id == full.id then C.leavePlaza("union") end end W.run()
-local newer = W.player("NEW", P("ruby")) newer.joinPlaza("union", P("ruby"), A("ruby", "NEW"), 40, { xgen = 1 }) W.run()
+local newer = W.player("NEW", P("emerald")) newer.joinPlaza("union", P("emerald"), A("emerald", "NEW"), 40, { xgen = 1 }) W.run()
 assert(newer.plaza().instance == 1 and newer.plaza().you == 5 and #newer.plaza().members == 40)
-newer.joinPlaza("union", P("ruby"), { name = "NEW", version = "red" }, 40, { xgen = 1 }) W.run()
+newer.joinPlaza("union", P("emerald"), { name = "NEW", version = "ruby" }, 40, { xgen = 1 }) W.run()
 assert(W.last(newer, "join_error").reason == "bad_avatar")
 W.finish("relay social")

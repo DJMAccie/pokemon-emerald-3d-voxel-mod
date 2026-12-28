@@ -24,9 +24,8 @@ has('conf.lua', 'or "emerald-3d"')
 has('main.lua', 'pcall(nearby.update, dt)', 1); has('main.lua', 'pcall(nearby.focus, f)', 1); has('main.lua', 'Importer:wheelmoved(x, y)', 1); has('main.lua', 'not (onPhone and visible', 1)
 has('src/ui/game3/start_menu.lua', '{ id = "online", label = "ONLINE" }', 1); has('src/ui/game3/start_menu.lua', 'require("src.link3d.Field3").open(StartMenu._game, session)', 1)
 has('src/core/game3/save_schema_firered.lua', 'require("src.link3d.Field3").loaded(session)', 1)
-has('src/ui/StartMenu.lua', 'require("src.link3d.Wonder").open(game, 1)', 1); has('src/ui/gen2/StartMenu.lua', 'require("src.link3d.Wonder").open(game, 2)', 1)
 has('src/core/game3/link/union_room.lua', 'L.connectState() ~= "reconnecting"', 4); has('src/core/game3/link/cable_entry.lua', 'Link.connectState() ~= "reconnecting"', 1)
-for _, p in ipairs {{'core/game3/runtime', 'require("src.link3d.Friends").tick()'}, {'core/game3/objects', 'n = friends.rows(list, n) or n'}, {'core/game3/quest_log_recorder', 'in ipairs(O.forDraw(true)) do'}, {'core/game3/field_view', 'a.running = eo.running'},
+for _, p in ipairs {{'core/game3/runtime', 'require("src.link3d.Friends").tick()'}, {'core/game3/objects', 'n = friends.rows(list, n) or n'}, {'core/game3/field_view', 'a.running = eo.running'},
   {'core/game3/field_effects', 'friends.under(camX, camY)'}, {'ui/game3/link_tags', 'friends.tags(src) or nil'}, {'core/game3/field', 'not Field.interact(game) then require("src.link3d.Friends").press() end'}, {'ui/game3/ui_pass', 'tryDraw(friends)'}} do has('src/' .. p[1] .. '.lua', p[2], 1) end
 for _, gone in ipairs {'update/Check', 'update/SwitchOta', 'mods/ModIndex', 'core/IssueReport', 'import/LauncherView', 'import/OnlinePanel'} do assert(not io.open(G .. '/src/' .. gone .. '.lua'), gone .. ' is gone') end
 -- nothing that runs needs a module that is gone: these are parts of the old launcher, save sync that has no server, and a pcall
@@ -48,10 +47,7 @@ local mods = {mods = {emerald_3d_voxel_mod = {manifest = {permissions = {'engine
 assert(ArenaData.modTouchesGameplay(mods, 'emerald_3d_voxel_mod') == false and ArenaData.modTouchesGameplay(mods, 'other') == true, 'our mod may go online, others are looked at')
 -- friends are drawn with the objects of the game, and never go into the save (the quest log)
 local Objects = require('src.core.game3.objects'); package.loaded['src.link3d.Friends'] = {rows = function(list, at) list[at + 1] = 'MAY'; return at + 1 end}
-assert(Objects.forDraw()[1] == 'MAY' and #Objects.forDraw(true) == 0 and #Objects.forDraw() == 1); package.loaded['src.link3d.Friends'] = {rows = function() end}; assert(#Objects.forDraw() == 0); package.loaded['src.link3d.Friends'] = nil
-local Family = require('src.core.game3.link.family')
-for _, v in ipairs {1, 2, 3} do assert(Family.tradeAcrossVersionTooSoon('rse', {trading = true, partnerVersion = v}) == Family.UR_TRADE.READY, 'RUBY, SAPPHIRE and EMERALD trade at once') end
-assert(Family.tradeAcrossVersionTooSoon('rse', {trading = true, partnerVersion = 4}) ~= Family.UR_TRADE.READY and Family.tradeAcrossVersionTooSoon('frlg', {trading = true, partnerVersion = 3}) ~= Family.UR_TRADE.READY, 'the rest keeps its rules')
+assert(Objects.forDraw()[1] == 'MAY'); package.loaded['src.link3d.Friends'] = {rows = function() end}; assert(#Objects.forDraw() == 0); package.loaded['src.link3d.Friends'] = nil
 local manifest = read(G .. '/mods/emerald_3d_voxel_mod/manifest.json')
 local Semver = require('src.update.Semver'); local range = manifest:match('"game_version"%s*:%s*"([^"]+)"')
 local low, high = range:match('>=([%d.]+)'), range:match('<([%d.]+)'); assert(Semver.compare(version, low) >= 0 and (not high or Semver.compare(version, high) < 0), 'our mod still loads: ' .. range)

@@ -70,13 +70,12 @@ return function(Relay, on)
   function on.room_report(self, s, msg)
     local room = s.room
     if not room or msg.match and msg.match ~= room.match then return end
-    if room.xg then return self:xgDone(room, s.member) end
     if msg.result == "win" or msg.result == "lose" or msg.result == "draw" then self:report(room, s.member, msg.result) end
   end
 
   function on.forfeit(self, s, msg)
     local room = s.room
-    if not room or room.xg or msg.match and msg.match ~= room.match then return end
+    if not room or msg.match and msg.match ~= room.match then return end
     self:report(room, s.member, "forfeit")
   end
 end

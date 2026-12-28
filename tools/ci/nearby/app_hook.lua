@@ -9,7 +9,7 @@ do
   love.update = function(dt)
     local I, t = Importer, love.timer.getTime()
     if step == 0 and t - began > .5 then
-      step = 1; I.have.emerald = true
+      step = 1; I.ready = true
       I:press("online"); I:press("name"); for _ = 1, 16 do I:press("del") end
       for c in os.getenv("E3D_WHO"):gmatch(".") do I:press("key:" .. c) end
       I:press("ok")

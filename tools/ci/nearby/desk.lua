@@ -21,7 +21,7 @@ local function install(version)
   fs.getInfo = function(p, ...) local b = NM.bytes(version, p); return b and {type = 'file', size = #b} or finfo(p, ...) end
   local data = Kit.sdk.gen3Data()
   local gp, moves, items, national = data.gen3Pokemon, data.gen3Moves._rom, data.gen3Items._byId, {[4] = 4, [5] = 5, [16] = 16, [29] = 29, [151] = 151}
-  local X = require('tests.engine._xgen_fixture').raw('emerald')                  -- BULBASAUR and PIKACHU, for a trade with the old games
+  local X = require('tests.engine._xgen_fixture').raw('emerald')                  -- BULBASAUR and PIKACHU
   for _, id in ipairs {1, 25} do gp._names[id], gp._stats[id], gp._types[id], gp._abilities[id], gp._speciesMeta[id], national[id] = X.names[id], X.stats[id], X.types[id], X.abilities[id], X.meta[id], id end
   for id, move in pairs(X.battleMoves.moves) do if not moves[id] then moves[id], gp._moveNames[id] = move, X.moveNames[id] end end
   items[200] = {name = 'LEFTOVERS', pocket = 'ITEMS', price = 100}
@@ -59,7 +59,7 @@ local function run(session, data)
   return game
 end
 
--- A game with a save file. E3D_FLAGS = no: a player who is not Champion yet.
+-- A game with a save file. E3D_FLAGS = no: a player without the National Dex.
 function M.game(P)
   local data, version, path = install(P.mine), P.mine, require('src.core.SaveData').saveFilename()
   local Schema, SaveData, Family = require('src.core.game3.save_schema_firered'), require('src.core.SaveData'), require('src.core.game3.link.family')

@@ -1,5 +1,5 @@
 -- One player of tools/ci/nearby_e2e.sh. The online client, src/nearby, src/relay and the battle and trade code are those of the assembled app; the ROM data, the walking and the screen are made up. No ROM. GPL-3.0.
--- luajit peer.lua <app folder> <first port> <own folder> <first|second> <battle|trade|desk_battle|desk_trade|settle> <game> <game of the other>, started in gen1recomp/
+-- luajit peer.lua <app folder> <first port> <own folder> <first|second> <desk_battle|desk_battles|desk_trade|board_trade|settle> <game> <game of the other>, started in gen1recomp/
 -- E3D_KILL = when the first player (he hosts) is killed: battle = in the fight, confirm = one of the two has agreed to the trade, book = the trade is only in the book of the host, one = only the host has heard of it
 -- E3D_CUT = after this many messages of the second player his connection is cut once
 local app, port, dir, first, play, mine, theirs = arg[1], tonumber(arg[2]), arg[3], arg[4] == 'first', arg[5], arg[6], arg[7]
@@ -52,7 +52,7 @@ function P.link() return Client.state() == 'online' end
 P.now = socket.gettime
 
 local good, trace = xpcall(function()
-  local kit = require((play:find('desk') or play:find('board')) and 'desk' or play == 'settle' and require('src.core.GameVersion').generation(mine) == 3 and os.getenv('E3D_DESK') and 'desk' or 'union')
+  local kit = require('desk')
   Nearby.go(); P.wait('meeting', function() local s = Nearby.state(); return P.link() and (play == 'settle' or s.hosting == first) and s end)
   P.say('meets', 'yes')
   local began = P.now(); kit[play](P); P.say('seconds', ('%.1f'):format(P.now() - began))

@@ -7,14 +7,14 @@ math.randomseed(math.floor(socket.gettime() * 1000) % 2147483647)
 local base = 20000 + math.random(0, 1500) * 16
 local ID = '00112233445566aa'
 local function card(t)
-  local c = {id = ID, name = 'LEAF', game = 'firered', gen = 3, port = base, players = 1, max = 32, kind = 'phone', v = '0.4.20', app = '0.3.2', rules = 1}
+  local c = {id = ID, name = 'LEAF', game = 'emerald', gen = 3, port = base, players = 1, max = 32, kind = 'phone', v = '0.4.20', app = '0.3.2', rules = 1}
   for k, v in pairs(t or {}) do c[k] = v end
   return c
 end
 
 local read = Beacon.read                                         -- what the network may send
 local h = read('E3D1!' .. Json.encode(card()), '192.168.1.9', base)
-assert(h.id == ID and h.name == 'LEAF' and h.game == 'firered' and h.gen == 3 and h.ip == '192.168.1.9' and h.port == base and h.kind == 'phone' and h.door == false)
+assert(h.id == ID and h.name == 'LEAF' and h.game == 'emerald' and h.gen == 3 and h.ip == '192.168.1.9' and h.port == base and h.kind == 'phone' and h.door == false)
 assert(read('E3D1!' .. Json.encode(card {ip = '8.8.8.8', seen = 9e9, missed = -9}), '192.168.1.9', base).ip == '192.168.1.9')
 for _, bad in ipairs {{id = 'x'}, {id = ID .. 'a'}, {id = 7}, {id = {}}, {port = base + 1}, {port = tostring(base)}, {name = {}}, {name = 5}, {players = -1}, {players = 100}, {players = 1.5},
   {players = '1'}, {max = 0}, {max = 1e9}, {v = {}}, {v = ''}, {v = '0.4.20 or 1'}, {v = ('1'):rep(25)}, {rules = 'a'}, {rules = 0}} do

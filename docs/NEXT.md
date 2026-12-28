@@ -9,9 +9,8 @@ Built on 28 December (`app/src/launcher/Keep.lua`). To try on real phones: swipe
 | Part | What the player gets | Start of the copy |
 |---|---|---|
 | WORLD | Random Wonder Trade with real players, live play with the whole world, a friend far away with 6 letters. Everything built and tested here, but CLOSED: `World.DOORS` is empty until the owner has a Cloudflare account. While it is empty no row, text or button about it is shown, nothing connects, and Wonder Trade is the local one. One address in one line opens it. | newcopy2 |
-| GB | Red, Blue, Yellow, Gold, Silver, Crystal: START > ONLINE, and friends that walk in the overworld with name and following Pokemon where the game has a picture for it. Press A: TRADE / BATTLE. Red/Blue/Yellow see each other, Gold/Silver/Crystal see each other (only on maps of the same id and size). | newcopy2 |
-| ROOMS | Union Room, Trade Center and Colosseum in 3D (Emerald) with names, icons and the trainers of generation 1 and 2; signs above the head (heart, ?, !, music note) that friends see, in the overworld and in the Union Room. | newcopy2 |
-| SAVFILE | Your own cartridge save (.sav) in, and any save out again, on computers and phones, for all 11 games. | newcopy |
+| ROOMS | Union Room, Trade Center and Colosseum in 3D (Emerald) with names; signs above the head (heart, ?, !, music note) that friends see, in the overworld and in the Union Room. | newcopy2 |
+| SAVFILE | Your own cartridge save (.sav) in, and any save out again, on computers and phones. | newcopy |
 
 Never two systems for one job (R-46). Nothing that works for a player now may stop working. Old saves and settings stay good.
 

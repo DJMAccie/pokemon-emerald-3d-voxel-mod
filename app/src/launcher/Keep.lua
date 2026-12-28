@@ -11,13 +11,8 @@ local function whole(text) return text ~= nil and text:sub(-8):find("}%s*$") ~= 
 local function read(fs, name) return fs.getInfo(name) and fs.read(name) or nil end
 local function savedAt(text) return tonumber(text:match("\n +savedAt = (%d+)")) end
 
--- Name and number of the trainer, without reading the whole file: a save of generation 3 is 1 MB.
-local function trainer(text)
-  local name, id = text:match('\n  name = "([^"\n]*)"'), text:match("\n  trainerId = (%d+)")
-  local player = not name and text:match("\n  player = (%b{})")
-  if player then name, id = player:match('\n    name = "([^"\n]*)"'), player:match("\n    id = (%d+)") end
-  return name or "?", id
-end
+-- Name and number of the trainer, without reading the whole file: a save is 1 MB.
+local function trainer(text) return text:match('\n  name = "([^"\n]*)"') or "?", text:match("\n  trainerId = (%d+)") end
 
 local function place(main)
   return "saves/" .. (main:match("^saves/([^/]+)/") or GameVersion.get()) .. "/back", main:match("(slot%d+)%.lua$") or "slot1"
@@ -61,8 +56,7 @@ function Keep.before(fs, main, old, new, always)
   local ok, kept = pcall(function()
     local id = type(new.meta) == "table" and new.meta.playthroughId
     local name, number = trainer(old)
-    local p = type(new.player) == "table" and new.player or { name = new.name, id = new.trainerId }
-    local same = type(id) == "string" and id ~= "" and old:find(id, 1, true) or name == p.name and number == tostring(p.id)
+    local same = type(id) == "string" and id ~= "" and old:find(id, 1, true) or name == new.name and number == tostring(new.trainerId)
     local at = savedAt(old)
     if always or not same or at and os.date("%Y%j", at) ~= os.date("%Y%j") then return copy(fs, main, old, not same) end
     return true
@@ -76,15 +70,9 @@ local function journal(fs, version)
   return path and fs.getInfo(path) ~= nil
 end
 
--- Does somebody really play, and is this a moment at which the game itself may save? In the games of generation 1 and 2 the engine also says
--- yes at the title screen. Not with others in a room or with a trade that is not finished: that belongs to two players.
+-- Does somebody really play, and is this a moment at which the game itself may save? Not with others in a room or with a trade that is not finished: that belongs to two players.
 local function plays(game, version, fs)
   if type(game) ~= "table" or not game.quickSaveAllowed or SaveData.getCart() then return false end
-  local gen = GameVersion.generation(version)
-  if gen == 1 then
-    local states = game.stack and game.stack.states
-    if not (game.overworld and game.overworld.player and states and states[#states] == game.overworld) then return false end
-  elseif gen == 2 and not (game.world and game.world.map and game.world.player) then return false end
   local client, link = package.loaded["src.online.Client"], package.loaded["src.core.game3.link"]
   if client and client.roomSession and client.roomSession() then return false end
   link = type(link) == "table" and link.link
@@ -113,7 +101,7 @@ function Keep.leave(game)
   end })
   local real = SaveData.portableFs
   SaveData.portableFs = function() return ours end
-  local ok, done = pcall(game.saveGame or game.writeSave, game)
+  local ok, done = pcall(game.saveGame, game)
   SaveData.portableFs = real
   local text = ok and done ~= false and read(fs, left)
   if not text then fs.remove(left); fs.remove(left .. ".tmp"); return false end

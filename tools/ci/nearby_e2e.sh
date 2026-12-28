@@ -1,5 +1,5 @@
 #!/bin/bash
-# tools/ci/nearby_e2e.sh [one] : two players, each in an own process, find each other with src/nearby of the assembled app and then really fight and trade, in and between the three generations.
+# tools/ci/nearby_e2e.sh [one] : two players, each in an own process, find each other with src/nearby of the assembled app and then really fight and trade.
 # The host is also killed: in the middle of a fight, and in the middle of a trade; then nobody may lose a Pokemon and nobody may have it twice. "one" = only the tests with this text in their name.
 # Needs luajit, luasocket, git, perl, rsync and the engine in gen1recomp/. No ROM. Everything stays on this computer. E3D_LOVE = LÖVE: also starts the real app two and three times (needs xvfb). E3D_KEEP = folder to keep.
 set -u
@@ -44,25 +44,16 @@ one() {
 }
 try() { [[ "$1" == *"$ONLY"* ]] || return 0; port=$((port + 16)); jobs=$((jobs + 1)); one "$@" & if [ $((jobs % 6)) = 0 ]; then wait; fi; }
 
-for g in "red red" "blue yellow" "gold gold" "silver crystal" "emerald emerald" "ruby firered" "red gold" "red emerald" "yellow firered" "crystal emerald" "leafgreen gold"; do set -- $g; try "battle-$1-$2" fight battle "$1" "$2"; done
-for g in "emerald emerald" "emerald firered" "ruby emerald" "sapphire ruby" "firered leafgreen"; do set -- $g; try "desk-battle-$1-$2" fight desk_battle "$1" "$2"; done
-for g in "red red" "blue yellow" "gold silver" "red gold" "crystal yellow" "red emerald" "emerald red" "gold emerald" "ruby silver" "leafgreen yellow"; do set -- $g; try "trade-$1-$2" traded trade "$1" "$2"; done
-for g in "emerald emerald" "emerald firered" "leafgreen emerald" "ruby emerald" "sapphire ruby" "firered leafgreen"; do set -- $g; try "desk-trade-$1-$2" traded desk_trade "$1" "$2"; done
-for g in "emerald emerald" "ruby firered" "emerald sapphire" "leafgreen emerald"; do set -- $g; try "board-trade-$1-$2" traded board_trade "$1" "$2"; done
-for g in "emerald ruby" "firered emerald"; do set -- $g; try "desk-two-battles-$1-$2" fight desk_battles "$1" "$2"; done      # after each other at one table, one of the two is slow
-try "desk-trade-not-champion" kept desk_trade emerald firered E3D_FLAGS=no
+try desk-battle fight desk_battle emerald emerald; try desk-trade traded desk_trade emerald emerald; try board-trade traded board_trade emerald emerald; try desk-two-battles fight desk_battles emerald emerald      # two after each other at one table, one of the two is slow
+try "desk-trade-no-national-dex" kept desk_trade emerald emerald E3D_FLAGS=no      # BULBASAUR is not from Hoenn
 for n in 1 4 9 16 30 50; do
-  for g in "red red" "gold gold" "gold emerald"; do set -- $g; try "battle-cut-$n-$1-$2" fight battle "$1" "$2" E3D_CUT=$n; done
-  try "desk-battle-cut-$n" fight desk_battle emerald firered E3D_CUT=$n
+  try "desk-battle-cut-$n" fight desk_battle emerald emerald E3D_CUT=$n
 done
-for n in 2 4 6 7 8 9 10; do try "trade-cut-$n-red-gold" traded trade red gold E3D_CUT=$n; done
 for n in 1 4 7 9 10 11 12 13 14 15; do try "desk-trade-cut-$n" traded desk_trade emerald emerald E3D_CUT=$n; done
-for n in 2 4 6 7 8 9 10; do try "board-trade-cut-$n" traded board_trade ruby firered E3D_CUT=$n; done
-for g in "red red" "gold gold" "red emerald" "emerald emerald"; do set -- $g; try "battle-host-killed-$1-$2" ends battle "$1" "$2" E3D_KILL=battle; done
-try "desk-battle-host-killed" ends desk_battle emerald firered E3D_KILL=battle
+for n in 2 4 6 7 8 9 10; do try "board-trade-cut-$n" traded board_trade emerald emerald E3D_CUT=$n; done
+try "desk-battle-host-killed" ends desk_battle emerald emerald E3D_KILL=battle
 for k in confirm:kept book:traded one:traded; do
-  try "trade-host-killed-${k%:*}-red-gold" "${k#*:}" trade red gold E3D_KILL=${k%:*}; try "trade-host-killed-${k%:*}-emerald-red" "${k#*:}" trade emerald red E3D_KILL=${k%:*}
-  try "desk-trade-host-killed-${k%:*}" "${k#*:}" desk_trade emerald emerald E3D_KILL=${k%:*} E3D_DESK=1; try "board-trade-host-killed-${k%:*}" "${k#*:}" board_trade emerald ruby E3D_KILL=${k%:*} E3D_DESK=1
+  try "desk-trade-host-killed-${k%:*}" "${k#*:}" desk_trade emerald emerald E3D_KILL=${k%:*}; try "board-trade-host-killed-${k%:*}" "${k#*:}" board_trade emerald emerald E3D_KILL=${k%:*}
 done
 wait
 

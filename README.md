@@ -33,8 +33,6 @@ Project page: <https://petyabouianov.com/emerald-voxel> · Code: <https://github
 - **3D battles.** Pokémon #1-251 use Pokémon Stadium 2 models and #252-386 use Pokémon Colosseum models,
   both made from your own game files.
 - **Trade and battle with people near you** (new, see below). On the same Wi-Fi or hotspot, between computers and phones.
-- **Ten more games in the same app.** Red, Blue, Yellow, Gold, Silver, Crystal, Ruby, Sapphire, FireRed and LeafGreen
-  play in their own 2D. Only Emerald is in 3D.
 
 ## Install
 
@@ -71,22 +69,21 @@ This is an independent fan project, not affiliated with Nintendo, Game Freak or 
 There is no server to run and no account. The app of one of the players is the meeting place, and another one takes over when that player stops.
 
 1. Get on the same Wi-Fi, or let one phone make a hotspot. Everybody opens the same version of the app.
-2. Press **Online** in the launcher, or START > ONLINE in Ruby, Sapphire, Emerald, FireRed and LeafGreen. The apps find each other in a few seconds.
-3. Choose TRADE, BATTLE or UNION ROOM in that menu. In Red to Crystal you walk to the Union Room, upstairs in a Pokémon Center.
+2. Press **Online** in the launcher, or START > ONLINE in the game. The apps find each other in a few seconds.
+3. Choose TRADE, BATTLE or UNION ROOM in that menu.
 
 A friend who is somewhere else can join with a code, when your router lets the app open a door. Not every router does.
 
 **Friends in your world.** Is a friend online and on your map or the one next to it, then you see them walk there, with their name and their Pokémon behind them. Stand next to them and
-press A to trade or battle. Emerald, Ruby and Sapphire see each other, and so do FireRed and LeafGreen. Online stays on until you choose *Go offline* in the launcher.
+press A to trade or battle. Online stays on until you choose *Go offline* in the launcher.
 
-**Never lose your adventure.** Does your phone close the app, or do you close the window without a SAVE, then the launcher offers *Go on where you stopped*. And *Games > Saves* has the last
+**Never lose your adventure.** Does your phone close the app, or do you close the window without a SAVE, then the launcher offers *Go on where you stopped*. And *Saves* has the last
 save of each earlier day, 5 in all, also the one of a brother or sister who started a NEW GAME over it.
 
 **Wonder Trade** works alone, without a connection: give a Pokémon away and get a random one of about the same level back. For now the game makes that one itself; it does not
-come from another player. START > ONLINE > WONDER TRADE in Ruby, Sapphire, Emerald, FireRed and LeafGreen, START > WONDER in Red to Crystal. The game is saved at once and there is no way back.
+come from another player. START > ONLINE > WONDER TRADE. The game is saved at once and there is no way back.
 
-The rules of the games stay: a trade needs at least two Pokémon in your party. Emerald trades with FireRed and LeafGreen only when both players are far enough in the game.
-A trade between generations (Red with Emerald) needs a game of the other generation in both apps. A battle does not.
+Everybody plays Emerald in this app: it does not connect to other games, emulators or real cartridges. A trade needs at least two Pokémon in your party.
 When the player whose app is the meeting place closes it, a battle that is going on stops. A trade is finished or undone afterwards, never half.
 
 This works in our tests with made-up game data, on one computer. It has **not** been tried on real phones, on a real Wi-Fi network or with real ROMs yet.

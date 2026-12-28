@@ -1,4 +1,4 @@
--- WONDER TRADE without a connection, in the games of all three generations: give a POKéMON away and get a random one back. GPL-3.0
+-- WONDER TRADE without a connection: give a POKéMON away and get a random one back. GPL-3.0
 -- The swap is one place in the party and one save file, written by the engine's own safe save: after a crash either everything happened or nothing.
 local Strings = require("src.core.Strings")
 local Model = require("src.online.union.TradePrepModel")
@@ -15,12 +15,10 @@ local SHOWN = 40 -- frames that a text without a button stays
 
 local function random(n) return love.math.random(n) - 1 end
 
--- Ruby, Sapphire, Emerald, FireRed and LeafGreen know only the POKéMON of their own region until the player has the National Dex
+-- Emerald knows only the POKéMON of Hoenn until the player has the National Dex
 local function region(adapter)
-  if adapter.gen < 3 then return nil end
   local Family, Dex = require("src.core.game3.link.family"), require("src.core.game3.dex")
   if Family.nationalDex(adapter:save(), adapter.version) then return nil end
-  if Family.of(adapter.version) == "frlg" then return function(sp) return sp.national <= 151 end end
   return function(sp) return Dex.inRegional(sp.localKey, adapter.version) end
 end
 
@@ -42,7 +40,7 @@ local function inOpenTrade(adapter, rec)
   local id = Txn.identityOf(adapter.gen, rec)
   local function mine(e, other) return other == id and os.time() - (tonumber(e.at) or 0) < Txn.JOURNAL_TTL end
   for _, e in ipairs(Txn.readJournal(adapter.version)) do if mine(e, e.out and e.out.identity) then return true end end
-  for _, e in ipairs(adapter.gen == 3 and require("src.core.game3.link.trade").pendingTrades() or {}) do if mine(e, Txn.identityOf(3, e.sent)) then return true end end
+  for _, e in ipairs(require("src.core.game3.link.trade").pendingTrades() or {}) do if mine(e, Txn.identityOf(3, e.sent)) then return true end end
 end
 
 local function nameOf(adapter, species)
@@ -61,10 +59,10 @@ local function hmMoves(data, rec)
   return out
 end
 
--- a map with a PC, or one floor above it. INDIGO_PLATEAU_LOBBY is the POKéMON CENTER of the LEAGUE in RED, BLUE and YELLOW
+-- a map with a PC, or one floor above it
 local function isCenter(map)
   map = tostring(map)
-  return map:find("POKECENTER") or map:find("POKEMON_CENTER") or map == "INDIGO_PLATEAU_LOBBY"
+  return map:find("POKECENTER") or map:find("POKEMON_CENTER")
 end
 
 -- why this one can't be given away on this map (nil = it can), its name and an HM move that it knows
@@ -74,7 +72,7 @@ function Wonder.look(adapter, index, map)
   if mon.isEgg or mon.egg then return Strings("An EGG can't be traded here.") end
   local rec, others, team = adapter:pack(mon), false, {}
   local name = mon.nickname or nameOf(adapter, rec.species)
-  local lock, item = adapter:lockOf({ where = "party", index = index }, mon), adapter.gen > 1 and rec.item or 0
+  local lock, item = adapter:lockOf({ where = "party", index = index }, mon), rec.item or 0
   local row = data and data.items.byLocal[item]
   if lock == "mail" or row and row.mail then return Strings("%s is holding MAIL. Please take it first.", name) end
   if item ~= 0 then return Strings("%s is holding %s.\fIt would be gone too. Please take it first.", name, row and row.name or Strings("an item")) end
@@ -116,7 +114,6 @@ end
 
 -- `new` takes the place of the old one, with the engine's own steps: Pokedex, friendship and an evolution that needs a trade
 local function put(adapter, index, new)
-  if adapter.gen < 3 then return adapter:put({ where = "party", index = index }, new) end
   local save, Evolution = adapter:save(), require("src.core.game3.evolution") -- not adapter:put: that writes in the story of FIRERED that another player was there
   if not require("src.core.game3.scripting.natives_trade").tradeMons(save, index - 1, new) then return false end
   local into = Evolution.tradeTarget(new, save)
@@ -145,7 +142,7 @@ end
 
 local told = setmetatable({}, { __mode = "k" })
 
--- One visit, inside a coroutine. ui is the screen of this generation: say(text, alone) alone = goes on without a button, sure(text) = YES or NO,
+-- One visit, inside a coroutine. ui is the screen: say(text, alone) alone = goes on without a button, sure(text) = YES or NO,
 -- choose() = a number in the party or nil, no() = why not now, map() = the name of this map, play(trade) = the animation
 function Wonder.talk(ui, adapter)
   local save = adapter:save()
@@ -162,7 +159,7 @@ function Wonder.talk(ui, adapter)
       ui.say(Strings("Trading...\nB BUTTON: SKIP"), true)
       local trade, why = nil, "busy"
       if adapter:save() == save and not ui.no() then trade, why = Wonder.swap(adapter, index) end
-      if not trade then return ui.say(Strings(WHY[why]) .. (why == "save" and adapter.gen == 3 and Strings(TOUR) or "")) end
+      if not trade then return ui.say(Strings(WHY[why]) .. (why == "save" and Strings(TOUR) or "")) end
       ui.play(trade)
       ui.say(Strings("You got %s!", trade.name))
       if trade.evolved then ui.say(Strings("%s evolved into %s!", trade.name, trade.evolved)) end
@@ -171,8 +168,8 @@ function Wonder.talk(ui, adapter)
   end
 end
 
--- ---- RUBY, SAPPHIRE, EMERALD, FIRERED, LEAFGREEN: a row of START > ONLINE, inside its coroutine (see Field3.lua, which owns say, wait and refuse)
-function Wonder.gen3(session, say, wait, refuse)
+-- ---- a row of START > ONLINE, inside its coroutine (see Field3.lua, which owns say, wait and refuse)
+function Wonder.open(session, say, wait, refuse)
   local L, M, ui = require("src.core.game3.link"), require("src.ui.game3.message"), {}
   local function stay(text) M.show(text, { stay = true }); wait(function() return M.isWaiting() or not M.isOpen() end) end
   function ui.say(text, alone)
@@ -210,95 +207,6 @@ function Wonder.gen3(session, say, wait, refuse)
     if not done then Scene.cancel() end
   end
   return Wonder.talk(ui, Txn.newAdapter(L.game(), session.version))
-end
-
--- ---- the games of the GAME BOY: a row in the START menu. Every box there calls back when it closes, and the coroutine goes on
-local function step(co)
-  local ok, err = coroutine.resume(co)
-  if not ok then print("[wonder] " .. tostring(err)) end
-end
-
-local function await(start)
-  local co, back, value = coroutine.running(), false, nil
-  start(function(v)
-    if back then return end
-    back, value = true, v
-    if coroutine.status(co) == "suspended" then step(co) end
-  end)
-  while not back do coroutine.yield() end
-  return value
-end
-
--- 18 letters on a line; the first two lines at once, the others one by one after A
-local function lines(text)
-  local pages = {}
-  for page in (text .. "\f"):gmatch("(.-)\f") do
-    local out = {}
-    for part in page:gmatch("[^\n]+") do
-      local line
-      for word in part:gmatch("%S+") do
-        local more = line and line .. " " .. word or word
-        if line and #more:gsub("[\128-\191]", "") > 18 then out[#out + 1], line = line, word else line = more end
-      end
-      out[#out + 1] = line
-    end
-    pages[#pages + 1] = table.concat(out, "\v"):gsub("\v", "\n", 1)
-  end
-  return table.concat(pages, "\f")
-end
-
--- game = the engine's Game or Game2, gen = 1 or 2
-function Wonder.open(game, gen)
-  local Screens, TextBox = require("src.ui.Screens"), require("src.render.TextBox")
-  local world, ui = gen == 1 and game.overworld or game.world, {}
-  local function push(text, done, opts) game.stack:push(TextBox.new(game, lines(text), done, opts)) end
-  function ui.say(text, alone) await(function(go) push(text, go, alone and { auto = { delay = SHOWN } } or nil) end) end
-  function ui.sure(text) return await(function(go) push(text, nil, { defaultNo = true, choice = go }) end) end
-  function ui.no()
-    local water = gen == 1 and world.player.surfing or gen == 2 and require("src.world.gen2.FieldMoves").isSurfing(world.playerState)
-    if water then return Strings("You can't do that on the water.") end
-    if game.linkSession or game.linkNet or world.map and world.map.id == "UNION_ROOM" or not game:quickSaveAllowed() then return Strings("You can't do that now.") end
-  end
-  function ui.map() return world.map and world.map.id end
-  function ui.choose()
-    return await(function(go)
-      if gen == 1 then
-        Screens.push(game, "PartyMenu", { pickOnly = true, onCancel = function() go() end, onSwitch = function(mon)
-          for i, m in ipairs(game.save.party) do if m == mon then return go(i) end end
-          go()
-        end })
-      else
-        local function pop(index) game.stack:pop(); go(index) end
-        Screens.push(game, "Gen2PartyMenu", { party = game.save.party, prompt = "choose", onChoose = function(index) pop(index) end, onCancel = function() pop() end })
-      end
-    end)
-  end
-  function ui.play(t)
-    await(function(go)
-      local mine, new, screen, opts = t.sent, t.received, nil, nil
-      if gen == 1 then
-        screen, opts = "TradeAnim", { sent = mine, received = new, enemyName = t.trainer, playerOt = mine.ot, playerOtId = mine.otId, enemyOtId = new.otId, onDone = go }
-      else
-        if not (game.data.gen2Trade and world.eventTables and world.eventTables.tradeTexts) then return go() end
-        screen, opts = "Gen2TradeAnim", { row = { get = new.species, otName = t.trainer, otId = new.otId }, given = mine, received = new, save = game.save,
-          eventTables = world.eventTables, onDone = function() game.stack:pop(); go() end }
-      end
-      local ok, anim = pcall(Screens.push, game, screen, opts)
-      if not ok then return go() end -- no picture: the texts that follow say it all
-      local update = anim.update
-      function anim:update(dt) -- B skips the rest
-        if not game.input:wasPressed("b") then return update(self, dt) end
-        if gen == 2 then return self:finish() end
-        self.seq = #self.seqList
-        self:advance()
-      end
-    end)
-  end
-  step(coroutine.create(function()
-    local no = ui.no()
-    if no then return ui.say(no) end
-    Wonder.talk(ui, Txn.newAdapter(game, game.save.version or require("src.core.GameVersion").get()))
-  end))
 end
 
 return Wonder

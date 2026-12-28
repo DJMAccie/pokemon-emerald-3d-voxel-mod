@@ -57,7 +57,7 @@ else
     start = function() if net.refuse then return false, net.refuse end; client._state = 'connecting'; net.left = net.found; return true end})
 end
 
--- without a ROM there are no texts; those of RUBY and SAPPHIRE come from Field3 itself and are tried with the real module
+-- without a ROM there are no texts
 local RomText = require('src.core.game3.rom_text')
 local TextIR = require('src.core.game3.scripting.text_ir')
 local keys = setmetatable({}, {__index = function(_, k) return TextIR.fromAscii('<' .. k .. '>') end})
@@ -169,7 +169,7 @@ if PEER then
   local name, row, room = arg[4], tonumber(arg[6]), arg[6] == '2' and 'COLOSSEUM' or 'TRADE_CENTER'
   Link.sendTrainerCard, vm.ctx.activeMoves = function() return true end, {}
   new('emerald', 'EM_ROUTE101'); session.name = name; run(tonumber(arg[5]))
-  if row then open(); pick(row); if row == 1 then read('UNION ROOM') end; save(); mode('auto') else meet(name, arg[6], tonumber(arg[7])) end
+  if row then open(); pick(row); save(); mode('auto') else meet(name, arg[6], tonumber(arg[7])) end
   if arg[6] ~= 'look' and arg[6] ~= 'stay' then
     local home = player.cellX
     untilTrue('the room', function() return space.mapId:find(room) end); vm.running = row == 2; gone('in the room'); vm.running = false
@@ -184,10 +184,9 @@ if PEER then
   return
 end
 
--- 1. a trade from a route and back to the same cell, in three families of games
-for _, g in ipairs {{'emerald', 'EM_', 'EM_ROUTE101', 'EMERALD, RUBY and SAPPHIRE'}, {'firered', 'FR_', 'FR_ROUTE_4', 'FIRERED and LEAFGREEN here'}, {'ruby', 'RU_', 'RU_ROUTE101', 'RUBY, SAPPHIRE and EMERALD here'}} do
+-- 1. a trade from a route and back to the same cell
+for _, g in ipairs {{'emerald', 'EM_', 'EM_ROUTE101'}} do
   new(g[1], g[3]); open(); pick(1)
-  read(g[4])
   box('Looking for TRAINERS nearby')
   save(); assert(saves == 1, 'saved before the search')
   mode('auto')
@@ -240,7 +239,7 @@ new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('choose'); untilTru
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('pin'); untilTrue('the PIN', Pin.isOpen); frame('b'); run(30); if Direct.view == 'modes' then frame('b') end; menu(); frame('b'); nothing('B in the PIN')
 
 -- 5. no connection, and a connection that goes away
-new('emerald', 'EM_ROUTE101'); net.err = 'no network'; open(); pick(1); read('EMERALD'); read('no network'); menu(); frame('b'); nothing('no network')
+new('emerald', 'EM_ROUTE101'); net.err = 'no network'; open(); pick(1); read('no network'); menu(); frame('b'); nothing('no network')
 new('emerald', 'EM_ROUTE101'); net.refuse = 'mods'; open(); pick(2); read('Mods that change'); menu(); frame('b'); nothing('mods')
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('auto'); untilTrue('q', function() return client.last('queueDirect') end); client._state = 'error'; read('connection was lost'); menu(); frame('b'); nothing('lost while waiting')
 new('emerald', 'EM_ROUTE101'); open(); pick(2); read('saved first'); client._state = 'offline'; net.found = 30
@@ -249,8 +248,6 @@ untilTrue('the save screen', SaveMenu.isOpen); for _ = 1, 400 do if not SaveMenu
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('auto'); untilTrue('q', function() return client.last('queueDirect') end)
 client._state = 'reconnecting'; run(600); assert(Direct.isOpen() and Field3.busy, 'the host changed while we wait: go on'); client._state = 'online'; run(60); match('battle'); untilTrue('the battle room', function() return space.mapId == 'EM_BATTLE_COLOSSEUM_2P' end); vm.running = true; gone('after a new host')
 new('emerald', 'EM_ROUTE101'); open(); pick(2); save(); mode('auto'); untilTrue('q', function() return client.last('queueDirect') end); client._state = 'reconnecting'; run(60); frame('b'); menu(); frame('b'); nothing('B while there is no host')
-new('ruby', 'RU_ROUTE101'); open(); pick(1); read('in the UNION ROOM'); save(); mode('auto'); untilTrue('q', function() return client.last('queueDirect') end); match('trade', 'firered'); read('in the UNION ROOM only'); menu(); assert(client.last('leaveRoom')); frame('b'); nothing('RUBY with FIRERED')
-new('ruby', 'RU_ROUTE101'); open(); pick(1); read('in the UNION ROOM'); save(); mode('auto'); untilTrue('q', function() return client.last('queueDirect') end); match('trade', 'emerald'); untilTrue('RUBY with EMERALD', function() return space.mapId == 'RU_TRADE_CENTER' end); gone('RUBY with EMERALD')
 
 -- 6. places and states
 new('emerald', 'EM_ROUTE101')
@@ -278,24 +275,21 @@ new('emerald', 'EM_ROUTE101'); open(); open(); menu(); frame('b'); nothing('open
 
 -- 8. the app was closed in a link room: a loaded save starts outside of it
 local Schema = require('src.core.game3.save_schema_firered')
+require('src.core.game3.save_sections').newGame = function() end       -- words and contests of a new game, only in a ROM
 for _, id in ipairs {-1, 3} do
-  new('firered', 'FR_ROUTE_4')
-  local s = Schema.newGame({gender = 0})
-  s.map, s.x, s.y, s.dynamicWarp, s.vars[Link.VAR_CABLE_CLUB_STATE] = 'FR_TRADE_CENTER', 5, 8, {map = 'FR_ROUTE_4', warpId = id, x = 12, y = 7}, 5
+  new('emerald', 'EM_ROUTE101')
+  local s = Schema.newGame({gender = 0, runScript = function() end})
+  s.map, s.x, s.y, s.dynamicWarp, s.vars[Link.VAR_CABLE_CLUB_STATE] = 'EM_TRADE_CENTER', 5, 8, {map = 'EM_ROUTE101', warpId = id, x = 12, y = 7}, 5
   local c = Schema.fromSaveTable(Schema.toSaveTable(s))
-  assert(c.map == 'FR_ROUTE_4' and c.x == 12 and c.y == 7 and c.vars[Link.VAR_CABLE_CLUB_STATE] == (id == -1 and 0 or 5), 'only when he came in with START > ONLINE')
+  assert(c.map == 'EM_ROUTE101' and c.x == 12 and c.y == 7 and c.vars[Link.VAR_CABLE_CLUB_STATE] == (id == -1 and 0 or 5), 'only when he came in with START > ONLINE')
 end
-Field3.loaded({version = 'emerald'}); Field3.loaded({version = 'ruby', dynamicWarp = 'x'}); Field3.loaded({version = 'emerald', dynamicWarp = {warpId = -1}})
-
--- 9. RUBY and SAPPHIRE have no texts for the wireless desk, the others keep those of their ROM
-new('ruby', 'RU_ROUTE101'); open(); assert(RomText.plain('gText_UR_Exit') == 'EXIT' and RomText.overrides.gText_UR_Exit); menu(); frame('b'); nothing('ruby')
-new('firered', 'FR_ROUTE_4'); open(); assert(RomText.overrides.gText_UR_Exit == nil and RomText.plain('gText_UR_Exit') == '<gText_UR_Exit>'); menu(); frame('b'); nothing('firered')
+Field3.loaded({version = 'emerald'}); Field3.loaded({version = 'emerald', dynamicWarp = 'x'}); Field3.loaded({version = 'emerald', dynamicWarp = {warpId = -1}})
 
 -- 11. a friend beside us in the world: A, a question, yes or no (src/link3d/Meet.lua). The relay is not here: we read what is said to it and give its answers
 local Net = pretend('src.nearby.Nearby', {on = {}, said = {}}); function Net.say(m) if m then Net.said[#Net.said + 1] = m end; return true end
 local function hear(kind, t) t = t or {}; t.type = kind; t.id = t.id or 'may1'; Net.on[kind](t) end
 local function spoke(kind) for i = #Net.said, 1, -1 do if Net.said[i].type == kind then return Net.said[i] end end end
-local function beside(id, name) hear('e3d_here', {id = id, name = name, map = 'H_ROUTE101', w = 40, h = 30, x = 13, y = 7, face = 'left', go = 'walk', game = 'emerald', mon = 25}) end
+local function beside(id, name) hear('e3d_here', {id = id, name = name, map = 'EM_ROUTE101', w = 40, h = 30, x = 13, y = 7, face = 'left', go = 'walk', mon = 25}) end
 local function meets()                                                -- a new day: MAY stands beside us
   if Friends then hear('e3d_here'); run(5) end
   new('emerald', 'EM_ROUTE101'); session.party[1].personality = 1; friends(); beside('may1', 'MAY'); run(4000); Net.said = {}

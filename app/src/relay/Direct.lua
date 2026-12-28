@@ -2,7 +2,6 @@
 -- choose from a list, or wait in an own room, with or without a PIN. Rooms here are listed rooms with an activity. GPL-3.0.
 local Protocol2 = require("src.online.Protocol2")
 
-local HOME = { firered = 1, leafgreen = 1, emerald = 2, ruby = 2, sapphire = 2 }
 
 return function(Relay, on)
   local function seatsOf(activity, wanted)
@@ -10,11 +9,9 @@ return function(Relay, on)
     return math.min(wanted or 2, Protocol2.GROUP_CAPACITY[activity][2])
   end
 
-  -- Would these two games play? FireRed and Emerald only trade when both can link nationally; otherwise they walk out again.
+  -- Would these two play?
   local function fits(activity, a, b)
-    if Relay.differs(a.profile, b.profile, Protocol2.ACTIVITY_INTENT[activity]) then return false end
-    local x, y = a.avatar or {}, b.avatar or {}
-    return activity ~= "trade" or HOME[a.profile.version] == HOME[b.profile.version] or x.canLinkNationally == true and y.canLinkNationally == true
+    return not Relay.differs(a.profile, b.profile, Protocol2.ACTIVITY_INTENT[activity])
   end
 
   local function hosted(self, activity)                        -- the waiting rooms of this activity, oldest first

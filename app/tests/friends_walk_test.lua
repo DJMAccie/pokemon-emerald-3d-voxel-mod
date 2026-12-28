@@ -124,27 +124,19 @@ W.cut(leaf) W.run(500) assert(#leaf.F.list > 0) W.run(200) assert(#leaf.F.list =
 -- back at the title screen: gone for the others after a second
 may.on = false for _ = 1, 70 do W.use(may).nearby.frame() end may.on = true W.use(may) for _ = 1, 30 do W.frame(leaf) while may.out[1] do W.relay:line(may.conn, table.remove(may.out, 1).line) end end assert(not row(), "title screen") W.run(60) same("plays on")
 
--- ------- other games: RUBY and SAPPHIRE share the land with EMERALD, but only a map of the same size counts, and nobody stands in our walls
-local ruby, red = W.side("RUBY", "ruby", "RU_A", 9, 9), W.side("RED", "firered", "FR_A", 9, 9)
-W.run(60) assert(W.see(leaf).RUBY and W.see(ruby).MAY and W.see(ruby).LEAF and not W.see(leaf).RED and not W.see(red).MAY, "FIRERED is another land")
-leaf.wall = 9 assert(not W.see(leaf).RUBY and W.see(leaf).MAY) leaf.wall = nil
-W.move(ruby, "RU_HOUSE", 3, 3) W.move(leaf, "EM_HOUSE", 3, 3) W.run(60) assert(#leaf.F.list == 1 and not W.see(leaf).RUBY, "another size: not the same house")
-W.move(leaf, "EM_A", 21, 0) W.move(ruby, "RU_A", 9, 9)
-local green = W.side("GREEN", "leafgreen", "FR_A", 3, 3) W.run(60) assert(W.see(red).GREEN and W.see(green).RED.graphicsId == 0) W.move(red, "SEVII_X", 1, 1) W.move(green, "SEVII_X", 2, 2) W.run(60) assert(W.see(red).GREEN)
-
 -- ------- many friends: eight on the screen, the nearest ones
 for i = 1, 11 do W.side("P" .. i, "emerald", "EM_A", 21 + i, 2) end W.run(120)
-seen, n = W.see(leaf) assert(#leaf.F.list == 13 and n == 8, n .. " on the screen") assert(seen.P1 and seen.P7 and not seen.P11 and seen.MAY == nil or seen.MAY, "the nearest")
+seen, n = W.see(leaf) assert(#leaf.F.list == 12 and n == 8, n .. " on the screen") assert(seen.P1 and seen.P7 and not seen.P11 and seen.MAY == nil or seen.MAY, "the nearest")
 local far = W.sides[#W.sides] far.P.cellX, far.P.cellY = 21, 1 W.run(120) assert(W.see(leaf).P11, "he came nearer")
 
 -- ------- wrong lines never do harm
 local on = W.use(leaf).nearby.on
 local list = #leaf.F.list
-local good = { type = "e3d_here", id = "abcd", name = "EVE", map = "H_A", w = 40, h = 40, x = 5, y = 5, face = "up", go = "walk", game = "emerald" }
+local good = { type = "e3d_here", id = "abcd", name = "EVE", map = "H_A", w = 40, h = 40, x = 5, y = 5, face = "up", go = "walk" }
 local junk = { 0, -1, 1e308, .5, 0 / 0, "", "x", ("y"):rep(5000), "\0\255", "{PLAYER}\\n", true, false, {}, { {} } }
 for _ = 1, 20000 do
   local msg = {} for k, v in pairs(good) do msg[k] = v end
-  for _ = 1, math.random(1, 3) do local keys = { "id", "name", "map", "w", "h", "x", "y", "z", "face", "go", "n", "hop", "girl", "game", "mon", "form", "shiny", "busy" } msg[keys[math.random(#keys)]] = junk[math.random(#junk)] end
+  for _ = 1, math.random(1, 3) do local keys = { "id", "name", "map", "w", "h", "x", "y", "z", "face", "go", "n", "hop", "girl", "mon", "form", "shiny", "busy" } msg[keys[math.random(#keys)]] = junk[math.random(#junk)] end
   if math.random(4) == 1 then msg.id = "id" .. math.random(200) msg.name = "N" .. math.random(200) end
   W.use(leaf) on.e3d_here(msg) if math.random(20) == 1 then W.frame(leaf) W.see(leaf) end
 end

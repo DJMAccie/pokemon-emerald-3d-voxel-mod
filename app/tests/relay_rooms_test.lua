@@ -225,8 +225,8 @@ assert(not blue.room() and W.last(blue, "room_closed").reason == "idle")
 for _ = 1, 3 do W.run(1) end
 
 -- generation 3: starts when it is full, keeps its seed, two different games may play
-local em, fr = W.player("MAY", W.profile("emerald", "g3_single")), W.player("LEAF", W.profile("firered", "g3_single"))
-room = seatRoom(em, fr, W.profile("emerald", "g3_single"), W.profile("firered", "g3_single"))
+local em, fr = W.player("MAY", W.profile("emerald", "g3_single")), W.player("LEAF", W.profile("emerald", "g3_single"))
+room = seatRoom(em, fr, W.profile("emerald", "g3_single"), W.profile("emerald", "g3_single"))
 local seed = room.seed
 assert(room.stage == "battling" and seed and W.last(fr, "match_start").engine == 3 and not W.last(fr, "match_start").theirParty)
 local function battle()                                        -- both games send their setup: now they fight
@@ -248,16 +248,16 @@ fr.report("win") W.run()
 assert(#fr.room().players == 1, "he is done, so the row of the leaver goes: that walks him out of the Colosseum")
 fr.leaveRoom() W.run()
 -- nobody fights: a leave is only a leave
-room = seatRoom(em, fr, W.profile("emerald", "g3_single"), W.profile("firered", "g3_single"))
+room = seatRoom(em, fr, W.profile("emerald", "g3_single"), W.profile("emerald", "g3_single"))
 em.leaveRoom() W.run()
 assert(#fr.room().players == 1 and #W.take(fr) == 0 and room.stage == "battling")
 fr.leaveRoom() W.run()
 
 -- a battle for four: the partner of the leaver loses with him
-local four = { em, fr, W.player("BRENDAN", W.profile("ruby")), W.player("GOLDY", W.profile("sapphire")) }
+local four = { em, fr, W.player("BRENDAN", W.profile("emerald")), W.player("GOLDY", W.profile("emerald")) }
 local multi = W.profile("emerald", "g3_multi")
 em.createRoom({ intent = "battle", profile = multi }) W.run()
-for i = 2, 4 do four[i].joinRoom(em.room().room, "player", W.profile(({ "", "firered", "ruby", "sapphire" })[i], "g3_multi")) W.run() end
+for i = 2, 4 do four[i].joinRoom(em.room().room, "player", W.profile(({ "", "emerald", "emerald", "emerald" })[i], "g3_multi")) W.run() end
 room = R.rooms[em.room().room]
 assert(room.stage == "battling" and #room.members == 4 and four[4].seat() == 3)
 for _, C in ipairs(four) do W.send(C, { type = "game3_battle_setup", party = {} }) end W.run()

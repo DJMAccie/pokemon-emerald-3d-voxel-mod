@@ -1,28 +1,14 @@
--- START > ONLINE in the games of generation 3: from a town, route, house or POKéMON CENTER to a trade, a battle or the UNION ROOM, and back to the same cell. GPL-3.0
+-- START > ONLINE: from a town, route, house or POKéMON CENTER to a trade, a battle or the UNION ROOM, and back to the same cell. GPL-3.0
 local Strings = require("src.core.Strings")
 local Field3 = { LOCK = "online" }
 local yield = coroutine.yield
 local TRADE, SINGLE, DOUBLE = 3, 0, 1 -- the engine's Union.LINK_GROUP
 local ROWS = { { "TRADE", TRADE }, { "BATTLE", SINGLE }, { "DOUBLE BATTLE", DOUBLE }, { "UNION ROOM" }, { "WONDER TRADE" }, { "EXIT" } }
 
--- texts of the wireless desk: RUBY and SAPPHIRE have only the cable desk, so their ROM does not have them
-local RS_TEXTS = {
-  CableClub_Text_PleaseWaitBCancel = "Please wait.\nB BUTTON: CANCEL", gText_UR_Exit = "EXIT", gText_UR_Colon = ":", gText_UR_ID = "ID",
-  gText_UR_ChooseJoinCancel = "A: JOIN  B: CANCEL", gText_UR_AwaitingPlayersResponse = "Waiting for {STR_VAR_1}.",
-  gText_UR_TrainerAppearsBusy = "The other TRAINER is busy.", gText_UR_TradeOfferRejected = "The other TRAINER does not want to trade.",
-  ["gTexts_UR_PlayerDisconnected[2]"] = "The other TRAINER left.",
-}
-for i = 0, 1 do
-  RS_TEXTS["gTexts_UR_BattleDeclined[" .. i .. "]"] = "The other TRAINER does not want to battle."
-  RS_TEXTS["gTexts_UR_CantTransmitToTrainer[" .. i .. "]"] = "FIRERED and LEAFGREEN can trade with you in the UNION ROOM only."
-end
-for i = 0, 3 do RS_TEXTS["gTexts_UR_ChooseTrainer[" .. i .. "]"] = "Please choose a TRAINER." end
-
 local function link() return require("src.core.game3.link") end
 local function message() return require("src.ui.game3.message") end
 local function choice() return require("src.ui.game3.choice") end
 
-local function isRs() return require("src.core.game3.link.family").isRubySapphire(link().version()) end
 
 -- waits until fn() is true, at most `frames` long
 local function wait(fn, frames)
@@ -91,20 +77,6 @@ local function checkParty(session, group)
   local ok, why = L.battle().validateParty(session, group == DOUBLE and L.USING.DOUBLE_BATTLE or L.USING.SINGLE_BATTLE, { unionRoom = group == TRADE or not group })
   if not ok then return Strings(WHY[why] or "Your party can't go online.") end
   if two < 2 and (group == TRADE or not group) then return Strings("You need at least two POKéMON for that.") end
-end
-
--- the rules of the cartridges: said before, not after the search
-local function tradeRules(session)
-  if Field3.told == session then return end
-  Field3.told = session
-  local family = isRs() and "rs" or require("src.core.game3.link.family").of()
-  if family == "frlg" then
-    say(Strings("You can trade with FIRERED and LEAFGREEN here.\fWith EMERALD too, when your network machine on ONE ISLAND works and the other TRAINER is CHAMPION.\fWith all other games you trade in the UNION ROOM."))
-  elseif family == "rs" then
-    say(Strings("You can trade with RUBY, SAPPHIRE and EMERALD here.\fWith all other games you trade in the UNION ROOM."))
-  else
-    say(Strings("You can trade with EMERALD, RUBY and SAPPHIRE here.\fWith FIRERED and LEAFGREEN too, when you are CHAMPION and the network machine of the other TRAINER works.\fWith older games you trade in the UNION ROOM."))
-  end
 end
 
 local function connect()
@@ -188,13 +160,12 @@ local function talk(session)
   while true do
     local pick = ask(Strings("Play with TRAINERS nearby,\nor do a WONDER TRADE alone."), labels)
     if not pick or pick == #ROWS then return end
-    if ROWS[pick][1] == "WONDER TRADE" then return require("src.link3d.Wonder").gen3(session, say, wait, Field3.refuse) end -- needs no connection
+    if ROWS[pick][1] == "WONDER TRADE" then return require("src.link3d.Wonder").open(session, say, wait, Field3.refuse) end -- needs no connection
     local group = ROWS[pick][2]
     local bad = checkParty(session, group)
     if bad then
       say(bad)
     else
-      if group == TRADE then tradeRules(session) end
       if connect() then
         saved = saved or save(session)
         if saved and connect() then -- again: the host of the network may have changed in the meantime
@@ -240,8 +211,6 @@ function Field3.open(_, session, fn)
   local L, Field = link(), require("src.core.game3.field")
   session = L.session() or session
   hook(L)
-  local own = require("src.core.game3.rom_text").overrides
-  for key, text in pairs(RS_TEXTS) do own[key] = isRs() and require("src.core.game3.scripting.text_ir").fromAscii(Strings(text)) or nil end
   if not Field3.refuse(session) and L.inLinkRoom() then L.setVar(nil, L.VAR_CABLE_CLUB_STATE, 0) end
   Field.lock(Field3.LOCK)
   Field3.busy = coroutine.create(fn or talk)

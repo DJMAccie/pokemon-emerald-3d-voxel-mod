@@ -6,17 +6,15 @@ local House = {}
 local RARE = { [201] = true }
 for _, r in ipairs({ { 144, 146 }, { 150, 151 }, { 243, 245 }, { 249, 251 }, { 377, 386 } }) do for n = r[1], r[2] do RARE[n] = true end end
 
--- TRAINERS that do not exist. Gen 3 knows if they are a boy (first row) or a girl
+-- TRAINERS that do not exist: boys, and girls in the second row
 local NAMES = { "BRAMBLE", "CINDER", "COPPER", "DRIFT", "GORSE", "QUARRY", "ZEPHYR", "THISTLE",
   "BRACKEN", "LARK", "MOSS", "PEBBLE", "RIPPLE", "SNOWDY", "SORREL", "TANSY" }
 
 local EARLY, LATE = 20, 10     -- an evolution without a level (stone, trade, friendship) from here; nobody waits longer than this many levels with one that has a level
-local BY_LEVEL = { [4] = true, [8] = true, [9] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true } -- Gen 3 numbers its ways to evolve
+local BY_LEVEL = { [4] = true, [8] = true, [9] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true } -- the numbers of the ways to evolve
 
-local function levelOf(data, evo)
-  if data.generation == 3 then return BY_LEVEL[evo.method] and tonumber(evo.param) or nil end
-  local level = tonumber(evo.level)
-  return level and level > 1 and level or nil
+local function levelOf(evo)
+  return BY_LEVEL[evo.method] and tonumber(evo.param) or nil
 end
 
 -- does this kind of POKéMON exist at this level? No early evolutions, no CATERPIE of level 80
@@ -24,10 +22,10 @@ local function fits(data, n, level)
   local chain = Datasets.chain(data, n)
   for i = 2, #chain do
     for _, evo in ipairs(data.species[chain[i]].evolutions) do
-      if evo.into == chain[i - 1] and level < (levelOf(data, evo) or EARLY) then return false end
+      if evo.into == chain[i - 1] and level < (levelOf(evo) or EARLY) then return false end
     end
   end
-  for _, evo in ipairs(data.species[n].evolutions) do if level > (levelOf(data, evo) or 100) + LATE then return false end end
+  for _, evo in ipairs(data.species[n].evolutions) do if level > (levelOf(evo) or 100) + LATE then return false end end
   local first = data.species[n].levelMoves[1]
   return first ~= nil and first.level <= level
 end
@@ -54,14 +52,6 @@ function House.make(data, given, allowed, random)
   local moves, who = {}, random(#NAMES)
   for i, id in ipairs(ids) do moves[i] = { id = data.moves[id].localKey, pp = data.moves[id].pp, ppUps = 0 } end
   local rec, name = { species = sp.localKey, level = level, moves = moves, otId = random(65536) }, NAMES[who + 1]
-  if data.generation < 3 then
-    rec.ot = name
-    rec.dvs = { attack = random(16), defense = random(16), speed = random(16), special = random(16) } -- also decide on shiny and boy or girl
-    rec.statExp = { hp = 0, attack = 0, defense = 0, speed = 0, special = 0 }
-    if data.generation == 1 then rec.exp, rec.catchRate = sp.exp[level], sp.catchRate
-    else rec.experience, rec.happiness, rec.pokerus = sp.exp[level], 70, 0 end
-    return rec, name
-  end
   rec.exp, rec.nickname, rec.otName, rec.otSecretId, rec.otGender = sp.exp[level], sp.name, name, random(65536), who < #NAMES / 2 and 0 or 1
   rec.personality = random(65536) * 65536 + random(65536)
   rec.nature = rec.personality % 25

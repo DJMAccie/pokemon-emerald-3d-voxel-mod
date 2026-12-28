@@ -36,10 +36,10 @@ local relay = Relay.new({ now = function() return now end, wallMs = function() r
   drop = function() end, ledger = { load = function() end, save = function() return true end } })
 
 local function pick(list) return list[r(#list)] end
-local VERSIONS = { "red", "blue", "yellow", "gold", "silver", "crystal", "ruby", "sapphire", "firered", "leafgreen", "emerald" }
-local ACTIVITIES = { "battle_single", "battle_double", "battle_multi", "trade", "chat", "card", "record_corner", "minigame_jump", "minigame_crush", "minigame_pick", "contest", "battle_tower", "xg_battle", "xg_trade", "watch", "nonsense" }
+local VERSIONS = { "emerald", "emerald", "emerald", "ruby", "red" }      -- the last two are not from our app
+local ACTIVITIES = { "battle_single", "battle_double", "battle_multi", "trade", "chat", "card", "record_corner", "minigame_jump", "minigame_crush", "minigame_pick", "contest", "battle_tower", "watch", "nonsense" }
 local INNER = { "hello", "party", "action", "hash", "bye", "trade_confirm", "game3_trade_confirm", "game3_battle_setup", "game3_battle_action", "game3_mg_state", "game3_chat_line", "game3_union_hello", "game3_trade_cmd",
-  "trade_commit", "trade_abort", "forfeit", "xg_go", "g3u_table", "g3u_action", "g3u_bye", "xg_caps", "xg_counter", "xg_roster", "xg_size_req", "xg_offer", "xg_ready", "xg_cancel" }
+  "trade_commit", "trade_abort", "forfeit", "xg_go", "xg_offer", "g3u_action" }
 local function digest() return ("%016x"):format(r(0, r(3) - 1)) end
 local function live(kind)                                      -- mostly somebody who is there, or a room or invite that is really open
   local list = {}
@@ -50,7 +50,7 @@ local function live(kind)                                      -- mostly somebod
   table.sort(list)
   return pick(#list > 0 and list or ids[kind])
 end
-local GEN = { red = 1, blue = 1, yellow = 1, gold = 2, silver = 2, crystal = 2 }
+local GEN = { red = 1 }
 local function profile()                                       -- a player has one game, most of the time
   if me and me.game and r(12) > 1 then return me.game end
   local v = pick(VERSIONS)
@@ -75,7 +75,7 @@ local MAKE = {
   function() return { type = "room_report", result = pick({ "win", "lose", "draw" }), match = r(2) == 1 and live("room") .. "-m1" or nil } end,
   function() return { type = pick({ "forfeit", "room_leave", "room_close", "group_leave", "group_start", "direct_leave", "lobby_query", "unadvertise", "tour_leave", "tour_start" }) } end,
   function() return { type = "room_ack", seq = r(0, 60) } end,
-  function() return { type = "invite", to = live("player"), activity = me.s and me.s.plaza and r(2) == 1 and pick({ "xg_battle", "xg_trade" }) or pick(ACTIVITIES), profile = profile(), detail = { join = r(2) == 1, ruleset = "g3_link", board = { species = 1, level = 1 } } } end,
+  function() return { type = "invite", to = live("player"), activity = pick(ACTIVITIES), profile = profile(), detail = { join = r(2) == 1, ruleset = "g3_link", board = { species = 1, level = 1 } } } end,
   function() return { type = "invite_reply", id = live("invite"), accept = r(3) > 1 } end,
   function() return { type = "plaza_join", kind = r(5) > 1 and "union" or "wireless", profile = union(), avatar = avatar(), cap = r(30) > 1 and 40 or 12, xgen = 1, caps = caps() } end,
   function() return { type = "plaza_leave", kind = "union" } end,
@@ -87,20 +87,16 @@ local MAKE = {
   function() return { type = "direct_queue", activity = pick(ACTIVITIES), auto = r(3) > 1, profile = profile(), avatar = avatar(), preview = { 1, 2 }, pin = pin(), seats = r(5) } end,
   function() return { type = "direct_list", activity = pick(ACTIVITIES), profile = profile(), avatar = avatar() } end,
   function() return { type = "e3d_outcome", room = live("room"), digest = digest() } end,
-  function() return { type = "e3d_here", map = r(9) > 1 and pick({ "H_ROUTE101", "H_ROUTE102", "K_FR_ROUTE_1" }) or nil, w = 40, h = 20, x = r(40), y = r(20), face = "down", go = pick({ "walk", "run", "surf" }), n = r(2) == 1 and 16 or nil, game = "emerald", mon = r(400), around = r(3) == 1 and { "H_ROUTE101" } or nil } end,
+  function() return { type = "e3d_here", map = r(9) > 1 and pick({ "H_ROUTE101", "H_ROUTE102", "K_FR_ROUTE_1" }) or nil, w = 40, h = 20, x = r(40), y = r(20), face = "down", go = pick({ "walk", "run", "surf" }), n = r(2) == 1 and 16 or nil, mon = r(400), around = r(3) == 1 and { "H_ROUTE101" } or nil } end,
   function() return { type = "e3d_ask", to = live("player"), what = pick({ "trade", "battle" }) } end,
   function() return { type = "e3d_answer", to = me.s and me.s.asked and me.s.asked.id or live("player"), yes = r(3) > 1, why = "busy" } end,
-  function() return { type = r(5) == 1 and "e3d_off" or "e3d_here", map = "H_ROUTE101", w = 40, h = 20, x = 1, y = 1, face = "up", go = "walk", game = "ruby" } end,
+  function() return { type = r(5) == 1 and "e3d_off" or "e3d_here", map = "H_ROUTE101", w = 40, h = 20, x = 1, y = 1, face = "up", go = "walk" } end,
   function() return { type = pick({ "ping", "pong", "advertise", "tour_create", "ticket", "constructor", "__index", "invite_token" }), t = r(99) } end,
 }
 local function inner(room)
   local kind = pick(INNER)
-  if room and room.xg and r(8) > 1 then
-    kind = room.stage == "trading" and "trade_confirm" or room.stage == "battling" and pick({ "g3u_action", "g3u_table", "g3u_bye" })
-      or pick(room.xg.mode == "trade" and { "xg_offer", "xg_ready", "xg_ready", "xg_ready" } or { "xg_roster", "xg_roster", "xg_size_req", "xg_counter", "xg_ready", "xg_ready", "xg_ready", "xg_ready" })
-  end
-  if room and not room.xg and r(3) > 1 then kind = pick({ "game3_battle_setup", "game3_battle_action", "action", "hash", "trade_confirm", "game3_trade_confirm" }) end
-  return { type = kind, digest = digest(), digests = { digest(), digest() }, digest16 = digest(), rev = room and room.xg and r(5) > 1 and room.xg.rev or r(0, 9), offerRev = r(5), size = r(0, 7), gen = r(0, 4), why = "cancel", caps = caps(), payload = { v = 1, list = { 1, 2 } },
+  if room and r(3) > 1 then kind = pick({ "game3_battle_setup", "game3_battle_action", "action", "hash", "trade_confirm", "game3_trade_confirm" }) end
+  return { type = kind, digest = digest(), digests = { digest(), digest() }, digest16 = digest(), rev = r(0, 9), offerRev = r(5), size = r(0, 7), gen = r(0, 4), why = "cancel", caps = caps(), payload = { v = 1, list = { 1, 2 } },
     turn = r(9), kind = "move", slot = r(4), value = "x", mons = {}, party = {}, seat = r(-1, 4), relay = r(2) == 1, text = "HI", reason = "over" }
 end
 
@@ -178,7 +174,7 @@ end
 assert(most.people <= 48 and most.rooms <= 48)
 assert(most.memory < 60000, "memory: " .. most.memory .. " KB")
 for _, kind in ipairs({ "room_state", "match_start", "room_msg", "room_replay", "room_result", "room_closed", "plaza_state", "plaza_delta", "invite_in", "invite_closed", "group_state", "group_list", "direct_state", "direct_list", "join_error", "e3d_outcome",
-  "xg_rules", "xg_rev", "xg_size", "xg_nack", "xg_go", "xg_closed", "trade_commit", "trade_abort", "forfeit", "e3d_here", "e3d_ask", "e3d_answer", "e3d_off" }) do
+  "trade_commit", "trade_abort", "forfeit", "e3d_here", "e3d_ask", "e3d_answer", "e3d_off" }) do
   assert((kinds[kind] or 0) > 0 or LINES < 20000, "the test never saw " .. kind)
 end
 

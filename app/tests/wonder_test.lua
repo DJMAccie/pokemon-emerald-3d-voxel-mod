@@ -1,4 +1,4 @@
--- From the project root, luajit app/tests/wonder_test.lua [game folder of app/assemble.sh]. WONDER TRADE in all 11 games, on a disk that can break at every step.
+-- From the project root, luajit app/tests/wonder_test.lua [game folder of app/assemble.sh]. WONDER TRADE, on a disk that can break at every step.
 -- The code of the engine is real: conversion, unpacking, Pokedex, evolution, save files, menus, text boxes. There is no ROM here, so the POKéMON, moves, maps and pictures are made up.
 local GAME = arg[1] or os.tmpname()
 if not arg[1] then os.remove(GAME); local ok = os.execute('bash app/assemble.sh ' .. GAME .. ' > /dev/null'); assert(ok == 0 or ok == true, 'app/assemble.sh') end
@@ -8,7 +8,7 @@ local fine, trace = xpcall(function()
 love = require('tests.love_stub')
 print = function(...) said[#said + 1] = table.concat({...}, ' ') end
 local Logger = require('src.core.Logger'); for _, k in ipairs {'warn', 'info', 'error'} do Logger[k] = function() end end
-local Version, SaveData, Save2 = require('src.core.GameVersion'), require('src.core.SaveData'), require('src.core.gen2.Save')
+local Version, SaveData = require('src.core.GameVersion'), require('src.core.SaveData')
 local Datasets, Model, Txn = require('src.online.xgen.Datasets'), require('src.online.union.TradePrepModel'), require('src.online.union.TradeTxn')
 local House, Wonder = require('src.link3d.House'), require('src.link3d.Wonder')
 local seed = 1
@@ -27,25 +27,6 @@ end
 local function learn(n, gen) local list = {}; for i, level in ipairs {1, 1, 4, 8, 13, 19, 25, 31, 40, 50} do list[i] = {level, (n * 7 + i * 13) % MOVES[gen] + 1} end; return list end
 local function inside(n) return n <= 251 and n or n == 292 and 303 or n == 278 and 317 or n + 25 end -- the numbers inside a cartridge of generation 3; SHEDINJA is 303 and always has 1 HP
 local function raw(gen)
-  if gen < 3 then
-    local out = {pokemon = {}, moves = {}, items = {LEFTOVERS = {id = 'LEFTOVERS', name = 'LEFTOVERS', index = 146}, FLOWER_MAIL = {id = 'FLOWER_MAIL', name = 'FLOWER MAIL', index = 158}}}
-    for id = 1, MOVES[gen] do local key = 'M' .. id; out.moves[key] = {index = id, id = key, name = HM[id] or 'MOVE ' .. word(id), type = 'NORMAL', power = 40, pp = 20, accuracy = 100} end
-    for n = 1, MAX[gen] do
-      local key, to, how, level = 'P' .. n, evo(n, gen)
-      local way = {level = {'LEVEL', 'EVOLVE_LEVEL'}, stone = {'ITEM', 'EVOLVE_ITEM'}, trade = {'TRADE', 'EVOLVE_TRADE'}, friend = {0, 'EVOLVE_HAPPINESS'}}
-      local d = {id = key, name = 'MON' .. word(n), dex = n, types = {'NORMAL', 'NORMAL'}, baseStats = {hp = 40 + n % 90, attack = 50, defense = 50, speed = 50, special = 50, specialAttack = 50, specialDefense = 50},
-        catchRate = 45, growthRate = gen == 1 and 'MEDIUM_SLOW' or 'GROWTH_MEDIUM_SLOW', genderRatio = ({0, 31, 127, 254, 255})[n % 5 + 1], tmhm = {}, evolutions = {}}
-      if to then d.evolutions[1] = {method = way[how][gen], level = level or gen == 1 and 1 or nil, species = 'P' .. to, into = 'P' .. to, item = how == 'stone' and 'LEFTOVERS' or nil} end
-      d[gen == 1 and 'learnset' or 'levelMoves'] = {}
-      if gen == 1 then d.level1Moves = {} end
-      for _, r in ipairs(learn(n, gen)) do
-        if gen == 1 and r[1] == 1 then table.insert(d.level1Moves, 'M' .. r[2]) else table.insert(d.learnset or d.levelMoves, {level = r[1], move = 'M' .. r[2]}) end
-      end
-      out.pokemon[key] = d
-    end
-    if gen == 2 then out.pokemon.growthRates = {GROWTH_MEDIUM_SLOW = {numerator = 6, denominator = 5, squared = -15, linear = 100, constant = 140}} end
-    return out
-  end
   local t = {names = {[0] = '??????????'}, national = {toNational = {}, toSpecies = {}}, types = {}, stats = {}, meta = {}, abilities = {}, learnsets = {}, eggMoves = {}, evolutions = {}, battleMoves = {moves = {}}, moveNames = {[0] = '-'},
     tmhm = {machines = {}, learnsets = {}}, tutor = {moves = {}, learnsets = {}}, typeNames = {[0] = 'NORMAL'}, items = {items = {[200] = {name = 'LEFTOVERS'}, [121] = {name = 'ORANGE MAIL', fieldUseName = 'ItemUseOutOfBattle_Mail'}}}}
   for id = 1, MOVES[3] do t.moveNames[id] = HM[id] or 'MOVE ' .. word(id); t.battleMoves.moves[id] = {type = 0, power = 40, pp = 20, accuracy = 100, priority = 0, effect = 0} end
@@ -58,9 +39,9 @@ local function raw(gen)
   end
   return t
 end
-local RAW = {raw(1), raw(2), raw(3)}
-local GAMES = {red = 1, blue = 1, yellow = 1, gold = 2, silver = 2, crystal = 2, ruby = 3, sapphire = 3, emerald = 3, firered = 3, leafgreen = 3}
-local ORDER, DATA = {'red', 'blue', 'yellow', 'gold', 'silver', 'crystal', 'ruby', 'sapphire', 'emerald', 'firered', 'leafgreen'}, {}
+local RAW = {[3] = raw(3)}
+local GAMES = {emerald = 3}
+local ORDER, DATA = {'emerald'}, {}
 for _, v in ipairs(ORDER) do DATA[v] = assert(Datasets.build(v, RAW[GAMES[v]])) end
 Model.datasetSource = function(v) return DATA[v] end
 local Dex, P3 = require('src.core.game3.dex'), require('src.core.game3.pokemon')
@@ -101,7 +82,7 @@ newDisk()
 
 -- ---- games and POKéMON
 local Runtime = require('src.core.game3.runtime')
-local Schema, Game1, Game2, Game3 = require('src.core.game3.save_schema_firered'), require('src.core.Game'), require('src.core.Game2'), require('src.core.Game3')
+local Schema, Game3 = require('src.core.game3.save_schema_firered'), require('src.core.Game3')
 require('src.core.game3.save_sections').newGame = function() end
 local session
 Runtime.getSession = function() return session end
@@ -118,20 +99,14 @@ local function mon(version, n, level, change)
 end
 local function game(version, party, national)
   Version.set(version)
-  local gen, g = GAMES[version], nil
-  if gen == 3 then require('src.import.gba.versions').select(version); require('src.core.game3.profile').reset() end
-  if gen == 1 then g = setmetatable({save = SaveData.newGame and SaveData.newGame(version) or {}, data = RAW[1]}, {__index = Game1}); g.save.version = version
-    g.save.player = g.save.player or {}; g.save.player.name, g.save.player.id = 'RED', 1; g.save.pokedex = {seen = {}, owned = {}}
-  elseif gen == 2 then g = setmetatable({save = Save2.newGame({playerName = 'RED'}), data = RAW[2]}, {__index = Game2}); g.save.version = version
-  else session = Schema.newGame({version = version, name = 'RED', rngSeed = 1, runScript = function() end})
-    if national then Dex.enableNational(session); session.national_dex_unlocked, session.dex.nationalUnlocked = true, true end
-    g = setmetatable({session = session, phase = 'field', data = {}}, {__index = Game3})
-  end
-  (g.session or g.save).party = party
+  require('src.import.gba.versions').select(version); require('src.core.game3.profile').reset()
+  session = Schema.newGame({version = version, name = 'RED', rngSeed = 1, runScript = function() end})
+  if national then Dex.enableNational(session); session.national_dex_unlocked, session.dex.nationalUnlocked = true, true end
+  local g = setmetatable({session = session, phase = 'field', data = {}}, {__index = Game3})
+  session.party = party
   return g, Txn.newAdapter(g, version)
 end
 local function load(version)
-  if GAMES[version] == 1 then return SaveData.load(version) elseif GAMES[version] == 2 then return Save2.load(version) end
   local t = SaveData.load(version); return t and Schema.fromSaveTable(t)
 end
 local function ids(version, party) local t, a = {}, Txn.newAdapter({}, version); for i, m in ipairs(party) do t[i] = Txn.identityOf(GAMES[version], a:pack(m)) end; return table.concat(t, ' ') end
@@ -142,7 +117,7 @@ for _, v in ipairs(ORDER) do
   local gen, data = GAMES[v], DATA[v]
   for _, national in ipairs(gen == 3 and {false, true} or {false}) do
     local g, adapter = game(v, {}, national)
-    local kinds, names, most, shiny, far, total = {}, {}, 0, 0, 0, (v == 'red' or v == 'gold') and 5000 or gen == 3 and 1000 or 500
+    local kinds, names, most, shiny, far, total = {}, {}, 0, 0, 0, 4000
     for i = 1, total do
       local n; repeat n = rnd(MAX[gen]) + 1 until not RARE[n]
       local level = i % 9 == 0 and rnd(4) + 2 or rnd(99) + 2
@@ -221,7 +196,7 @@ end
 
 -- 3. the power goes, or the disk is full, at every step of the trade: afterwards the party in the save is the old one or the new one, never something between
 Wonder.partner = partner
-for _, v in ipairs {'red', 'yellow', 'gold', 'crystal', 'ruby', 'emerald', 'firered'} do
+for _, v in ipairs(ORDER) do
   local cuts, old, new, halves = 0, 0, 0, 0
   for _, how in ipairs {{'cut'}, {'cut', after = true}, {'cut', half = 0}, {'cut', half = 0.6}, {'full'}, {'full', half = 0.4}, {'once'}, {'once', half = 0.4}} do
     local at = 1
@@ -271,11 +246,11 @@ for _, v in ipairs(ORDER) do
   assert(look({mon(v, 25, 30), mon(v, 1, 12, {hp = 0})}, 1):find('last POKéMON'), 'the others fainted')
   assert(look({mon(v, 25, 30, {hp = 0}), mon(v, 1, 12)}, 1) == nil, 'this one fainted: it may go')
   local cut = mon(v, 25, 30); cut.moves[1] = gen == 3 and 15 or {id = 'M15', pp = 20, maxPp = 20}
-  local CENTER = gen == 1 and 'VIRIDIAN_POKECENTER' or gen == 2 and 'POKECENTER_2F' or 'FR_VIRIDIAN_CITY_POKEMON_CENTER_1F'
+  local CENTER = 'EM_OLDALE_TOWN_POKEMON_CENTER_1F'
   local function knows(n, ...) local m = mon(v, n, 20); for i, id in ipairs {...} do m.moves[i] = gen == 3 and id or {id = 'M' .. id, pp = 20, maxPp = 20} end; return m end
-  for _, map in ipairs {CENTER, 'INDIGO_PLATEAU_LOBBY', 'SEVII_ONE_ISLAND_POKECENTER'} do no, name, move = look({cut, mon(v, 1, 12)}, 1, nil, map); assert(no == nil and move == 'CUT', 'an HM move: a warning') end
+  for _, map in ipairs {CENTER, 'EM_EVER_GRANDE_CITY_POKEMON_LEAGUE_POKEMON_CENTER'} do no, name, move = look({cut, mon(v, 1, 12)}, 1, nil, map); assert(no == nil and move == 'CUT', 'an HM move: a warning') end
   -- the only one with an HM move could be the only way off an island: not where there is no PC
-  for _, map in ipairs {'ROUTE_20', 'SEAFOAM_ISLANDS_B4F', 'EM_ROUTE124', false} do no = look({cut, mon(v, 1, 12)}, 1, nil, map); assert(no and no:find('is the only one here that knows CUT.\fYou could get stuck', 1, true), v .. ': ' .. tostring(no)) end
+  for _, map in ipairs {'EM_ROUTE124', 'EM_SHOAL_CAVE_LOW_TIDE_ENTRANCE_ROOM', false} do no = look({cut, mon(v, 1, 12)}, 1, nil, map); assert(no and no:find('is the only one here that knows CUT.\fYou could get stuck', 1, true), v .. ': ' .. tostring(no)) end
   no, name, move = look({cut, knows(1, 15)}, 1); assert(no == nil and move == 'CUT', 'another one knows it too')
   for _, list in ipairs {{57, 15}, {15, 57}} do no = look({knows(25, unpack(list)), knows(1, 15)}, 1); assert(no and no:find('knows SURF'), v .. ': every HM move counts: ' .. tostring(no)) end
   if gen > 1 then local egg = knows(1, 15); egg.isEgg = true; assert(look({cut, mon(v, 1, 12), egg}, 1):find('only one here'), 'an EGG can not CUT') end
@@ -298,89 +273,10 @@ do
   assert(Wonder.look(adapter, 1):find('did not end yet') and Wonder.look(adapter, 2) == nil); LT.journalIo = nil
 end
 
--- 6. RED to CRYSTAL with the real menus: START > WONDER, every box, every way back, and the trade
-local StateStack, Font = require('src.core.StateStack'), require('src.render.Font')
+-- 6. START > ONLINE > WONDER TRADE, without a connection, in the real boxes and lists. The map and the player are not real
 local input = {pressed = {}}
 function input:wasPressed(k) return self.pressed[k] == true end
 input.isDown, input.heldRepeat, input.wasRepeated = input.wasPressed, function() return false end, function() return false end
-local Screens = require('src.ui.Screens')
-require('src.core.gen2.EngineFlags').bind(require('tests.fixture_data.gen2_engine_flags').GOLD)
-RAW[2].gen2Trade = {}
-RAW[2].text = setmetatable({}, {__index = function(_, key) return 'text' end})                          -- the words of the ROM
-for _, v in ipairs {'red', 'yellow', 'gold', 'crystal'} do
-  local gen = GAMES[v]
-  local g, adapter, boxes, save
-  local function frame(key) input.pressed = key and {[key] = true} or {}; local top = g.stack:top(); if top and top.update then top:update(1 / 60) end; input.pressed = {} end
-  local function top() return g.stack:top() end
-  local function text() local b, t = top(), {}; for _, page in ipairs(b and b.pages or {}) do for _, line in ipairs(page) do t[#t + 1] = line end end; return table.concat(t, ' '):gsub('%s+', ' ') end
-  local function read(what) for _ = 1, 400 do if text():find(what, 1, true) then break end; frame() end; assert(text():find(what, 1, true), ('%s: "%s", not "%s"'):format(v, text(), what))
-    for _, page in ipairs(top().pages) do assert(#page <= 4); for _, line in ipairs(page) do assert(Font.width(line) <= 144, 'too long for the box: ' .. line) end end
-    local b = top(); for _ = 1, 3000 do if top() ~= b then return end; frame('a') end; error('stays: ' .. what) end
-  local function answer(key) for _ = 1, 40 do frame() end; frame(key); for _ = 1, 30 do frame() end end
-  local function visit(list, change)
-    newDisk(); g, adapter = game(v, list or party(v)); save = g.save
-    g.stack, g.input, g.modStatus = StateStack.new and StateStack.new() or setmetatable({states = {}}, {__index = StateStack}), input, nil
-    local world = {player = {surfing = false, moving = false, cellX = 1, cellY = 1, facing = 'down'}, map = {id = 'HOME', def = {}}, playerState = 0, mapScenes = {}, update = function() end,
-      eventTables = {tradeTexts = setmetatable({}, {__index = function(_, key) return 'Bye {STRBUF}!' end}), tradeBuffers = {}}}
-    if gen == 1 then g.overworld = world; g.stack:push(world); world.captureSave = function() end else g.world = world; world.acceptsMenuInput = function() return not world.busy end end
-    if change then change(world) end
-    if gen == 1 then Screens.push(g, 'StartMenu') else Screens.push(g, 'Gen2StartMenu', {save = save, onClose = function() g.stack:pop() end, onChoose = function() error('not this row') end}) end
-    local menu, row = top(), nil
-    for i, item in ipairs(menu.items) do if item.label == 'WONDER' then row = i; assert(menu.items[i + 1].label == 'QUIT', 'before QUIT') end end
-    assert(row, v .. ': the row'); if gen == 2 then for _, d in ipairs(menu.items[row].desc) do assert(#d <= 10) end end
-    while (menu.list or menu).index ~= row do frame('down') end
-    frame('a'); frame('a')                                                                             -- pressed twice
-    boxes = g.stack
-    return world
-  end
-  local home = gen == 1 and 1 or 0
-  local function back(what) for _ = 1, 60 do if #g.stack.states == home then return end; frame() end; error(v .. ': not back in the field: ' .. what .. ' "' .. text() .. '"') end
-  local function pick(i) for _ = 2, i do frame('down') end; frame('a') end
-  local NAME = DATA[v].species
-  -- B in the list, NO, B at the question: nothing happens
-  visit(); local was = flat(save.party); read('get a random one'); frame('b'); back('B in the list')
-  Screens.push(g, 'PartyMenu', {}); g.stack:pop()
-  assert(flat(save.party) == was and next(files()) == nil)
-  for _, key in ipairs {'a', 'b'} do visit(); read('get a random one'); pick(2); read("can't get " .. NAME[1].name .. ' back. Give it away?'); answer(key); assert(top() and top().pages == nil, 'the list again'); frame('b'); back(key); assert(#save.party == 3 and next(files()) == nil, 'NO is the first answer') end
-  -- the trade, and it evolves; the animation to its end or away with B. A is pressed all the time: nothing happens twice
-  for _, skip in ipairs {false, true} do
-    comes(v, 6, 13); local swaps, swap = 0, Wonder.swap; Wonder.swap = function(...) swaps = swaps + 1; return swap(...) end
-    local one = visit() and save.party[1]; read('get a random one'); pick(1); read('Give it away?'); frame('up'); answer('a')
-    for _ = 1, 200 do if swaps > 0 then break end; frame('a') end
-    assert(swaps == 1 and save.party[1] ~= one and adapter:pack(save.party[1]).species == 'P7' and ids(v, load(v).party) == ids(v, save.party), v .. ': saved before the animation')
-    local anim = top(); assert(anim.pages == nil and (gen == 1 and anim.phase or gen == 2 and anim.frame), v .. ': the animation')
-    local frames = 0; while top() == anim do frame(skip and frames == 30 and 'b' or 'a'); frames = frames + 1; assert(frames < 6000, 'the animation ends') end
-    assert(skip and frames == 31 or not skip and frames > 300, v .. ': ' .. frames .. ' frames'); if not skip then real(('%-9s the animation takes %d seconds, B skips it'):format(v, frames / 60)) end
-    read('You got ' .. NAME[6].name .. '!'); read(NAME[6].name .. ' evolved into ' .. NAME[7].name .. '!'); back('done')
-    Wonder.swap = swap; assert(swaps == 1 and #save.party == 3, 'once')
-    -- a second visit with this save: no explanation
-    require('src.link3d.Wonder').open(g, gen); assert(top().pages == nil, 'the list at once'); frame('b'); back('the second visit')
-  end
-  if gen == 2 then comes(v, 25, 13); visit(nil, function(world) world.eventTables = {} end); read('get a random one'); pick(1); read('Give it away?'); frame('up'); answer('a'); read('You got ' .. NAME[25].name .. '!'); back('without pictures') end
-  Wonder.partner = partner
-  -- who has to stay: it says why and shows the list again
-  visit({mon(v, 25, 30), mon(v, 1, 12, {hp = 0})}); read('get a random one'); pick(1); read('last POKéMON that can battle'); frame('b'); back('the last one')
-  local cut = mon(v, 25, 30); cut.moves[1] = {id = 'M15', pp = 20, maxPp = 20}; visit({cut, mon(v, 1, 12)}); read('get a random one'); pick(1); read('is the only one here that knows CUT. You could get stuck. Please do this in a POKéMON CENTER.'); frame('b'); back('CUT')
-  visit({cut, mon(v, 1, 12)}, function(world) world.map.id = 'POKECENTER_2F' end); read('get a random one'); pick(1); read('knows CUT. You may need that move'); answer('b'); frame('b'); back('CUT in a center')
-  if gen == 2 then visit({mon(v, 25, 30, {item = 'LEFTOVERS'}), mon(v, 1, 12)}); read('get a random one'); pick(1); read('is holding LEFTOVERS'); frame('b'); back('item') end
-  for _, few in ipairs {{}, {mon(v, 25, 30)}} do visit(few); read('at least two'); back('too few') end
-  -- not here and not now; and what is not idle any more at YES
-  for _, w in ipairs {{'on the water', function(world) world.player.surfing = true; world.playerState = require('src.world.gen2.FieldMoves').PLAYER_SURF end}, {"can't do that now", function(world) world.map.id = 'UNION_ROOM' end}, {"can't do that now", function() g.linkSession = {} end},
-    {"can't do that now", function(world) world.busy, world.transitioning = true, true end}} do visit(nil, w[2]); read(w[1]); back(w[1]) end
-  local world = visit(); read('get a random one'); pick(2); read('Give it away?'); world.busy, world.transitioning = true, true; frame('up'); answer('a'); read("can't do that now. Nothing was traded"); back('late'); assert(next(files()) == nil)
-  -- a full disk
-  visit(); was = flat(save.party); read('get a random one'); pick(2); read('Give it away?'); disk.at, disk.how = 1, 'full'; frame('up'); answer('a'); read("couldn't be saved. Nothing was traded"); back('full'); assert(flat(save.party) == was)
-  disk.at = nil; visit(); local swap = Wonder.swap; Wonder.swap = function() return nil, 'half' end; read('get a random one'); pick(2); read('Give it away?'); frame('up'); answer('a'); read('went wrong. Nothing was traded. Please SAVE the game yourself now.'); back('half'); Wonder.swap = swap
-end
--- no row in the Bug Catching Contest
-do
-  local Contest = require('src.core.gen2.BugContest'); local active = Contest.isActive; Contest.isActive = function() return true end
-  local g = game('gold', party('gold')); g.stack = {}
-  for _, item in ipairs(Screens.get and require('src.ui.gen2.StartMenu').new(g, {save = g.save}).items or require('src.ui.gen2.StartMenu').new(g, {save = g.save}).items) do assert(item.label ~= 'WONDER') end
-  Contest.isActive = active
-end
-
--- 7. the five games of generation 3: START > ONLINE > WONDER TRADE, without a connection, in the real boxes and lists. The map and the player are not real
 local TextIR = require('src.core.game3.scripting.text_ir')
 local Space, Player, Warp = require('src.core.game3.scripting.space'), require('src.core.game3.player'), require('src.core.game3.warp')
 Space.ensureBundle = function() return {text = setmetatable({}, {__index = function(_, k) return TextIR.fromAscii(k == 'gText_Yes' and 'YES' or k == 'gText_No' and 'NO' or 'text') end})} end
@@ -392,19 +288,19 @@ Player.syncSavePosition = function() end
 for name, f in pairs(require('src.ui.game3.rs.party_chrome')) do if type(f) == 'function' then package.loaded['src.ui.game3.rs.party_chrome'][name] = function() return true end end end -- pictures again
 do local icon = {}; for i = 1, 2 do icon[i] = 0 end; Party.heldItemSheet = function() return {image = love.graphics.newImage('x'), quads = setmetatable({}, {__index = function() return icon end}), w = 8, h = 8} end end
 require('src.core.game3.audio').isCryFinished = function() return true end                              -- no sound here
-for _, v in ipairs {'emerald', 'ruby', 'sapphire', 'firered', 'leafgreen'} do
-  local rs, data, g, save = v == 'ruby' or v == 'sapphire', DATA[v], nil, nil
+for _, v in ipairs(ORDER) do
+  local data, g, save = DATA[v], nil, nil
   local function frame(key)
     input.pressed = key and {[key] = true} or {}
     local layer, list = Stack.top() or false, Choice.generation
     Task.update(1 / 60); Message.tick(); Hud.update(g, 1 / 60, layer, list); input.pressed = {}
   end
-  local function text() if Message._pages and not rs then local t = {}; for _, p in ipairs(Message._pages) do t[#t + 1] = type(p) == 'table' and (p.text or p.plain) or tostring(p) end; return table.concat(t, ' '):gsub('%s+', ' ') end; return (Message.currentPage():gsub('%s+', ' ')) end
+  local function text() if Message._pages then local t = {}; for _, p in ipairs(Message._pages) do t[#t + 1] = type(p) == 'table' and (p.text or p.plain) or tostring(p) end; return table.concat(t, ' '):gsub('%s+', ' ') end; return (Message.currentPage():gsub('%s+', ' ')) end
   local function free() return not Field.isLocked() and not Message.isOpen() and not Choice.isOpen() and not Stack.busy() end
   local function untilTrue(what, fn) for _ = 1, 3000 do if fn() then return end; frame() end; error(('%s: %s did not happen; on the screen: %s; %s'):format(v, what, text(), tostring(said[#said])), 2) end
   local function read(what)
     untilTrue('"' .. what .. '"', function() return Message.isOpen() and text():find(what, 1, true) end)
-    for _ = 1, 60 do if not Message.isOpen() or Choice.isOpen() then return end; for _ = 1, 90 do frame() end; if not Choice.isOpen() then frame('a') end; if Message.isOpen() and not rs and not text():find(what, 1, true) then return end end
+    for _ = 1, 60 do if not Message.isOpen() or Choice.isOpen() then return end; for _ = 1, 90 do frame() end; if not Choice.isOpen() then frame('a') end; if Message.isOpen() and not text():find(what, 1, true) then return end end
     error('"' .. what .. '" stays')
   end
   local function visit(list, change)

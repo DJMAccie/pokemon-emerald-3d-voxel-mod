@@ -84,12 +84,12 @@ return function(Relay)
     msg.n = room.round.n
     room.round = { n = msg.n + 1 }
     self:relayInner(room, msg)
-    if room.xg then self:xgRound(room, msg.type) else self:reopen(room) end
+    self:reopen(room)
   end
 
   function Relay:confirm(room, m, inner)
     local round = room.round
-    if room.intent ~= "trade" and not room.xg or m.seat > 1 or round[m.seat] or not inner.digest then return end
+    if room.intent ~= "trade" or m.seat > 1 or round[m.seat] or not inner.digest then return end
     round[m.seat], round.at = inner.digest, self.now()
     self:forward(room, m, inner)
     if not (round[0] and round[1]) then return end

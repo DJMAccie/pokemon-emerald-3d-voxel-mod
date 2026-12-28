@@ -1,10 +1,8 @@
--- Emerald 3D, relay: "do you want to trade / battle / chat?" from one player to another. Yes = the relay makes a room for the two.
--- xg_trade and xg_battle are for games of different generations (Xgen.lua). GPL-3.0.
+-- Emerald 3D, relay: "do you want to trade / battle / chat?" from one player to another. Yes = the relay makes a room for the two. GPL-3.0.
 local Protocol2 = require("src.online.Protocol2")
 local Limits = require("src.relay.Limits")
 
 local NATIVE = { battle_single = true, battle_double = true, trade = true, chat = true, card = true }
-local FREE = { idle = true, recruiting = true, waiting = true }
 local CHAT_SEATS = 5                                           -- a chat starts with two (room.seats), three more may join
 
 return function(Relay, on)
@@ -60,14 +58,13 @@ return function(Relay, on)
   end
 
   local function accept(self, inv)
-    local a, b, xg = inv.from, inv.to, Protocol2.XG_ACTIVITIES[inv.activity]
+    local a, b = inv.from, inv.to
     if a.room or b.room then return close(self, inv, "busy") end
-    if xg and not (a.plaza and a.plaza == b.plaza) then return close(self, inv, "not_plaza") end
-    local room = xg and self:newXgRoom(a, b, xg) or self:newRoom({ intent = Protocol2.ACTIVITY_INTENT[inv.activity], engine = 3, profile = inv.profile, seats = 2, origin = "invite" })
+    local room = self:newRoom({ intent = Protocol2.ACTIVITY_INTENT[inv.activity], engine = 3, profile = inv.profile, seats = 2, origin = "invite" })
     close(self, inv, "accepted", room)                         -- the games wait for this id, so it goes first
     self:seat(room, a)
     self:seat(room, b)
-    if xg then self:startXg(room) else self:start(room) end
+    self:start(room)
   end
 
   -- Walks up to people who already chat.
@@ -84,24 +81,18 @@ return function(Relay, on)
 
   function on.invite(self, s, msg)
     local to, activity, detail = self.byId[msg.to or ""], msg.activity or "", msg.detail or {}
-    local xg = Protocol2.XG_ACTIVITIES[activity]
     local function no(why) self:tell(s, { type = "invite_closed", why = why, to = msg.to, activity = msg.activity }) end
     if not msg.to then return end
     if to == s then return no("self") end
     if not Limits.take(s.invites, 1, self.limit.INVITES / 10, self.limit.INVITES, self.now()) then return no("rate_limited") end
     if not to or not to.conn then return no("offline") end
-    if not xg and not NATIVE[activity] then return no("bad_activity") end
+    if not NATIVE[activity] then return no("bad_activity") end
     if s.room and #s.room.members == 1 then self:leave(s) end   -- alone in an old room
     if s.room then return no("busy") end
-    if xg then
-      if not s.plaza or s.plaza ~= to.plaza then return no("not_plaza") end
-      if to.room or not FREE[self:status(to)] then return no("busy") end
-    else
-      local mine, theirs = msg.profile, profileOf(to, 3)
-      if not mine or not theirs or mine.engine ~= 3 or Relay.differs(mine, theirs) then return no("profile_mismatch") end
-      if activity == "chat" and detail.join then return joinChat(self, s, to, msg, no) end
-      if to.room or self:where(to) == "game" then return no("busy") end
-    end
+    local mine, theirs = msg.profile, profileOf(to, 3)
+    if not mine or not theirs or mine.engine ~= 3 or Relay.differs(mine, theirs) then return no("profile_mismatch") end
+    if activity == "chat" and detail.join then return joinChat(self, s, to, msg, no) end
+    if to.room or self:where(to) == "game" then return no("busy") end
     local inv
     for _, other in pairs(self.invites) do
       if other.activity == activity and (other.from == to and other.to == s or other.from == s and other.to == to) then inv = other end

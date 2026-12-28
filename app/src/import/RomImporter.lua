@@ -1,4 +1,4 @@
--- Emerald 3D launcher: take the player's ROMs, check them, unpack the games one after the other in the worker thread, start a game.
+-- Emerald 3D launcher: take the player's ROMs, check them, unpack Emerald in the worker thread, start it.
 -- Own code on the GPL import parts of the engine; main.lua calls it under this name. What is on a page: src/launcher/Pages.lua. GPL-3.0.
 io.stdout:setvbuf("line")
 local CacheContract = require("src.import.CacheContract")
@@ -16,10 +16,9 @@ local Roms = require("src.launcher.Roms")
 local Nearby = require("src.nearby.Nearby")
 Nearby.install()                            -- before anything can go online; this only makes it ready
 local MOD = "mods/emerald_3d_voxel_mod"
-local CHOSEN = "emerald-3d.game"            -- the game that Play starts
 local Colosseum = require("mods.emerald_3d_voxel_mod.models.hoenn.job")
 local MB = 1024 * 1024
-local GAME = { label = "game", exts = { "gba", "gbc", "gb", "zip", "7z" }, tempName = "e3d_pick" }
+local GAME = { label = "Pokemon Emerald", exts = { "gba", "zip", "7z" }, tempName = "e3d_pick" }
 local KINDS = {
   stadium = { label = "Pokemon Stadium 2", exts = { "z64", "n64", "v64", "zip", "7z" }, tempName = "e3d_pick" },
   colosseum = { label = "Pokemon Colosseum", exts = Colosseum.EXTENSIONS, tempName = "e3d_pick" },
@@ -31,7 +30,7 @@ function Importer.isReady(version) return CacheContract.isReady(version, CacheFs
 
 -- opts.launcher: a player looks at it. Without it a script waits for onDone as soon as the ROM is unpacked.
 function Importer.new(onDone, opts)
-  local self = setmetatable({ onDone = onDone, opts = opts or {}, page = "home", have = {}, lefts = {}, olds = {}, progress = 0, jobs = {}, queue = {}, wrong = {} }, Importer)
+  local self = setmetatable({ onDone = onDone, opts = opts or {}, page = "home", progress = 0, jobs = {}, wrong = {} }, Importer)
   self.manifest = require("src.link.Json").decode(love.filesystem.read(MOD .. "/manifest.json"))
   self.manifest.path = MOD
   love.window.setTitle("Emerald 3D")
@@ -40,29 +39,20 @@ function Importer.new(onDone, opts)
     local n = require("src.launcher.OldSave").copy()
     if n > 0 then print("[old save] " .. n .. " files") end
     if Phone.on then Phone.start() end
-    self.chosen = love.filesystem.read(CHOSEN)
   end
-  if not self.opts.forceImport then
-    for _, version in ipairs(GameVersion.ORDER) do self.have[version] = Importer.isReady(version) or nil end
-  end
+  self.ready = not self.opts.forceImport and Importer.isReady("emerald") or nil
   self:look()
   if self.opts.launcher then
     self:again()
     Colosseum.start()                       -- goes on with a disc that was not finished
     Newer.ask()
-    if Nearby.kept() and self:playable() then self:online() end      -- he never chose "Go offline"
-    local tab = self.opts.initialTab        -- main.lua: "online" after an online battle, or the game that a shortcut asked for
-    if tab == "online" then self:go("online")
-    elseif GameVersion.VERSIONS[tab] then
-      self.chosen = tab
-      if not self.have[tab] then self:show(tab) end
-    end
+    if Nearby.kept() and self.ready then self:online() end      -- he never chose "Go offline"
+    if self.opts.initialTab == "online" then self:go("online") end      -- main.lua: after an online battle
   end
   return self
 end
 
 function Importer:look()
-  self.ready = self.have.emerald
   self.stadium = RequiredImports.inspect(self.manifest)[1].present
   self.hoenn = 0
   for _, name in ipairs(love.filesystem.getDirectoryItems(MOD .. "/colosseum/normal")) do
@@ -70,44 +60,24 @@ function Importer:look()
   end
 end
 
--- The queue of games to unpack. The game that Play starts goes first.
-function Importer:enqueue(item)
-  table.insert(self.queue, item.version == (self.chosen or "emerald") and 1 or #self.queue + 1, item)
-end
-
--- We keep a copy of each ROM. It is unpacked again when a new version needs that, or when the last time was cut off.
+-- We keep a copy of the ROM. It is unpacked again when a new version needs that, or when the last time was cut off.
 function Importer:again()
-  for _, version in ipairs(Pages.GAMES) do
-    if not self.have[version] and RomSources.keptExists(RomSources.keptPath(version)) then
-      self:enqueue({ version = version, again = true })
-    end
-  end
+  if not self.ready and RomSources.keptExists(RomSources.keptPath("emerald")) then self.next = { again = true } end
 end
 
--- The game that Play starts: the one of last time, else Emerald, else the first that is there.
-function Importer:playable()
-  if self.have[self.chosen or "emerald"] then return self.chosen or "emerald" end
-  for _, version in ipairs(Pages.GAMES) do if self.have[version] then return version end end
+-- Where he stopped without a save, and is there a save at all? Looked up once: these are files.
+function Importer:left()
+  if self.isLeft == nil then local ok, found = pcall(Keep.left, "emerald"); self.isLeft = ok and found or false end
+  return self.isLeft
+end
+function Importer:saved()
+  if self.isSaved == nil then local ok, list = pcall(Keep.list, "emerald"); self.isSaved = ok and list[1] ~= nil end
+  return self.isSaved
 end
 
--- Where he stopped without a save in this game, and does it have a save at all? Looked up once: these are files.
-local function once(list, version, look)
-  if list[version] == nil then
-    local ok, found = pcall(look, version)
-    list[version] = ok and found or false
-  end
-  return list[version]
-end
-function Importer:left(version) return once(self.lefts, version, Keep.left) end
-function Importer:saved(version) return once(self.olds, version, function(v) return Keep.list(v)[1] ~= nil end) end
-
-function Importer:showSaves(version, done)
-  self.saves, self.wrong.saves = { version = version, list = Keep.list(version), done = done }, nil
+function Importer:showSaves(done)
+  self.saves, self.wrong.saves = { list = Keep.list("emerald"), done = done }, nil
   if self.page ~= "saves" then self:go("saves") end
-end
-
-function Importer:waiting(version)
-  for _, item in ipairs(self.queue) do if item.version == version then return true end end
 end
 
 local function withPrefix(prefix, fn)
@@ -153,19 +123,18 @@ end
 
 -- Go to the page that has this row, and make sure that it is in view.
 function Importer:show(id)
-  if self.page == "home" and (KINDS[id] or id == "emerald") then return end
-  if self.page ~= "games" or KINDS[id] then self:go(KINDS[id] and "home" or "games") end
+  if self.page ~= "home" then self:go("home") end
   self.screen.wanted = id
 end
 
 function Importer:go(page)
   self.page, self.field = page, nil
   self.screen:reset()
-  if page == "online" and self:playable() then self:online() end
+  if page == "online" and self.ready then self:online() end
 end
 
 function Importer:online()
-  Nearby.setGame(self:playable())
+  Nearby.setGame("emerald")
   local phase = Nearby.state().phase
   if phase == "off" or phase == "error" then Nearby.go() end
 end
@@ -176,7 +145,7 @@ function Importer:take(name, size, read, want, file)
   local now = love.timer.getTime()
   if now - (self.taken or -9) > .5 then self.wrong = {} end      -- files of one drop keep each other's message
   self.taken = now
-  local row = want or self.page ~= "home" and "rom" or self.ready and "stadium" or "emerald"
+  local row = want or self.ready and "stadium" or "emerald"
   local head = read(512)
   if not head or #head < 512 then return self:refuse(row, "This file could not be read.", name) end
   if Roms.header(head, size) == "colosseum" then return self:startColosseum(name, file) end
@@ -195,7 +164,7 @@ end
 
 function Importer:startPath(path, want)
   local f, err = io.open(path, "rb")
-  if not f then return self:refuse(want or "rom", "This file could not be read.", err) end
+  if not f then return self:refuse(want or "emerald", "This file could not be read.", err) end
   local size = f:seek("end"); f:seek("set")
   self:take(path, size, function(n) return f:read(n) end, want)
   f:close()
@@ -203,8 +172,8 @@ end
 
 -- main.lua: start with --game X --rom <file>. `done` is called when that game can start.
 function Importer:startLaunchRom(path, version, done)
-  self.launch = { version = version, done = done }
-  self:startPath(path, version)
+  self.launch = version == "emerald" and done or nil
+  self:startPath(path, "emerald")
 end
 
 -- main.lua: update the mods first. This app has one mod and a new version of it is a new app.
@@ -240,43 +209,39 @@ end
 
 local function sha1(data) return love.data.encode("string", "hex", love.data.hash("sha1", data)) end
 
--- A game joins the queue. We keep a copy of the ROM, so the queue only has to remember the name.
+-- We keep a copy of the ROM and unpack that one.
 function Importer:addGame(data, want)
-  local hash = sha1(data)
-  local version, says, text = Roms.identify(data, hash)
-  if not version then return self:refuse(want or says or self.page == "home" and not self.ready and "emerald" or "rom", text, hash) end
-  self.wrong[version] = nil
+  local version, text = Roms.identify(data, sha1(data))
+  if not version then return self:refuse(want or "emerald", text) end
+  self.wrong.emerald = nil
   if self.opts.launcher then
-    self:show(version)
-    if self.have[version] or self:waiting(version) or self.jobs.game and self.jobs.game.version == version then return end
+    self:show("emerald")
+    if self.ready or self.next or self.jobs.game then return end
   end
-  local kept = self.opts.launcher and RomSources.keep(version, data)
-  self:enqueue({ version = version, data = not kept and data or nil })
+  self.next = { data = not (self.opts.launcher and RomSources.keep("emerald", data)) and data or nil }
 end
 
--- The next game of the queue. Only one at a time: unpacking takes all the memory and the processor it can get.
 function Importer:nextGame()
-  local item = table.remove(self.queue, 1)
-  local version = item.version
-  local job = { version = version, again = item.again, wait = 2 }
+  local item = self.next
+  local job = { again = item.again, wait = 2 }
   job.run = function()
-    local path = RomSources.keptPath(version)
+    local path = RomSources.keptPath("emerald")
     local data = item.data or RomSources.readKept(path)
     job.sha1 = data and sha1(data)
-    if not data or GameVersion.forSha1(job.sha1) ~= version then      -- our copy is damaged: the player has to choose the ROM again
+    if not data or GameVersion.forSha1(job.sha1) ~= "emerald" then      -- our copy is damaged: the player has to choose the ROM again
       self.jobs.game = nil
       RomSources.removeKept(path)
-      return not item.again and self:fail(version, "This file could not be read.")
+      return not item.again and self:fail("emerald", "This file could not be read.")
     end
-    job.prefix = GameVersion.info(version).cachePrefix
+    job.prefix = GameVersion.info("emerald").cachePrefix
     clearCache(job.prefix)
     job.news, job.result = love.thread.getChannel("e3d_progress"), love.thread.getChannel("e3d_result")
     job.news:clear(); job.result:clear()
     job.thread = love.thread.newThread("src/import/ExtractThread.lua")
-    print("[import] " .. version .. " " .. love.filesystem.getSaveDirectory())
-    job.thread:start(version, job.prefix, data, "e3d_progress", "e3d_result", job.sha1)
+    print("[import] emerald " .. love.filesystem.getSaveDirectory())
+    job.thread:start("emerald", job.prefix, data, "e3d_progress", "e3d_result", job.sha1)
   end
-  self.jobs.game, self.progress = job, 0
+  self.next, self.jobs.game, self.progress = nil, job, 0
 end
 
 -- Is the thread ready?
@@ -288,30 +253,29 @@ function Importer:updateGame(job)
   if not res and not err then return end
   self.jobs.game = nil
   local ok = not err
-  if ok then ok, err = withPrefix(job.prefix, function() return CacheContract.publish(job.version, CacheFs, job.sha1) end) end
-  if not ok then return self:fail(job.version, "Unpacking failed. Try again.", err) end
-  print("[import] " .. job.version .. " is ready")
-  self.have[job.version] = true
+  if ok then ok, err = withPrefix(job.prefix, function() return CacheContract.publish("emerald", CacheFs, job.sha1) end) end
+  if not ok then return self:fail("emerald", "Unpacking failed. Try again.", err) end
+  print("[import] emerald is ready")
+  self.ready = true
   self:look()
-  if not self.opts.launcher then return self.onDone(job.version) end
+  if not self.opts.launcher then return self.onDone("emerald") end
   local launch = self.launch
-  if launch and launch.version == job.version then self.launch = nil; launch.done() end
+  if launch then self.launch = nil; launch() end
 end
 
--- An unpacking thread cannot be stopped, so a game waits until it is ready; the rest of the queue goes on the next time.
-function Importer:start(version)
-  if not self.have[version] then return end
-  if next(self.jobs) then self.starts = self.starts ~= version and version or nil return end
-  love.filesystem.write(CHOSEN, version)
-  Nearby.setGame(version)
-  self.onDone(version)
+-- An unpacking thread cannot be stopped, so the game waits until it is ready.
+function Importer:start()
+  if not self.ready then return end
+  if next(self.jobs) then self.starts = not self.starts return end
+  Nearby.setGame("emerald")
+  self.onDone("emerald")
 end
 
 -- On a phone the chosen file comes later: first the picker, then a copy. The copy is only needed while we read it.
 function Importer:updatePhone()
   local path, why = Phone.poll()
   if path then self:startPath(path, self.picked); Phone.clear()
-  elseif why then self:refuse(self.picked or "rom", why) end
+  elseif why then self:refuse(self.picked or "emerald", why) end
   self.copied = Phone.copying()
 end
 
@@ -335,18 +299,14 @@ function Importer:update(dt)
     local err = models and models:match("^error: (.*)")
     if err then self:fail("colosseum", err) end
   end
-  if not self.jobs.game and self.queue[1] and not self.starts then self:nextGame() end
+  if not self.jobs.game and self.next then self:nextGame() end
   for _, job in pairs({ self.jobs.stadium, self.jobs.game }) do
     if job.wait then                        -- heavy work on this thread: first let the screen show it
       job.wait = job.wait - 1
       if job.wait < 0 then job.wait = nil; job.run() end
     elseif job.thread then self:updateGame(job) end
   end
-  if self.starts and not next(self.jobs) then
-    local version = self.starts
-    self.starts = nil
-    self:start(version)
-  end
+  if self.starts and not next(self.jobs) then self.starts = nil; self:start() end
 end
 
 function Importer:draw() self.screen:draw(Pages[self.page](self)) end
@@ -360,24 +320,21 @@ function Importer:press(id)
   if join then
     local ok, why = Nearby.join(join)
     self.note = not ok and tostring(why or "That did not work.") or nil
-  elseif id == "games" or id == "online" then self:go(id)
-  elseif id == "with" or id == "mixed" then self:go("games")
-  elseif id == "back" then if self.page ~= "home" then self:go(self.page == "saves" and "games" or "home") end
+  elseif id == "online" then self:go(id)
+  elseif id == "back" then if self.page ~= "home" then self:go("home") end
   elseif id == "left" then
-    local version = self:playable()
-    local ok, why = Keep.goOn(version)
-    self.wrong.left = not ok and why or nil
-    if ok then self.lefts[version] = nil; self:start(version) end
-  elseif id:match("^saves:") then self:showSaves(id:match(":(.*)"))
+    local ok, why = Keep.goOn("emerald")
+    self.wrong.left, self.isLeft = not ok and why or nil, nil
+    if ok then self:start() end
+  elseif id == "saves" then self:showSaves()
   elseif id:match("^save:") then
-    local version = self.saves.version
-    local ok, why = Keep.goBack(version, self.saves.list[tonumber(id:match("%d+"))].file)
-    self.lefts[version] = nil
-    if ok then self:showSaves(version, true) else self.wrong.saves = why end
+    local ok, why = Keep.goBack("emerald", self.saves.list[tonumber(id:match("%d+"))].file)
+    self.isLeft = nil
+    if ok then self:showSaves(true) else self.wrong.saves = why end
   elseif id == "up" then self.screen:scroll(self.screen.first - self.screen.last - 1)
   elseif id == "down" then self.screen:scroll(self.screen.last - self.screen.first + 1)
   elseif id == "newer" then love.system.openURL(Newer.PAGE)
-  elseif id == "play" then self:start(self:playable())
+  elseif id == "play" then self:start()
   elseif id == "go" then Nearby.go()
   elseif id == "stop" then Nearby.stop(); Nearby.keep(false); self.screen:reset()
   elseif id == "door" then Nearby.openDoor()
@@ -385,7 +342,6 @@ function Importer:press(id)
   elseif id == "copy" then love.system.setClipboardText(Nearby.state().code or ""); self.didCopy = true
   elseif id == "name" then self.field = { kind = "name", text = (Nearby.name() or ""):sub(1, 16) }; self.page = "field"; self.screen:reset()
   elseif id == "code" then self.field = { kind = "code", text = "" }; self.page = "field"; self.screen:reset()
-  elseif self.have[id] and (self.page == "games" or self.page == "saves") and not self.wrong[id] then self:start(id)
   else self:choose(id) end
 end
 
@@ -397,7 +353,7 @@ function Importer:choose(id)
     return Phone.pick() or self:fail(id, "This phone cannot open a file.")
   end
   local kind = KINDS[id] or GAME
-  local path = FilePicker.open("Choose your " .. (kind == GAME and GameVersion.VERSIONS[id] and GameVersion.info(id).displayName or kind.label) .. " ROM", kind)
+  local path = FilePicker.open("Choose your " .. kind.label .. " ROM", kind)
   if path then self:startPath(path, id) end
 end
 
@@ -445,8 +401,8 @@ function Importer:act(key)
   self.touched = nil
   local step = STEPS[key]
   if step then self.screen:move(step[1], step[2])
-  elseif key == "return" then self:press(self.screen.focus or self.field and "ok" or self.page == "home" and self:playable() and "play" or nil)
-  elseif key == "start" then self:press(self.field and "ok" or self.page ~= "games" and self:playable() and "play" or nil)
+  elseif key == "return" then self:press(self.screen.focus or self.field and "ok" or self.page == "home" and self.ready and "play" or nil)
+  elseif key == "start" then self:press(self.field and "ok" or self.ready and "play" or nil)
   elseif key == "back" then self:back()
   elseif key == "del" and self.field then
     if self.field.text == "" then self:back() else self:type("del") end

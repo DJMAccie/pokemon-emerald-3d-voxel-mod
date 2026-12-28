@@ -11,7 +11,6 @@ local BUFFER, FAR, SHOWN, MOST, WAITING = 9, 4, 8, 32, 40       -- 1/60 s that h
 local HERE, STAND, LOST = 300, 4, 600                           -- 1/60 s: say again where we are, he stands still, wait for him after the host changed
 local LEGS = { walk = 16, run = 8, mach = 4, acro = 6, surf = 16, dive = 16 }      -- frames of one step of the legs
 local STATE = { walk = "NORMAL", run = "NORMAL", mach = "MACH_BIKE", acro = "ACRO_BIKE", surf = "SURFING", dive = "UNDERWATER" }
-local KANTO = { walk = 0, run = 0, mach = 1, acro = 1, surf = 2, dive = 2 }
 local GO = { SURFING = "surf", UNDERWATER = "dive", ACRO_BIKE = "acro", MACH_BIKE = "mach" }
 local DX, DY = { left = -1, right = 1 }, { up = -1, down = 1 }
 
@@ -20,20 +19,8 @@ local sent, bucket, beat, still = {}, {}, 0, 0                  -- what the othe
 local lead = { at = -1e9 }
 
 local function engine(name) return package.loaded["src.core.game3." .. name] end
-local function game() local s = engine("runtime").getSession() return s and s.version or "" end
 
 -- ------------------------------------------------------------------ places
-
--- Emerald, Ruby and Sapphire share a land, FireRed and LeafGreen another. A key names the same map in all games of one land.
-local function keyOf(map)
-  if game() == "firered" or game() == "leafgreen" then return "K_" .. map end
-  return "H_" .. map:gsub("^%u%u_", "")
-end
-local function mapOf(key)
-  if game() == "firered" or game() == "leafgreen" then return key:match("^K_(.+)$") end
-  local name = key:match("^H_(.+)$")
-  return name and engine("map").current:sub(1, 3) .. name
-end
 
 -- Where a map lies, seen from ours, in cells; nil = not in sight. The engine's list starts at the map where it was made, that can be the one before.
 local function lies(map)
@@ -59,11 +46,8 @@ end
 local function row(id) return { virtualId = id, friend = true, visible = true, passable = true, elevation = 3, facing = "down", stepFrames = 16, animClock = 0 } end
 
 local function gfx(m)
-  local Ow, Family = require("src.core.game3.ow_sprites"), require("src.core.game3.link.family")
-  local avatars = Ow.avatars()
-  if not avatars then return KANTO[m.go] + (m.girl and 7 or 0) end
-  if STATE[m.go] == "NORMAL" and game() == "emerald" and m.game ~= "emerald" then return (Family.linkPlayerGfx("emerald", m.game, m.girl and 1 or 0)) end      -- the clothes of RUBY and SAPPHIRE
-  return Ow.avatarGraphicsId(STATE[m.go], m.girl, avatars)
+  local Ow = require("src.core.game3.ow_sprites")
+  return Ow.avatarGraphicsId(STATE[m.go], m.girl, Ow.avatars())
 end
 
 local function remove(f)
@@ -99,7 +83,7 @@ function Nearby.on.e3d_here(msg)
   end
   local m, name = Step.read(msg), clean(msg.name)
   if not m or name == "" or not engine("map") or not engine("map").current then return end
-  m.map, m.at = mapOf(m.map), Friends.now
+  m.at = Friends.now
   if not m.map then return end
   for _, other in ipairs(f and {} or list) do if other.lost and other.name == name then f = other end end      -- the same friend at a new host
   if not f then
@@ -226,15 +210,6 @@ local function choose()                                         -- the nearest e
 end
 local function shown() if #list > SHOWN and not near[1] then choose() end return #list > SHOWN and near or list end
 
--- Ruby and Sapphire are a bit different from Emerald: only a map of the same size counts, and nobody is drawn where our map has a wall.
-local function fits(f)
-  if f.m.game == game() then return true end
-  local w, h = require("src.core.game3.connections").sizeOf(engine("runtime")._game.data.maps[f.m.map])
-  if w ~= f.m.w or h ~= f.m.h then return false end
-  local C = engine("collision")
-  return f.m.map ~= engine("map").current or C.isWalkable(f.cx, f.cy) or C.isWater(f.cx, f.cy) or C.warpAt(f.cx, f.cy) ~= nil
-end
-
 local function set(r, x, y)
   r.px, r.py = math.floor(x + .5), math.floor(y + .5)
   r.cellX, r.cellY = math.floor(r.px / 16 + .5), math.floor(r.py / 16 + .5)
@@ -255,7 +230,7 @@ end
 function Friends.rows(out, n)
   for _, f in ipairs(shown()) do
     local x, y = lies(f.m and f.m.map)
-    f.seen = x ~= nil and fits(f)
+    f.seen = x ~= nil
     if f.seen then
       local r, p, surf = set(f.row, f.x + x * 16, f.y + y * 16), f.pet, f.go == "surf"
       p.raiseY, p.scale, p.pull, p.carries, r.setBack = 0, nil, nil, nil, nil
@@ -347,11 +322,11 @@ local function tell(speed)
   end
   if not Limits.take(bucket, 1, 11, 4, Friends.now / 60) then return end      -- under the limit of the relay: the next frame tells more
   local around
-  if new then around = {} for _, e in ipairs(Map.neighborList or {}) do around[#around + 1] = keyOf(e.map) end end
+  if new then around = {} for _, e in ipairs(Map.neighborList or {}) do around[#around + 1] = e.map end end
   local w, h = require("src.core.game3.connections").sizeOf(Map.currentDef())
   local gender = Runtime.getSession().gender
-  if Nearby.say({ type = "e3d_here", map = keyOf(map), w = w, h = h, x = x, y = y, z = P.elevation, face = P.facing, go = go, n = n, hop = P.jumping or P.surfHopping or P.dismounting or nil, busy = busy,
-    game = game(), girl = gender == 1 or gender == "female" or nil, mon = lead.mon, form = lead.form, shiny = lead.shiny, around = around }) then
+  if Nearby.say({ type = "e3d_here", map = map, w = w, h = h, x = x, y = y, z = P.elevation, face = P.facing, go = go, n = n, hop = P.jumping or P.surfHopping or P.dismounting or nil, busy = busy,
+    girl = gender == 1 or gender == "female" or nil, mon = lead.mon, form = lead.form, shiny = lead.shiny, around = around }) then
     sent.map, sent.id, sent.at, sent.x, sent.y, sent.face, sent.go, sent.n, sent.busy, sent.mon, sent.shiny, sent.form = true, map, Friends.now, x, y, P.facing, go, n, busy, lead.mon, lead.shiny, lead.form
   end
 end

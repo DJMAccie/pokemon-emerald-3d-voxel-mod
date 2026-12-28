@@ -76,7 +76,6 @@ return function(Relay, on)
     local inner = Wire.sanitize(raw)
     if not inner then return end
     inner.relay = nil
-    if room.xg then return self:xgMessage(room, m, inner) end
     if room.stage ~= "battling" or not allowed(room, m, inner.type) then return end
     local text = Json.encode(inner)
     if #text > (BIG[inner.type] and self.limit.INNER_BIG or self.limit.INNER) then return end

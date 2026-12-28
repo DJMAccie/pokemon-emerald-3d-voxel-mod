@@ -53,7 +53,6 @@ return function(Relay, on)
     local seat, at = 0, 1
     while room.members[at] and room.members[at].seat == seat do seat, at = seat + 1, at + 1 end
     local m = { s = s, id = s.id, name = s.name, avatar = s.avatar, seat = seat, ready = false, clientSeq = 0, out = 0, low = 1, queue = {}, bytes = 0 }
-    if room.xg then m.gen = room.xg.gens[seat + 1] end
     table.insert(room.members, at, m)
     s.room, s.member, s.lost, s.result = room, m, nil, nil
     room.host = room.host or s.id
@@ -64,11 +63,11 @@ return function(Relay, on)
   function Relay:roomState(room)
     local players = {}
     for i, m in ipairs(room.members) do
-      players[i] = { id = m.id, name = m.name, verified = false, role = Protocol2.SEAT_ROLES[m.seat], ready = m.ready, online = m.s ~= nil and m.s.conn ~= nil, seat = m.seat, gen = m.gen, avatar = (room.engine == 3 or room.xg) and m.avatar or nil }
+      players[i] = { id = m.id, name = m.name, verified = false, role = Protocol2.SEAT_ROLES[m.seat], ready = m.ready, online = m.s ~= nil and m.s.conn ~= nil, seat = m.seat, avatar = room.engine == 3 and m.avatar or nil }
     end
     return { type = "room_state", room = room.id, intent = room.intent, engine = room.engine, profile = room.profile, rule = room.profile.rule, seats = room.seats,
       locked = room.pin ~= nil, listed = room.listed == true, auto = room.auto == true, origin = room.origin, players = players, spectators = {}, stage = room.stage, host = room.host,
-      seed = room.seed, match = room.match, maxSpectators = 0, deadlines = {}, leader = room.leader, mode = room.xg and room.xg.mode, xg = room.xg and self:xgSnapshot(room.xg) }
+      seed = room.seed, match = room.match, maxSpectators = 0, deadlines = {}, leader = room.leader }
   end
 
   function Relay:cast(room, msg)                               -- to everybody in the room
@@ -135,7 +134,6 @@ return function(Relay, on)
     if not room then return end
     s.room, s.member = nil, nil
     self:touch(s)
-    if room.xg then return self:xgLeave(room, m) end
     m.s, m.queue = nil, {}
     self:leaveRound(room, m)
     if self:othersFight(room) then
@@ -179,11 +177,10 @@ return function(Relay, on)
     self:castRoom(room)
   end
 
-  -- Ends the room for everybody. xg rooms say it in their own way first.
+  -- Ends the room for everybody.
   function Relay:closeRoom(room, why, seat, detail)
     if self.rooms[room.id] ~= room then return end
     self:abortRound(room, "left")
-    if room.xg then self:relayInner(room, { type = "xg_closed", why = why, seat = seat, detail = detail }) end
     self.rooms[room.id] = nil
     for _, m in ipairs(room.members) do
       local s = m.s
@@ -258,7 +255,7 @@ return function(Relay, on)
 
   function on.room_ready(self, s, msg)                         -- only generation 1 and 2; an empty team = not ready any more
     local room, m = s.room, s.member
-    if not room or room.xg or room.engine == 3 or room.stage == "battling" then return end
+    if not room or room.engine == 3 or room.stage == "battling" then return end
     m.party = msg.party or {}
     m.ready = #m.party > 0
     local ready = 0
@@ -274,7 +271,7 @@ return function(Relay, on)
   -- The host's client sends this before it leaves a battle room, also when the other one still sees the last turn.
   function on.room_close(self, s)
     local room = s.room
-    if not room or room.xg or room.host ~= s.id then return end
+    if not room or room.host ~= s.id then return end
     if room.engine == 3 or self:othersFight(room, s.member) then return self:leave(s) end
     self:closeRoom(room, "closed")
   end
@@ -284,9 +281,7 @@ return function(Relay, on)
       for _, m in ipairs(room.members) do if m.full and m.s then self:kickSlow(m) break end end
     end
     for _, room in pairs(self.rooms) do
-      if room.xg then
-        self:tickXg(room, now)
-      elseif (room.stage == "waiting" or room.stage == "ready") and now - room.touched > self.limit.IDLE then
+      if (room.stage == "waiting" or room.stage == "ready") and now - room.touched > self.limit.IDLE then
         self:closeRoom(room, "idle")
       else
         self:tickRound(room, now)

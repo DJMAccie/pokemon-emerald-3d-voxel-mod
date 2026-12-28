@@ -11,7 +11,7 @@ Relay.__index = Relay
 Relay.RULES = 1                                                -- higher when our own rules change: two apps with another number cannot play together
 
 local on = {}                                                  -- message type -> function(relay, session, message)
-for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Xgen", "Here" }) do
+for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Here" }) do
   require("src.relay." .. part)(Relay, on)
 end
 
@@ -200,7 +200,7 @@ end
 local STATUS = { trade = "trading", battle = "battling", chat = "chatting", card = "chatting" }
 
 function Relay:status(s)
-  if s.room then return STATUS[s.room.xg and s.room.xg.mode or s.room.intent] or "busy" end
+  if s.room then return STATUS[s.room.intent] or "busy" end
   return s.presence.status or "idle"
 end
 
