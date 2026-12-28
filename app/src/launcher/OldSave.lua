@@ -2,9 +2,13 @@
 local OldSave = {}
 local MOD = "mods/emerald_3d_voxel_mod/"        -- only ROM data from here: old mod files would hide the ones in the app
 
-local function files()
+local function saves(list, version)
+  for n = 1, 9 do list[#list + 1] = ("saves/%s/slot%d.lua"):format(version, n) end       -- the engine finds the slots on the disk itself
+end
+
+local function emerald()
   local list = {}
-  for n = 1, 9 do list[n] = "saves/emerald/slot" .. n .. ".lua" end       -- the engine finds the slots on the disk itself
+  saves(list, "emerald")
   list[#list + 1] = MOD .. "baseroms/stadium2.z64"
   for _, look in ipairs({ "normal", "shiny" }) do
     for dex = 252, 386 do list[#list + 1] = ("%scolosseum/%s/%d.dsm"):format(MOD, look, dex) end
@@ -12,13 +16,17 @@ local function files()
   return list
 end
 
--- Returns the number of copied files. `from` is for tests.
-function OldSave.copy(from)
-  local fs = love.filesystem
-  if fs.getInfo("emerald-3d.started") then return 0 end
-  from = from or fs.getSaveDirectory():gsub("[/\\]+$", ""):gsub("[^/\\]+$", "pokemon-love2d")
-  local n = 0
-  for _, name in ipairs(files()) do
+local function others()
+  local list = {}
+  for _, version in ipairs({ "red", "blue", "yellow", "gold", "silver", "crystal", "firered", "leafgreen", "ruby", "sapphire" }) do saves(list, version) end
+  return list
+end
+
+-- Copies what is not there yet and then writes `mark`, so it happens once. Returns the number of files and true, or not true: try again next time.
+local function once(mark, list, from)
+  local fs, n = love.filesystem, 0
+  if fs.getInfo(mark) then return 0, true end
+  for _, name in ipairs(list) do
     if not fs.getInfo(name) then
       local f, openErr, code = io.open(from .. "/" .. name, "rb")
       if not f and code ~= 2 then
@@ -35,8 +43,16 @@ function OldSave.copy(from)
       end
     end
   end
-  fs.write("emerald-3d.started", "1")
-  return n
+  fs.write(mark, "1")
+  return n, true
+end
+
+-- Returns the number of copied files. `from` is for tests. The other games came later, so they have a mark of their own.
+function OldSave.copy(from)
+  from = from or love.filesystem.getSaveDirectory():gsub("[/\\]+$", ""):gsub("[^/\\]+$", "pokemon-love2d")
+  local n, ok = once("emerald-3d.started", emerald(), from)
+  if not ok then return n end
+  return n + once("emerald-3d.started-all", others(), from)
 end
 
 return OldSave

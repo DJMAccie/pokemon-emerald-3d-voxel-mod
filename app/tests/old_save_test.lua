@@ -25,5 +25,12 @@ dest = {}; sources = {}; assert(OldSave.copy('/old') == 0); assert(dest['emerald
 dest = {}; sources = {[slot]='first',['saves/emerald/slot2.lua']='second'}
 assert(OldSave.copy('/old') == 2)
 sources[slot]='changed';assert(OldSave.copy('/old') == 0 and dest[slot]=='first')
+-- the other ten games came later: a player who started the app before them gets their saves too, once
+local red, ruby = 'saves/red/slot3.lua', 'saves/ruby/slot9.lua'
+dest = {['emerald-3d.started'] = '1', [ruby] = 'mine'}; sources = {[slot] = 'old', [red] = 'red', [ruby] = 'ruby', ['saves/firered/slot1.lua'] = 'fr', ['saves/red/slot10.lua'] = 'x', ['roms/red.gb'] = 'rom'}
+assert(OldSave.copy('/old') == 2 and dest[red] == 'red' and dest['saves/firered/slot1.lua'] == 'fr' and dest[ruby] == 'mine' and not dest[slot] and not dest['roms/red.gb'])
+sources['saves/blue/slot1.lua'] = 'blue'; assert(OldSave.copy('/old') == 0 and dest['emerald-3d.started-all'])
+dest = {}; mode = 'open'; assert(OldSave.copy('/old') == 0 and not dest[red]); mode = nil; assert(OldSave.copy('/old') == 5)     -- it failed: all of it again the next time
+dest = {['emerald-3d.started'] = '1'}; mode = 'write'; assert(OldSave.copy('/old') == 0 and not dest['emerald-3d.started-all'] and not dest[red]); mode = nil; assert(OldSave.copy('/old') == 4)
 io.open = realopen
 print('old save tests passed')

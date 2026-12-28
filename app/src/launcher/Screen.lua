@@ -1,4 +1,4 @@
--- Emerald 3D: how the launcher looks and which part of it you point at. One screen, three files, one button. GPL-3.0.
+-- Emerald 3D: how the launcher looks and which part of it you point at. What is on a page is in src/launcher/Pages.lua. GPL-3.0.
 local Gem = require("src.launcher.Gem")
 local Phone = require("src.launcher.Phone")
 local SafeArea = require("src.core.SafeArea")
@@ -72,33 +72,196 @@ function Screen:text(text, x, y, c, scale)
   love.graphics.print(text, math.floor(x), math.floor(y) - 8 * scale, 0, scale)
 end
 
--- A key: green when it is the next thing to do, else white. It is remembered so a click can find it.
--- A finger is less precise than a mouse: on a phone everything `around` the key counts too.
-function Screen:button(id, label, right, y, strong, w, around)
-  local t, text, h = self.theme, self.font:getWidth(label), w and 29 or 22
-  w = w or text + 18
-  local x = right - w
-  self.boxes[#self.boxes + 1] = Phone.on and around or { id = id, x = x, y = y, w = w, h = h }
-  self.boxes[#self.boxes].id = id
-  if self.focus == id then box(t.magenta, x - 2, y - 2, w + 4, h + 4) end
-  box(t.slate, x, y, w, h)
-  box(strong and t.green3 or t.key, x + 1, y + 1, w - 2, h - 2)
-  box(strong and t.green or t.white, x + 1, y + 1, w - 2, h - 4)
-  if strong then rect(t.green1, x + 3, y + 1, w - 6, 1) end
-  self:text(label, x + (w - text) / 2, y + (h - 12) / 2, strong and t.white or t.ink)
+-- LAYOUT: first every part of a page gets its place, then draw() paints them. So a key press can scroll and look again without a picture.
+local PAD, HEAD, FOOT, GEM = 11, 34, 44, 166          -- edge of the red device, the name above it, the keys below the card, the dark screen beside it
+local KEYS = { name = { "1234567890", "QWERTYUIOP", "ASDFGHJKL#", "ZXCVBNM-._" }, code = { "1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" } }
+
+function Screen:say(text, x, y, c, scale) self.words[#self.words + 1] = { text = text, x = x, y = y, c = c, scale = scale or 1 } end
+function Screen:wrap(text, width) return select(2, self.font:getWrap(text, width)) end
+
+-- A key. `hit` = where a finger may touch it: that is less precise than a mouse, so on a phone the space around the key counts too.
+function Screen:key(k, x, y, w, h, hit)
+  hit = Phone.on and hit or { x, y, w, h }
+  local b = { id = k.id, label = k.label, strong = k.strong, dim = k.dim, x = x, y = y, w = w, h = h, row = k.row, hx = hit[1], hy = hit[2], hw = hit[3], hh = hit[4] }
+  self.boxes[#self.boxes + 1] = b
 end
 
--- rows: { id, name, hint, state = "missing"|"busy"|"ready", status, wrong }; play: may the game start?; complete: no more ROMs to ask for; newer: a version to get.
-function Screen:draw(rows, fill, play, complete, newer)
+-- What a row needs next to its texts and how many lines the texts take; a line is 15 high.
+local function measure(self, row, column)
+  local keys = 0
+  for _, k in ipairs(row.keys or {}) do k.w = self.font:getWidth(k.label) + 18; keys = keys + k.w + 6 end
+  if keys == 0 and row.status then keys = self.font:getWidth(row.status) + 8 end
+  row.big = row.big and self.font:getWidth(row.name) * 2 <= column - keys
+  row.names = row.big and { row.name } or self:wrap(row.name, column - keys)
+  row.hints = self:wrap(row.wrong or row.hint or "", row.keys and column - keys or column)
+  row.more = (#row.names + math.max(1, #row.hints) - 2) * 15 + (row.big and 12 or 0)
+end
+
+function Screen:rows(rows, left, top, column, room)
+  local high, all, more = 49, 0, 0
+  for _, row in ipairs(rows) do measure(self, row, column); all = all + 49 + row.more; more = more + row.more end
+  if all > room then high = math.max(44, math.min(49, math.floor(room / math.floor(room / 44)))) end      -- a little lower, so that one more fits
+  local function size(i) return high + rows[i].more end
+
+  -- the first and the last row in view
+  local last, free = #rows, room
+  while last > 0 and free >= size(last) do free = free - size(last); last = last - 1 end
+  local most = math.min(#rows, last + 1)        -- the list never goes further up than this
+  local function ends(first)
+    local i, y = first, size(first)
+    while rows[i + 1] and y + size(i + 1) <= room do i = i + 1; y = y + size(i) end
+    return i
+  end
+  self.first = math.max(1, math.min(self.first or 1, most))
+  for i, row in ipairs(rows) do
+    if self.wanted and row.id == self.wanted then
+      if i < self.first then self.first = i end
+      while ends(self.first) < i do self.first = self.first + 1 end
+    end
+  end
+  self.wanted = nil
+  self.last, self.most, self.high = ends(self.first), most, high
+
+  local y = top
+  for i = self.first, self.last do
+    local row, h = rows[i], size(i)
+    if i > self.first then self.lines[#self.lines + 1] = { left, y, column } end
+    local right, scale = left + column, row.big and 2 or 1
+    for n, k in ipairs(row.keys or {}) do
+      k.row = i
+      local edge = n == 1 and right + 10 or right + 3
+      right = right - k.w
+      local start = #row.keys == 1 and left - 10 or right - 3
+      self:key(k, right, y + math.floor((h - 21) / 2), k.w, 22, { start, y, edge - start, h })
+      right = right - 6
+    end
+    if not row.keys and row.status then self:say(row.status, left + column - self.font:getWidth(row.status), y + 11, row.good and "green" or "soft") end
+    local ty = y + 11 + math.floor((high - 49) / 2)
+    for _, text in ipairs(row.names) do self:say(text, left, ty, "ink", scale); ty = ty + 15 + (row.big and 12 or 0) end
+    for n, text in ipairs(row.hints) do self:say(text, left, ty + 2 + (n - 1) * 15, row.wrong and "wrong" or "soft") end
+    y = y + h
+  end
+  return (more == 0 or all <= room) and y - top or room           -- a long list keeps its height while it goes up and down
+end
+
+-- A line to type in with its own keys: they work with a finger, a mouse and a controller, and the keyboard of a phone would cover half the page.
+function Screen:field(field, left, top, column, room)
+  local texts = self:wrap(field.wrong or field.label, column)
+  for i, text in ipairs(texts) do self:say(text, left, top + 9 + (i - 1) * 15, field.wrong and "wrong" or "soft") end
+  local y = top + 24 + (#texts - 1) * 15
+  self.input = { left, y, column - 52, 22 }
+  self:say(field.show, left + 7, y + 6, "ink")
+  self:key({ id = "del", label = "Del" }, left + column - 46, y, 46, 22, { left + column - 52, y - 4, 62, 28 })
+  y = y + 27
+  local kw, kh = math.floor(column / 10), math.max(17, math.min(38, math.floor((room - (y - top)) / 4)))
+  for r, keys in ipairs(KEYS[field.kind]) do
+    local x = left + math.floor((column - #keys * kw) / 2)
+    for c = 1, #keys do
+      local kx, ky = x + (c - 1) * kw, y + (r - 1) * kh
+      self:key({ id = "key:" .. keys:sub(c, c), label = keys:sub(c, c) }, kx + 1, ky + 1, kw - 2, kh - 2, { kx, ky, kw, kh })
+    end
+  end
+  return y + 4 * kh + 2 - top
+end
+
+-- page = { rows = { { id, name, hint, wrong, status, good, big, keys = { { id, label, strong } } } } or field = { kind, label, wrong, show },
+--   foot = { { id, label, strong } }, home = true: the big gem, fill = 0..1: how much of it is there, drop = text below it, newer = a version to get }
+function Screen:layout(page)
   local X, Y, W, H = SafeArea.windowRect()   -- without the notch and the rounded corners of a phone
   local dots = love.graphics.getDPIScale()   -- pixels of the screen in one unit: 1 on a computer, 2 to 4 on a phone
   local s = (Phone.on and math.min(W / 350, H / 300) or math.min(W / 480, H / 340)) * dots
   if s > 1 then s = math.floor(s) end      -- whole pixels; a very small window shrinks everything
   local small = math.max(math.min(1, s), s - 1) / dots
   s = s / dots
-  X, Y = math.floor(X * dots + .5) / dots, math.floor(Y * dots + .5) / dots
-  local w, h, t = W / s, H / s, self.theme
-  self.scale, self.boxes, self.x, self.y = s, {}, X, Y
+  self.page, self.scale, self.small, self.boxes, self.words, self.lines, self.input = page, s, small, {}, {}, {}, nil
+  self.x, self.y = math.floor(X * dots + .5) / dots, math.floor(Y * dots + .5) / dots
+  local w, h = W / s, H / s
+  self.w, self.h = w, h
+
+  -- the credit: small and without a box, but always there and easy to read (the licence of the engine asks for that)
+  self.credit = {}
+  local bottom = H / small
+  if love.system.getOS() == "Android" then bottom = bottom - 26 / small end   -- its home bar covers our picture after the file picker
+  for _, text in ipairs(CREDIT) do
+    for _, part in ipairs(self:wrap(text, W / small - 24)) do self.credit[#self.credit + 1] = { text = part, x = math.floor((W / small - self.font:getWidth(part)) / 2) } end
+  end
+  for i, line in ipairs(self.credit) do line.y = math.floor(bottom - 17 - (#self.credit - i) * 17) end
+  local free = (self.credit[1].y - 6) * small / s                               -- all the rest has to stay above it
+
+  -- the red device: a dark screen with the gem (beside or above the card, only when there is room) and a white card
+  local wide = w >= 548
+  local column = math.min(300, w - 60)
+  local cardW = column + 20
+  local devW = cardW + PAD * 2 + (wide and GEM + 9 or 0)
+  local x0 = math.floor((w - devW) / 2)
+  local cx = x0 + PAD + (wide and GEM + 9 or 0)
+  local left, head, room = cx + 10, HEAD, math.floor(free - 8 - HEAD - PAD * 2 - 3 - FOOT)
+  if room < 132 then head, room = 0, room + HEAD end                            -- so small that three rows would not fit: no name above it
+  local inside = page.field and self:field(page.field, left, 0, column, room) or self:rows(page.rows, left, 0, column, room)
+  local cardH = inside + FOOT
+  local newer = page.newer and not wide and room - inside >= 29 and 29 or 0
+  local above = not wide and page.home and room - inside - newer - 9 or 0
+  above = above >= 120 and math.min(190, above) or 0
+  local devH = cardH + PAD * 2 + 3 + (above > 0 and above + 9 or 0)
+  local top = math.max(4, math.floor((free - head - devH - newer) / 2))
+  local y0 = top + head
+  local cy = y0 + PAD + (above > 0 and above + 9 or 0)
+  for _, b in ipairs(self.boxes) do b.y, b.hy = b.y + cy, b.hy + cy end          -- until here they counted from the top of the card
+  for _, word in ipairs(self.words) do word.y = word.y + cy end
+  for _, line in ipairs(self.lines) do line[2] = line[2] + cy end
+  if self.input then self.input[2] = self.input[2] + cy end
+  self.name = head > 0 and { x0, top } or nil
+  self.device = { x0, y0, devW, devH }
+  self.card = { cx, cy, cardW, cardH }
+  self.gem = wide and { x0 + PAD, y0 + PAD, GEM, cardH } or above > 0 and { x0 + PAD, y0 + PAD, cardW, above } or nil
+  self.stone = nil
+  if self.gem then                                                               -- as big as fits: 9.2 sizes above its middle, 6.7 below
+    local gx, gy, gw, gh = unpack(self.gem)
+    local middle = gh / 2 - (page.drop and 14 or 4)
+    self.stone = { gx + gw / 2, gy + middle, math.min(wide and 7 or 6, math.floor((middle - 6) / 9.2)) }
+  end
+
+  -- the keys below: the strong one gets the space that is left. A list that is too long gets two more, to go up and down
+  local y = cy + inside
+  self.lines[#self.lines + 1] = { left, y, column }
+  local foot, total, wideKey = {}, 0, 1
+  for i, k in ipairs(page.foot) do
+    foot[#foot + 1] = { id = k.id, label = k.label, strong = k.strong, w = math.max(64, self.font:getWidth(k.label) + 18) }
+    if i == 1 and not page.field and not page.home and self.most > 1 then
+      foot[2] = { id = "up", label = "\226\150\178", w = 40, dim = self.first == 1 }
+      foot[3] = { id = "down", label = "\226\150\188", w = 40, dim = self.last == #page.rows }
+    end
+    if k.strong then wideKey = #foot end
+  end
+  for _, k in ipairs(foot) do total = total + k.w + 8 end
+  if wideKey > 1 or #foot ~= #page.foot then foot[wideKey].w = foot[wideKey].w + column + 8 - total
+  else for i, k in ipairs(foot) do k.w = math.floor((column + 8) / #foot) - 8 end end
+  local x = left
+  for i, k in ipairs(foot) do
+    self:key(k, x, y + 8, k.w, 29, { x - (i == 1 and 10 or 4), y, k.w + (i == 1 and 14 or i == #foot and 14 or 8), FOOT })
+    x = x + k.w + 8
+  end
+  if page.newer and (wide or newer > 0) then
+    local k = { id = "newer", label = "Get version " .. page.newer }
+    local kw, ky = self.font:getWidth(k.label) + 18, wide and top + 2 or y0 + devH + 7
+    self:key(k, x0 + devW - kw, ky, kw, 22, { x0 + devW - kw - 8, ky - 6, kw + 16, 32 })
+  end
+end
+
+-- A key: green when it is the next thing to do, else white.
+function Screen:paint(b)
+  local t, x, y, w, h = self.theme, b.x, b.y, b.w, b.h
+  if self.focus == b.id then box(t.magenta, x - 2, y - 2, w + 4, h + 4) end
+  box(t.slate, x, y, w, h)
+  box(b.strong and t.green3 or t.key, x + 1, y + 1, w - 2, h - 2)
+  box(b.strong and t.green or t.white, x + 1, y + 1, w - 2, h - 4)
+  if b.strong then rect(t.green1, x + 3, y + 1, w - 6, 1) end
+  self:text(b.label, x + (w - self.font:getWidth(b.label)) / 2, y + (h - 12) / 2, b.strong and t.white or b.dim and t.key or t.ink)
+end
+
+function Screen:draw(page)
+  self:layout(page)
+  local t, s, h = self.theme, self.scale, self.h
   love.graphics.push("all")
   love.graphics.setFont(self.font)
   love.graphics.setLineStyle("rough")
@@ -106,75 +269,55 @@ function Screen:draw(rows, fill, play, complete, newer)
   love.graphics.scale(s)
   wall(t, love.graphics.getWidth() / s, love.graphics.getHeight() / s, self.yaw * .25)
   love.graphics.origin()
-  love.graphics.translate(X, Y)
+  love.graphics.translate(self.x, self.y)
   love.graphics.scale(s)
 
-  -- the red device: a dark screen with the gem (beside or above the card, only when there is room) and a white card with the files
-  local ROW, PAD, SCREEN = 49, 11, 166
-  local wide = w >= 548
-  local column = math.min(300, w - 60)
-  local cardW, cardH = column + 20, #rows * ROW + 44
-  local above = not wide and h >= 520 and math.min(190, math.floor(h - 372)) or 0
-  local devW, devH = cardW + PAD * 2 + (wide and SCREEN + 9 or 0), cardH + PAD * 2 + 3 + (above > 0 and above + 9 or 0)
-  local x0 = math.floor((w - devW) / 2)
-  local top = math.max(8, math.floor((h - 26 - 34 - devH) / 2))
-  local y0 = top + 34
-  local drop = complete and "" or Phone.on and "Tap to choose a ROM" or "Drop your ROMs here"
+  if self.name then
+    local x, y = unpack(self.name)
+    box(t.slate, x + 2, y + 2, 282, 26)
+    box(t.white, x, y, 282, 26)
+    color(t.ink)
+    for i = 1, #WORD, 4 do love.graphics.rectangle("fill", x + 12 + WORD[i] * 2, y + 7 + WORD[i + 1] * 2, WORD[i + 2] * 2, WORD[i + 3] * 2) end
+  end
 
-  box(t.slate, x0 + 2, top + 2, 282, 26)
-  box(t.white, x0, top, 282, 26)
-  color(t.ink)
-  for i = 1, #WORD, 4 do love.graphics.rectangle("fill", x0 + 12 + WORD[i] * 2, top + 7 + WORD[i + 1] * 2, WORD[i + 2] * 2, WORD[i + 3] * 2) end
+  local x, y, devW, devH = unpack(self.device)
+  box(t.shadow, x + 4, y + 4, devW, devH)
+  box(t.red4, x, y, devW, devH)
+  box(t.red3, x + 1, y + 1, devW - 2, devH - 2)
+  box(t.red, x + 1, y + 1, devW - 4, devH - 5)
+  rect(t.red1, x + 3, y + 1, devW - 8, 1); rect(t.red1, x + 1, y + 3, 1, devH - 9)
 
-  box(t.shadow, x0 + 4, y0 + 4, devW, devH)
-  box(t.red4, x0, y0, devW, devH)
-  box(t.red3, x0 + 1, y0 + 1, devW - 2, devH - 2)
-  box(t.red, x0 + 1, y0 + 1, devW - 4, devH - 5)
-  rect(t.red1, x0 + 3, y0 + 1, devW - 8, 1); rect(t.red1, x0 + 1, y0 + 3, 1, devH - 9)
-
-  local cx, cy = x0 + PAD, y0 + PAD
-  local gemW, gemH = wide and SCREEN or cardW, wide and cardH or above
-  if gemH > 0 then
-    box(t.red4, cx - 2, cy - 2, gemW + 4, gemH + 4)
-    box(t.slate, cx, cy, gemW, gemH)
+  if self.gem then
+    local gx, gy, gw, gh = unpack(self.gem)
+    local drop = page.drop or ""
+    box(t.red4, gx - 2, gy - 2, gw + 4, gh + 4)
+    box(t.slate, gx, gy, gw, gh)
     color(t.scan)
-    for y = 4, gemH - 5, 4 do love.graphics.rectangle("fill", cx + 2, cy + y, gemW - 4, 1) end
-    Gem.draw(cx + gemW / 2, cy + gemH / 2 - (drop ~= "" and 14 or 4), wide and 7 or gemH >= 180 and 6 or 5, self.yaw, fill, t.gem)
-    self:text(drop, cx + (gemW - self.font:getWidth(drop)) / 2, cy + gemH - 25, t.white)
-    if wide then cx = cx + gemW + 9 else cy = cy + gemH + 9 end
-  end
-  box(t.red4, cx - 2, cy - 2, cardW + 4, cardH + 4)
-  box(t.white, cx, cy, cardW, cardH)
-  local left, right, y = cx + 10, cx + 10 + column, cy
-  for i, row in ipairs(rows) do
-    if i > 1 then rect(t.line, left, y, column, 1) end
-    self:text(row.name, left, y + 11, t.ink)
-    if row.state == "missing" then self:button(row.id, "Choose", right, y + 14, row.needed, nil, { x = cx, y = y, w = cardW, h = ROW })
-    else self:text(row.status, right - self.font:getWidth(row.status), y + 11, row.state == "ready" and t.green or t.soft) end
-    self:text(row.wrong or row.hint, left, y + 28, row.wrong and t.wrong or t.soft)
-    y = y + ROW
-  end
-  rect(t.line, left, y, column, 1)
-  if play then self:button("play", "Play", right, y + 7, true, column, { x = cx, y = y, w = cardW, h = 44 })
-  elseif gemH == 0 then self:text(drop, left + (column - self.font:getWidth(drop)) / 2, y + 16, t.ink)
-  else self:text("You need your own games.", left + (column - self.font:getWidth("You need your own games.")) / 2, y + 16, t.soft) end
-  if newer then
-    local at = wide and top + 2 or y0 + devH + 7
-    self:button("newer", "Get version " .. newer, x0 + devW, at, false, nil, { x = x0 + devW - 150, y = at - 8, w = 158, h = 38 })
+    for line = 4, gh - 5, 4 do love.graphics.rectangle("fill", gx + 2, gy + line, gw - 4, 1) end
+    Gem.draw(self.stone[1], self.stone[2], self.stone[3], self.yaw, page.fill or 0, t.gem)
+    self:text(drop, gx + (gw - self.font:getWidth(drop)) / 2, gy + gh - 25, t.white)
   end
 
-  -- the credit: small and without a box, but always there and easy to read (the licence of the engine asks for that)
-  love.graphics.scale(small / s)
-  local bottom, lines = H / small, {}
-  for _, text in ipairs(CREDIT) do
-    local _, parts = self.font:getWrap(text, W / small - 24)
-    for _, part in ipairs(parts) do lines[#lines + 1] = part end
+  local cx, cy, cw, ch = unpack(self.card)
+  box(t.red4, cx - 2, cy - 2, cw + 4, ch + 4)
+  box(t.white, cx, cy, cw, ch)
+  for _, line in ipairs(self.lines) do rect(t.line, line[1], line[2], line[3], 1) end
+  if page.rows and self.most > 1 then                       -- where are we in the list
+    local bar = ch - FOOT - 8
+    rect(t.line, cx + cw - 6, cy + 4, 2, bar)
+    rect(t.soft, cx + cw - 6, cy + 4 + math.floor(bar * (self.first - 1) / #page.rows), 2, math.ceil(bar * (self.last - self.first + 1) / #page.rows))
   end
-  if love.system.getOS() == "Android" then bottom = bottom - 26 / small end   -- its home bar covers our picture after the file picker
-  for i, line in ipairs(lines) do
-    local tx, ty = (W / small - self.font:getWidth(line)) / 2, bottom - 17 - (#lines - i) * 17
-    self:text(line, tx + 1, ty + 1, t.shadow)
-    self:text(line, tx, ty, t.white)
+  if self.input then
+    local ix, iy, iw, ih = unpack(self.input)
+    box(t.slate, ix, iy, iw, ih); box(t.white, ix + 1, iy + 1, iw - 2, ih - 2)
+  end
+  for _, word in ipairs(self.words) do self:text(word.text, word.x, word.y, t[word.c], word.scale) end
+  for _, b in ipairs(self.boxes) do self:paint(b) end
+
+  love.graphics.scale(self.small / s)
+  for _, line in ipairs(self.credit) do
+    self:text(line.text, line.x + 1, line.y + 1, t.shadow)
+    self:text(line.text, line.x, line.y, t.white)
   end
   love.graphics.pop()
 end
@@ -182,15 +325,73 @@ end
 function Screen:at(x, y)
   x, y = (x - (self.x or 0)) / (self.scale or 1), (y - (self.y or 0)) / (self.scale or 1)
   for _, b in ipairs(self.boxes) do
-    if x >= b.x and x < b.x + b.w and y >= b.y and y < b.y + b.h then return b.id end
+    if x >= b.hx and x < b.hx + b.hw and y >= b.hy and y < b.hy + b.hh then return b.id end
   end
 end
 
-function Screen:move(step)
-  if #self.boxes == 0 then self.focus = nil return end
-  local at = step > 0 and 0 or #self.boxes + 1
-  for i, b in ipairs(self.boxes) do if b.id == self.focus then at = i end end
-  self.focus = self.boxes[(at + step - 1) % #self.boxes + 1].id
+-- The list goes up or down by so many rows.
+function Screen:scroll(rows)
+  if not self.page or not self.page.rows then return end
+  self.first = math.max(1, math.min(self.most, self.first + rows))
+end
+
+-- The box that is nearest in a direction. Something straight ahead wins from something that is a little closer but to the side.
+local function nearest(boxes, from, dx, dy, fits)
+  local best, least
+  for _, b in ipairs(boxes) do
+    local x, y = b.x + b.w / 2 - from.x - from.w / 2, b.y + b.h / 2 - from.y - from.h / 2
+    local ahead, aside = dx * x + dy * y, math.abs(dx * y) + math.abs(dy * x)
+    if b ~= from and ahead > 3 and fits(b, aside) and (not least or ahead * 2 + aside < least) then best, least = b, ahead * 2 + aside end
+  end
+  return best
+end
+
+-- Another page: from the top, with nothing in focus.
+function Screen:reset() self.first, self.focus, self.at_row = 1, nil, nil end
+
+-- The focus walks over the keys, from the foot back to the top, and the list goes along with it.
+function Screen:move(dx, dy)
+  local from, main
+  for _, b in ipairs(self.boxes) do
+    if b.id == self.focus then from = b end
+    if not b.row and (not main or b.strong and not main.strong) then main = b end       -- the key below the list where the focus goes first
+  end
+  local rows = self.page.rows
+  local at = from and from.row or not from and rows and self.at_row                      -- at_row: between two keys that are far apart
+  self.at_row = nil
+  if not from and (not at or dx ~= 0) then
+    local b = dy < 0 and main or self.boxes[1]
+    self.focus = b and b.id
+    return
+  end
+  if dx ~= 0 or not rows then
+    local b = nearest(self.boxes, from, dx, dy, function(_, aside) return dx == 0 or aside < 12 end)
+    if b then self.focus = b.id end
+    return
+  end
+  local i = (at or dy > 0 and 0 or #rows + 1) + dy
+  while rows[i] and not rows[i].keys do i = i + dy end
+  local beside = from and (not at or not rows[i] and dy < 0) and nearest(self.boxes, from, dx, dy, function(b) return not b.row end)      -- "Get version"
+  local edge = dy > 0 and self.most or 1
+  if at and not rows[i] and self.first ~= edge then self.first = edge       -- first show the text that is there
+  elseif beside then self.focus = beside.id
+  elseif rows[i] then
+    if not at then self.first = dy > 0 and 1 or self.most; self:layout(self.page) end
+    local first, last, keys = self.first, self.last, rows[i].keys
+    local second = at and from and rows[at].keys[2] and rows[at].keys[2].id == from.id
+    self.focus, self.wanted = keys[second and #keys or 1].id, rows[i].id
+    self:layout(self.page)
+    if self.first > last + 1 or self.last < first - 1 then                             -- too far: go one page and look at what is between
+      self.focus, self.first = nil, dy > 0 and last + 1 or 1
+      self.wanted = dy < 0 and rows[first - 1].id or nil
+      self:layout(self.page)
+      self.at_row = dy > 0 and self.last or self.first
+      return
+    end
+  elseif main then self.focus = main.id end
+  self:layout(self.page)
+  for _, b in ipairs(self.boxes) do if b.id == self.focus then return end end
+  self.focus = main and main.id                                    -- the key itself went out of view
 end
 
 return Screen
