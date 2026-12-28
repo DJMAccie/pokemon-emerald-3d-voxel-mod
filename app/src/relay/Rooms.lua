@@ -92,7 +92,10 @@ return function(Relay, on)
     if room.engine < 3 then                                    -- generation 3 sends its teams itself
       msg.peerName, msg.theirParty, msg.hostName, msg.hostParty, msg.guestName, msg.guestParty = peer.name, peer.party, host.name, host.party, guest.name, guest.party
     end
-    if m.s then self:tell(m.s, msg) end
+    if not m.s then return end
+    -- his client forgets that he waited here; else it opens this table again at the next host, while he walks around
+    if room.origin == "direct" then self:tell(m.s, { type = "direct_state", activity = room.activity, queued = false, why = "paired" }) end
+    self:tell(m.s, msg)
   end
 
   function Relay:start(room)

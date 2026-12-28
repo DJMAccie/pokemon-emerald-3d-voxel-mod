@@ -8,7 +8,7 @@ local Limits = require("src.relay.Limits")
 
 local Relay = {}
 Relay.__index = Relay
-Relay.RULES = 1                                                -- higher when our own rules change: two apps with another number cannot play together
+Relay.RULES = 2                                                -- higher when our own rules change: two apps with another number cannot play together
 
 local on = {}                                                  -- message type -> function(relay, session, message)
 for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Here" }) do

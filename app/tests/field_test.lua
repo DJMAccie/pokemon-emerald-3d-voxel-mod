@@ -304,7 +304,7 @@ for why, what in pairs {no = 'not now', busy = 'is busy', cant = "can't come", l
   meets(); frame('a'); pick(1); box('Waiting for MAY'); assert(spoke('e3d_ask').to == 'may1' and spoke('e3d_ask').what == 'trade'); run(50); hear('e3d_answer', {why = why}); read(what); quiet(why)
 end
 meets(); frame('a'); pick(2); box('Waiting'); assert(spoke('e3d_ask').what == 'battle'); run(30); frame('b'); quiet('B while waiting'); assert(spoke('e3d_off'))
-meets(); frame('a'); pick(2); box('Waiting'); for _, m in ipairs {{pin = 5, what = 'battle'}, {pin = '12', what = 'battle'}, {pin = '1234', what = 'trade'}, {id = 'other', pin = '1234', what = 'battle'}} do hear('e3d_answer', m) end; hear('e3d_off', {id = 'other'}); run(60); assert(Message.isOpen()); run(1600); quiet('wrong answers, and no answer at all')
+meets(); frame('a'); pick(2); box('Waiting'); for _, m in ipairs {{pin = 5, what = 'battle'}, {pin = '12', what = 'battle'}, {pin = '1234', what = 'trade'}, {id = 'other', pin = '1234', what = 'battle'}} do hear('e3d_answer', m) end; hear('e3d_off', {id = 'other'}); run(60); assert(Message.isOpen()); run(1600); read("didn't answer"); quiet('wrong answers, and no answer at all')
 -- yes: the save, and the same number for both
 meets(); frame('a'); pick(1); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'trade'}); save(); untilTrue('the pin', battle); local q = battle()[1]; assert(q.pin == '0427' and q.auto == false and q.activity == 'trade' and saves == 1)
 run(100); match('trade'); untilTrue('the room', function() return space.mapId == 'EM_TRADE_CENTER' end); gone('in the trade room'); assert(session.dynamicWarp.map == 'EM_ROUTE101' and session.dynamicWarp.x == 12 and not spoke('e3d_off'))
@@ -319,6 +319,13 @@ meets(); hear('e3d_ask', {what = 'trade'}); box('MAY: Would you like to trade');
 Link.doLinkRoomExit(); run(20)
 meets(); hear('e3d_ask', {what = 'battle'}); box('Would you like to battle'); pick(2); quiet('NO'); assert(spoke('e3d_answer').why == 'no'); Net.said = {}; hear('e3d_ask', {what = 'battle'}); run(5); assert(free() and spoke('e3d_answer').why == 'no', 'no second question after a no'); run(1900); Net.said = {}; hear('e3d_ask', {what = 'battle'}); box('battle'); hear('e3d_off'); read("isn't here"); quiet('he does not want to any more'); assert(not spoke('e3d_answer'))
 meets(); hear('e3d_ask', {what = 'trade'}); menu(); hear('e3d_off'); read("isn't here"); quiet('off at the list')
+-- after a yes that came to nothing he may ask again at once, and so may somebody else
+meets(); hear('e3d_ask', {what = 'trade'}); pick(1); untilTrue('yes', function() return spoke('e3d_answer') end); hear('e3d_off'); read("isn't here"); quiet('he turned back'); hear('e3d_ask', {what = 'trade'}); box('MAY: Would you like to trade'); hear('e3d_off'); read("isn't here")
+beside('wes3', 'WES'); run(20); hear('e3d_ask', {id = 'wes3', what = 'battle'}); box('WES: Would you like to battle'); frame('b'); menu(); frame('b'); quiet('another friend')
+-- the host goes away: the new one knows nothing of the question. With a number from the old one both go on
+meets(); frame('a'); pick(1); box('Waiting'); Net.on.lobby_welcome(); read("didn't answer"); quiet('another host while we wait')
+meets(); hear('e3d_ask', {what = 'trade'}); box('MAY: Would'); Net.on.lobby_welcome(); read("isn't here"); quiet('another host while we are asked')
+meets(); frame('a'); pick(2); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'battle'}); Net.on.lobby_welcome(); save(); untilTrue('the pin', battle); frame('b'); quiet('another host after the yes')
 meets(); hear('e3d_ask', {what = 'trade'}); pick(1); run(700); read("isn't here"); quiet('the relay does not answer')
 -- not now: he walks, he is in a menu, a script or a battle; a question that comes back too late is gone
 meets(); player.moving = true; hear('e3d_ask', {what = 'trade'}); run(200); assert(free() and not spoke('e3d_answer')); player.moving = false; box('MAY: Would'); frame('b'); menu(); frame('b'); quiet('after the walk')

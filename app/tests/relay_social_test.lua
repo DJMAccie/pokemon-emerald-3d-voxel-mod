@@ -224,6 +224,11 @@ assert(may.state() == "online" and not may.room() and #wes.room().players == 2, 
 may.sendRaw({ type = "room_leave", room = "r0000000000000000" }) W.run() assert(#wes.room().players == 2)
 may.sendRaw({ type = "room_leave", room = room }) W.run() assert(#wes.room().players == 1)
 leaveAll()
+-- after a trade nobody waits any more, also not at the next host: else he has a table there while he walks around
+pin(may, "1234") pin(leaf, "1234") assert(may.room().room == leaf.room().room and not may.direct().queued and not may.direct().hosting and leaf.direct().why == "paired")
+leaveAll()
+R = W.start() W.run(6)
+assert(may.state() == "online" and leaf.state() == "online" and not may.room() and not leaf.room(), "a ghost table at the next host")
 -- an own room without a PIN takes the first of the queue
 queue(wes, "battle_double", { profile = P("emerald", "g3_double") })
 queue(may, "battle_double", { auto = false, profile = P("emerald", "g3_double") })

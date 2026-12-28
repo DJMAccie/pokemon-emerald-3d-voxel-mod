@@ -56,10 +56,12 @@ local function remove(f)
   if f.m and Friends.now - (sent.moved or 0) > 120 then Meet.left(f.name) end      -- not when we are the one who went away
 end
 
-local function clean(name) return ((Limits.name(name) or ""):gsub("[^\32-\126]", ""):gsub("[{}\\]", ""):sub(1, 16)) end
+-- The letters of the game have no # and the like: they would be an empty place.
+local function clean(name) return ((Limits.name(name) or ""):gsub("[^\32-\126]", ""):gsub("[{}\\]", ""):gsub("[#*@%[%]^`|~]", "-"):sub(1, 16)) end
 
 function Nearby.on.lobby_welcome()                              -- another host, or back at this one: everybody says hello again
   sent.map = nil
+  Meet.lost()
   for _, f in ipairs(list) do
     f.id, f.lost = nil, Friends.now + LOST
     for i = f.first, f.last do f.q[i] = nil end

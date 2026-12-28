@@ -84,7 +84,7 @@ local function answer(s)
   end
   if pick ~= 1 or no then
     question = nil
-    if not no then remember(refused, q.name) end
+    if not no then remember(refused, q.name); refused[1] = now end
     Nearby.say({ type = "e3d_answer", to = q.id, why = no and "cant" or "no" })
     return no and Field3.say(no)
   end
@@ -115,7 +115,10 @@ local function meet(s, f)
     wanted = nil
     return answer(s)
   elseif q.why or q.off then Field3.say(Strings(WHY[q.why] or WHY.gone, q.name))
-  else Nearby.say({ type = "e3d_off" }) end
+  else
+    Nearby.say({ type = "e3d_off" })
+    if now - start > 1500 then Field3.say(Strings(WHY.late, q.name)) end
+  end
   wanted = nil
 end
 
@@ -152,7 +155,7 @@ function Meet.tick(friends)
       text, q.open = nil, true
       Field3.open(game(), session(), function(s)
         local fine, err = pcall(answer, s)
-        question, refused[1] = nil, now
+        question = nil
         if not fine then error(err, 0) end
       end)
     elseif now - q.at > (ok and 600 or 120) then                -- he walks on, or he is in a battle or a menu
@@ -167,6 +170,12 @@ function Meet.tick(friends)
 end
 
 -- ------------------------------------------------------------------ what the relay says
+
+-- Another host, or back at this one: it knows nothing of an open question. Who has a number already goes on at the new host.
+function Meet.lost()
+  if wanted and not wanted.pin then wanted.why = wanted.why or "late" end
+  if question and not question.pin then question.off = true end
+end
 
 function Meet.listen(friends)
   local on = Nearby.on
