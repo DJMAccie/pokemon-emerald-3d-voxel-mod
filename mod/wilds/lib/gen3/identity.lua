@@ -7,7 +7,9 @@ return function(mod)
  function M.assign(row)
   if not valid(row.personality)then row.personality=love.math.random(0,65535)*65536+love.math.random(0,65535)end
   if type(row.shiny)~='boolean'then
-   row.shiny=require('src.core.game3.summary_data').isShiny({personality=row.personality})
+   -- with the numbers of the player who catches it, so that it is also shiny in the game of a friend
+   local s=mod.world.game and mod.world.game.session or{}
+   row.shiny=require('src.core.game3.summary_data').isShiny({personality=row.personality,otId=s.trainerId,otSecretId=require('src.core.game3.pokemon').playerSecretId(s)})
   end
   return row
  end
@@ -21,6 +23,7 @@ return function(mod)
    if row and game==mod.world.game and foe.species==row.species and foe.level==row.level then
     local copy={};for k,v in pairs(foe)do copy[k]=v end
     copy.personality=row.personality
+    if row.species==151 or row.species==410 then copy.modernFatefulEncounter=true end -- see catching.lua
     owned[copy]={personality=row.personality,shiny=row.shiny}
     foe=copy
    end

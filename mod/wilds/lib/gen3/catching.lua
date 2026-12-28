@@ -54,6 +54,8 @@ return function(mod,S,Actors,busy)
   -- The native summary/battle renderer recognizes isShiny as an explicit
   -- override. A host-supplied appearance survives stamping the catcher OT.
   if row.shiny~=nil then mon.isShiny=row.shiny==true end
+  -- Mew and Deoxys: without this mark no game accepts them in a trade
+  if row.species==151 or row.species==410 then mon.modernFatefulEncounter=true end
   local types=Pokemon.types(row.species)
   local foe={mon=mon,species=row.species,type1=types[1],type2=types[2]}
   local caught,shakes=Catching.tryCatch(ball,foe,{terrain=row.terrain,turn=1},session,love.math.random)

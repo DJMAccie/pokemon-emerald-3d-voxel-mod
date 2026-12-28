@@ -221,7 +221,8 @@ function M.install()
  local Anim=require('src.core.game3.battle.anim')
  local launch,faint=Anim.launchMove,Anim.faintMon
  Anim.launchMove=function(moveId,opts)
-  if M.active then M.pendingMove={move=tonumber(moveId),player=(opts and opts.attackerSide)=='player'} end
+  -- the models stand for the first two; the other two of a double battle keep the attack of the game itself
+  if M.active and (tonumber(opts and opts.attackerId) or 0)<2 then M.pendingMove={move=tonumber(moveId),player=(opts and opts.attackerSide)=='player'} end
   return launch(moveId,opts)
  end
  Anim.faintMon=function(key,opts)
@@ -229,7 +230,8 @@ function M.install()
   if b then
    local side=(key=='player' or key==0) and 'player' or ((key=='enemy' or key==1) and 'enemy' or nil)
    local bt=side and b[side]
-   if bt then bt.fainted=true end
+   local st=engine('src.core.game3.battle')._st
+   if bt and not (st and st.link) then bt.fainted=true end -- both games of a link battle must stay the same
   end
   return faint(key,opts)
  end

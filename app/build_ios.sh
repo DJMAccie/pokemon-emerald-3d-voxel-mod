@@ -39,8 +39,7 @@ git -C "$D/love" archive $LOVE | tar -x -C "$I/love-src"
 mkdir -p "$X/ios/libraries" "$X/shared"
 cp -Rp "$D/love-apple-dependencies/iOS/libraries/." "$X/ios/libraries"; cp -Rp "$D/love-apple-dependencies/shared/." "$X/shared"
 
-patch() { grep -qF -- "$2" "$I/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }
-  A_="$2" B_="$3" perl -0pi -e 's/\Q$ENV{A_}\E/$ENV{B_}/g' "$I/$1"; }
+patch() { A_="$2" B_="$3" perl -0777 -pi -e '$n += s/\Q$ENV{A_}\E/$ENV{B_}/g; END { exit !$n }' "$I/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }; }   # as in assemble.sh
 PY=patch_love_src.py; PICK=native/GRPickerBridge.swift; BOOT=native/GRBootstrap.m
 patch $PICK '"pokemon-love2d"' '"emerald-3d"'                          # our save folder, as in assemble.sh
 patch $PICK com.theboisclub.gen1recompplusplus $ID                     # names of the engine: not ours to use

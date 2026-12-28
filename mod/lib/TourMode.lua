@@ -231,8 +231,15 @@ local function restore()
   inMove, quiet = false, false
 end
 
+-- TOUR refuses saves and stops the scripts of a room, and a trade needs both
+local function linked()
+  local Link = engine("src.core.game3.link")
+  local link = Link and Link.link
+  return link and link.isOpen and link:isOpen() or false
+end
+
 function M.update(want)
-  want = want and true or false
+  want = want and not linked() or false
   if want ~= on then
     on = want
     if on then

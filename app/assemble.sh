@@ -13,12 +13,15 @@ PACK=(main.lua conf.lua src data assets LICENSE.MD ':(glob)tools/rom_manifest*.j
 mkdir -p "$OUT"; git -C "$E/gen1recomp" archive "$TAG" "${PACK[@]}" | tar -x -C "$OUT"
 for f in "${CLOSED[@]}"; do rm -r "${OUT:?}/$f"; done       # stops when the engine moved one of them
 rm -r "${OUT:?}/assets/logo"                                # logos of BOIS CLUB GAMES: not licensed to others (LICENSE.MD term 3); Emerald does not use them
+# the updater, the mod shop and the bug report of the engine ask its makers' pages and nothing in our app uses them
+for f in update/Check update/check_worker update/SwitchOta update/PatchNotes mods/ModIndex mods/ModUpdate core/IssueReport; do rm "${OUT:?}/src/$f.lua"; done
 mkdir "$OUT/mods"
 rsync -a "$E/app/src/" "$OUT/src/"
-patch() { grep -qF -- "$2" "$OUT/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }
-  A="$2" B="$3" perl -0pi -e 's/\Q$ENV{A}\E/$ENV{B}/g' "$OUT/$1"; }
+# every place with the text $2, which may have several lines, becomes $3; the whole text must be there
+patch() { A="$2" B="$3" perl -0777 -pi -e '$n += s/\Q$ENV{A}\E/$ENV{B}/g; END { exit !$n }' "$OUT/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }; }
 patch conf.lua 'or "pokemon-love2d"' 'or "emerald-3d"'                                        # our own save folder
 patch src/core/Version.lua 'base = base or "gen1recomp"' 'do return "Emerald 3D" end'         # our own window title
+patch src/core/Version.lua '  engine = "0.0.0-dev",' "  engine = \"${TAG#v}\","                  # two apps play together only when this is equal; the source code has no number
 # the screen already makes a phone wait: the extra sleep of 1 ms only takes time away from a heavy frame
 patch main.lua '  local SLEEP_FLOOR = 0.001' '  local SLEEP_FLOOR = 0.001
   local osName = love.system and love.system.getOS()
@@ -26,6 +29,52 @@ patch main.lua '  local SLEEP_FLOOR = 0.001' '  local SLEEP_FLOOR = 0.001
 patch main.lua '        love.timer.sleep(0.001)' '        if not (onPhone and visible and PresentSync.displaySyncConfirmed()) then love.timer.sleep(0.001) end'
 # our maps take about 380 MB: at 256 MB the engine stops the game once for a full clean-up (over a second on a phone). The small steps per frame go on
 patch src/core/Game3.lua 'Game3.GC_CEILING_KB = 256 * 1024' 'Game3.GC_CEILING_KB = (love and love.system and (love.system.getOS() == "Android" or love.system.getOS() == "iOS") and 512 or 256) * 1024'
+# online play: with each other (src/nearby), never with the servers of the engine's makers
+patch src/link/Net.lua '"relay.gen1re.com:7778"' '"127.0.0.1:7878"'
+patch src/sync/SyncClient.lua '"https://sync.147.182.215.255.sslip.io"' '""'
+patch src/sync/SyncClient.lua 'function SyncClient:send(method, path, body, opts)' 'function SyncClient:send(method, path, body, opts)
+  if self.baseUrl == "" then return nil, "no server" end'
+patch src/core/game3/link/trade.lua 'LT._syncClient = require("src.sync.SyncClient").new()' 'LT._syncClient = require("src.nearby.Outcome")'      # "did my trade happen?"
+# a Pokemon that was caught a moment ago gets its secret number when the save is loaded: a trade that was cut off in between did not find it any more, and then one player had two and the other lost one
+patch src/online/union/TradeTxn.lua '      tostring(tonumber(rec.otSecretId) or 0))' '      "")'
+# two battles after each other at one table: the "I am done" of the slow player must not end the second battle
+patch src/core/game3/link/battle.lua '  LB._peerOutcomes = {}
+  LB._checked = {}' '  LB._peerOutcomes = {}
+  local lk = link().link
+  while lk and lk.take and lk:take(LB.MSG.OUTCOME) do end
+  LB._checked = {}'
+# our mod only draws and changes which Pokemon you meet, not how they fight or trade, so it may go online. Every other mod is asked as before
+patch src/online/ArenaData.lua 'function ArenaData.modTouchesGameplay(loader, id)' 'function ArenaData.modTouchesGameplay(loader, id)
+  if id == "emerald_3d_voxel_mod" then return false end'
+patch main.lua '  if connect then pcall(connect.update, dt) end' '  if connect then pcall(connect.update, dt) end
+  local nearby = package.loaded["src.nearby.Nearby"]
+  if nearby then pcall(nearby.update, dt) end'
+patch main.lua '  SwitchDiagnostics.onFocus(f)' '  SwitchDiagnostics.onFocus(f)
+  local nearby = package.loaded["src.nearby.Nearby"]
+  if nearby then pcall(nearby.focus, f) end'
+patch main.lua '  if Studio then return Studio.wheelmoved(x, y) end
+  if Importer then return end' '  if Studio then return Studio.wheelmoved(x, y) end
+  if Importer then return Importer:wheelmoved(x, y) end'
+# START > ONLINE in Ruby, Sapphire, Emerald, FireRed and LeafGreen. "normal" = not in a link room, the Safari Zone or the Battle Pyramid
+patch src/ui/game3/start_menu.lua '  local status = game and game.modStatus' '  if kind == "normal" then table.insert(entries, #entries, { id = "online", label = "ONLINE" }) end
+  local status = game and game.modStatus'
+patch src/ui/game3/start_menu.lua '  elseif id == "mods" then' '  elseif id == "online" then
+    StartMenu.close(true)
+    require("src.link3d.Field3").open(StartMenu._game, session)
+  elseif id == "mods" then'
+# the app was closed in a link room that the player entered with START > ONLINE: he stands outside again
+patch src/core/game3/save_schema_firered.lua '  rules.useContinueGameWarp(session)
+  if' '  rules.useContinueGameWarp(session)
+  require("src.link3d.Field3").loaded(session)
+  if'
+# when the host of the network changes, the client is away for some seconds: a desk where somebody waits for a partner waits with it
+patch src/core/game3/link/union_room.lua '    if not L.online() then return finish(' '    if not L.online() and L.connectState() ~= "reconnecting" then return finish('
+patch src/core/game3/link/union_room.lua '    if not L.online() then
+      spec.cancel()' '    if not L.online() and L.connectState() ~= "reconnecting" then
+      spec.cancel()'
+patch src/core/game3/link/cable_entry.lua '    if not Link.online() then finish(' '    if not Link.online() and Link.connectState() ~= "reconnecting" then finish('
+# Emerald trades with Ruby and Sapphire at once, as with the cable of the real games. The engine only knew the wireless club here
+patch src/core/game3/link/family.lua '  rse = { [Family.VERSION.EMERALD] = true },' '  rse = { [Family.VERSION.EMERALD] = true, [Family.VERSION.RUBY] = true, [Family.VERSION.SAPPHIRE] = true },'
 rsync -a --exclude /tests --exclude /tools --exclude /docs --exclude __pycache__ --exclude .DS_Store --include '*NOTICE*.md' --exclude '*.md' \
   "$E/mod/" "$OUT/mods/emerald_3d_voxel_mod/"
 cp "$E/LICENSE" "$OUT/mods/emerald_3d_voxel_mod/"; cp "$E/app/LICENSE.md" "$OUT/LICENSES-Emerald-3D.md"

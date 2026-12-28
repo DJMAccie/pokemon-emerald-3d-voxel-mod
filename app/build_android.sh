@@ -30,8 +30,7 @@ B="$E/dist/android-work"; A="$WORK/mobile/android"; APK="$E/dist/Emerald-3D-andr
 "$E/app/assemble.sh" "$WORK/game"
 git -C "$E/gen1recomp" archive "$TAG" mobile/android | tar -x -C "$WORK"
 
-patch() { grep -qF -- "$2" "$A/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }
-  A_="$2" B_="$3" perl -0pi -e 's/\Q$ENV{A_}\E/$ENV{B_}/g' "$A/$1"; }
+patch() { A_="$2" B_="$3" perl -0777 -pi -e '$n += s/\Q$ENV{A_}\E/$ENV{B_}/g; END { exit !$n }' "$A/$1" || { echo "$1: the engine changed, not found: $2"; exit 1; }; }   # as in assemble.sh
 JAVA=love/src/main/java/org/love2d/android/GameActivity.java; CPP=love/src/jni/love/src/common/android.cpp
 patch $JAVA '"pokemon-love2d"' '"emerald-3d"'                          # our save folder, as in assemble.sh
 patch $JAVA gen1recomp++ emerald3d; patch $JAVA gen1recomp emerald3d; patch $JAVA Gen1Recomp "Emerald 3D"   # names of the engine: not ours to use

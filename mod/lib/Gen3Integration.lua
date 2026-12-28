@@ -32,6 +32,7 @@ function M.install()
  local FieldView=require('src.core.game3.field_view')
  local Display=require('src.core.game3.display')
  local Player=require('src.core.game3.player')
+ local Map=require('src.core.game3.map')
  local Battle=require('src.core.game3.battle')
  local Tilt=require('src.render.Tilt')
  local Scene=V.require('Gen3Scene')
@@ -41,6 +42,10 @@ function M.install()
  local uninstallBattle=BattleStage.install()
  local draw,present,update=FieldView.draw,Display.present,Player.update
  local function ready(game)return recovery:ready(Scene.context and Scene.context()or game.session)end
+ -- the Union Room stays 2D: only there the engine draws the names of the others, and the trainers of Gen 1 and 2
+ local function union()return tostring(Map.current):find('UNION_ROOM',1,true)~=nil end
+ local function flat(game)return union() or Scene.nativeRequired(game) end
+ local function menu()return require('src.ui.game3.hud').isMenuOpen()end
  mode:read();M.level=mode:get();local schema=mod.options:define({Distance.setting:schema('Scenery distance: AUTO adapts to the platform; FULL includes the loaded connected maps. Distant scenery fades into the sky.'),BattleStage.setting:schema('Native battle sprites and attacks over the 2.5D field. Disable to use the original FireRed battle background.'),mode:schema('2.5D camera. Press 3 to cycle. In 1ST and rotating 3RD look with the mouse, the right stick or Q/E/R/F; left click is A, right click is B. Special field effects retain their original presentation.')})
  local uninstallLight=V.require('Gen3SpriteLight').install()
  local sharedSettings={Trees.props,Trees.surfaces,
@@ -60,7 +65,7 @@ function M.install()
  FieldView.draw=function(game,w,h,opts)
   M.active=false
   pcall(V.require('LandmarkModels').syncCollision,M.level~=0 and field(game))
-  if M.level==0 or not field(game) or not ready(game) or Scene.nativeRequired(game) then Fly.frame(false);return draw(game,w,h,opts) end
+  if M.level==0 or not field(game) or not ready(game) or flat(game) then Fly.frame(false);return draw(game,w,h,opts) end
   local ok,result=pcall(Scene.draw,game,w,h,M)
   if not ok then
    recovery:failed(result);Scene.restore();Scene.invalidate()
@@ -74,7 +79,7 @@ function M.install()
  Display.present=function(game,...)
   if not field(game) then M.active=false end
   local battle=Battle.isActive() and BattleStage.enabled()
-  if not battle and (M.level==0 or not field(game) or not ready(game) or Scene.nativeRequired(game)) then return present(game,...) end
+  if not battle and (M.level==0 or not field(game) or not ready(game) or flat(game)) then return present(game,...) end
   local level,angle=Tilt.level,Tilt.angle
   Tilt.level,Tilt.angle=0,0
   local ok,result=pcall(present,game,...)
@@ -83,7 +88,7 @@ function M.install()
   return result
  end
  Player.update=function(game,input)
-  if M.active and free() and field(game) and ready(game) and not Scene.nativeRequired(game) and input and input.isDown then
+  if M.active and free() and field(game) and ready(game) and not flat(game) and input and input.isDown then
    local proxy=setmetatable({}, {__index=input})
    for _,method in ipairs({'isDown','wasPressed'})do
     if input[method] then
@@ -99,14 +104,14 @@ function M.install()
   return update(game,input)
  end
  mod.hooks:wrap('input.key',function(next,game,ev)
-  if ev.key=='3' and looking(game) then
+  if ev.key=='3' and looking(game) and not menu() then
    if ev.phase=='pressed' then M.setLevel((M.level+1)%8,game) end
    return true
   end
   return next(game,ev)
  end)
  -- Game3 never feeds mouse traffic to input.pointer, so LOVE's callbacks are wrapped.
- local mouseDX,mouseDY,captured,liveGame=0,0,false,nil
+ local mouseDX,mouseDY,captured,clicks,liveGame=0,0,false,false,nil
  local CLICK,held,wrapped={[1]='a',[2]='b'},{},{}
  local function releaseClicks()for b,t in pairs(held)do pcall(mod.input.release,mod.input,t);held[b]=nil end end
  local function wrapLove(name,claim)
@@ -118,7 +123,7 @@ function M.install()
    if captured and not touch then mouseDX,mouseDY=mouseDX+(dx or 0),mouseDY+(dy or 0);return true end
   end)
   wrapLove('mousepressed',function(_,_,button,touch)
-   local btn=captured and not touch and CLICK[button]
+   local btn=clicks and not touch and CLICK[button]
    if btn and liveGame then
     local ok,token=pcall(mod.input.press,mod.input,liveGame,btn)
     if ok then held[button]=token end;return true
@@ -161,18 +166,21 @@ function M.install()
   if M.level==0 or not field(game) then Legends.release()end
   liveGame=game
   if Fly.active() then local okFly,errFly=pcall(Fly.update,dt,game);if not okFly then Fly.abort(errFly) end end
-  local want=looking(game) and free()
-  if want and love.window and love.window.hasFocus then local ok,f=pcall(love.window.hasFocus);want=ok and f or false end
+  local steer=looking(game) and free()
+  clicks=steer
+  if clicks and love.window and love.window.hasFocus then local ok,f=pcall(love.window.hasFocus);clicks=ok and f or false end
+  steer=steer and not menu() and not union() -- in a menu the mouse is free and the keys do not turn the camera; a click stays A or B
+  local want=steer and clicks
   if love.mouse and love.mouse.setRelativeMode then
    local ok,rel=pcall(love.mouse.getRelativeMode)
    if ok and rel~=want then pcall(love.mouse.setRelativeMode,want) end
   end
   captured=want
-  if not want then releaseClicks() end
+  if not clicks then releaseClicks() end
   if want and (mouseDX~=0 or mouseDY~=0) then M.look(mouseDX*M.MOUSE_SENS,mouseDY*M.MOUSE_SENS) end
   mouseDX,mouseDY=0,0
   if not (M.level==6) then local lo,hi=pitchRange();M.pitch=math.max(lo,math.min(hi,M.pitch)) end
-  if looking(game) and free() then
+  if steer then
    local function axis(v)return math.abs(v)>.18 and (v-(v>0 and .18 or -.18))/.82 or 0 end
    local elapsed=math.min(tonumber(dt)or 0,.1)
    local okP,px,py=pcall(padLook)
@@ -214,7 +222,7 @@ function M.install()
  end)
  mod.hooks:wrap('core.quit_to_launcher',function(next,...)
   FieldView.draw,Display.present,Player.update=draw,present,update
-  releaseClicks();captured=false
+  releaseClicks();captured,clicks=false,false
   if love and love.mouse and love.mouse.setRelativeMode then pcall(love.mouse.setRelativeMode,false) end
   for name,inner in pairs(wrapped)do love[name]=inner or nil end
   uninstallFly();uninstallSurf();uninstallLight();uninstallBattle();uninstallRecap();Scene.release();return next(...)

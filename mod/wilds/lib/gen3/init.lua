@@ -18,7 +18,14 @@ return function(mod)
  local Identity=loadfile('identity')(mod)
  local S={map=nil,spawns={},elapsed=0,nextId=0,shared=nil,cache={},refill=0}
  local function game()return mod.world.game end
+ -- no throwing and no catch keys where two games are linked
+ local roomMap,room
+ local function linkRoom()
+  if roomMap~=Map.current then roomMap=Map.current;room=tostring(roomMap):find('UNION_ROOM',1,true)~=nil or require('src.core.game3.link.link_players').isLinkRoom(roomMap)end
+  return room
+ end
  local function busy()
+  if linkRoom()then return true,'link room'end
   local r=mod.find and mod.find('DRAMATIC_SKY_RIDE');local ex=r and r.exports
   if ex and ex.isFlying and ex.isFlying()then return true,'airborne' end
   return Compat.worldBusy()
@@ -325,7 +332,8 @@ return function(mod)
   if not busy()then
    local d=({up={0,-1},down={0,1},left={-1,0},right={1,0}})[Player.facing]or{0,1}
    -- a person can walk onto the cell of a wild Pokemon or the follower: A then talks to the person
-   if Objects.at(Player.cellX+d[1],Player.cellY+d[2])then return interact(g,...)end
+   local x,y=Player.cellX+d[1],Player.cellY+d[2]
+   if Objects.at(x,y)or Objects.blocks(x,y)then return interact(g,...)end
    for _,row in pairs(S.spawns)do
     if row.cellX==Player.cellX+d[1]and row.cellY==Player.cellY+d[2]then
      if row.ambient then
