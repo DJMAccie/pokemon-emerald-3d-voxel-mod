@@ -1,6 +1,6 @@
 # What comes next
 
-Plans of 28 December 2026 that are not built yet. Done from them: the sea of Route 125 (A1) and Mt. Chimney (20,40) (A4), friends in the overworld, the faster first map, four battlers in 3D, tests on every push.
+Plans of 28 December 2026 that are not built yet. Done from them: the sea of Route 125 (A1), Mt. Chimney (20,40) (A4), the sea cell of Pacifidlog (A6), the pits beside a higher floor (B10, not those at the edge of a map), friends in the overworld, the faster first map, four battlers in 3D, tests on every push.
 
 ## Saves
 Built on 28 December (`app/src/launcher/Keep.lua`). To try on real phones: swipe the app away while you walk, start it again and look for *Go on where you stopped*. Not proven that iOS gives the app that moment. There is no copy before every trade: five trades would push out the days, and one key would then copy a traded POKéMON.

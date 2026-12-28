@@ -430,7 +430,7 @@ local function courseTop(p,lx,ly,a)
  end
  return a.hi
 end
--- No picture draws a pit in a cliff: up to four rock cells closed in by higher rock rise to the lowest rock round them.
+-- No picture draws a pit in a cliff: up to four rock cells closed in by higher rock and floor rise to the lowest of what is round them.
 M.PIT_CELLS=4
 function M.fillPits(cells)
  local rock={}
@@ -442,7 +442,9 @@ function M.fillPits(cells)
   while pit[i] and not open do
    for _,d in ipairs(DIRS)do
     local n=cells[key(pit[i].cx+d[1],pit[i].cy+d[2])]
-    if not n or not n.blocks or not n.hmap then open=true;break end
+    if not n then open=true;break end
+    local floor=not n.blocks or not n.hmap
+    if floor and (n.arrow or n.layer==15 or n.shape and n.shape.kind=='water' or not n.base or n.base<=c.base) then open=true;break end
     if n.base>c.base then rim=math.min(rim or n.base,n.base) elseif not inPit[n] then inPit[n]=true;pit[#pit+1]=n end
    end
    i=i+1;open=open or #pit>M.PIT_CELLS
