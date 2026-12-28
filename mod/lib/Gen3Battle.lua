@@ -85,9 +85,8 @@ local function placements(camera)
  local Scene=V.require('Gen3Scene')
  local cx,cz=camera.center[1],camera.center[2]
  local yaw=camera.arenaYaw or camera.yaw or 0
- local dx,dz=math.sin(yaw),-math.cos(yaw)
- local arena={player={cx-dx*18,cz-dz*18},enemy={cx+dx*26,cz+dz*26}}
- local ok,pl=pcall(SM.placements,arena,Scene.groundAt(cx,cz),{player={},enemy={}},Models.battle())
+ local b=Models.battle()
+ local ok,pl=pcall(SM.placements,Models.arena(cx,cz,yaw,b),Scene.groundAt(cx,cz),{player={},enemy={},player2={},enemy2={}},b)
  return ok and pl or {}
 end
 
@@ -103,7 +102,7 @@ end
 local function actorsOf(camera)
  local P=placements(camera)
  local out={}
- for _,side in ipairs({'player','enemy'})do
+ for _,side in ipairs(V.require('StadiumModels').SIDES)do
   local pl=P[side]
   if pl then
    local m=pl.modelMatrix
@@ -167,7 +166,7 @@ M.FOV_MAX=62
 function M.fit(camera,vw,vh)
  local boxes,P={},placements(camera)
  local aspect,standing=M.frameAspect(vw,vh),vh>vw
- for _,side in ipairs({'player','enemy'})do
+ for _,side in ipairs(V.require('StadiumModels').SIDES)do
   local pl=P[side]
   if pl then boxes[#boxes+1]=boxOf(pl) end
  end
@@ -215,7 +214,7 @@ local function signals()
  if b then
   local hs=b.hitSerial
   if hs then
-   local sum=(hs.player or 0)+(hs.enemy or 0)
+   local sum=hs.player+hs.enemy+hs.player2+hs.enemy2
    if M.hitSum and sum~=M.hitSum then sig.hit=true end
    M.hitSum=sum
   end

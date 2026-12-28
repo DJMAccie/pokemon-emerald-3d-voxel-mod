@@ -16,7 +16,9 @@ mkdir "$root/mods"; ln -s "$modroot" "$root/mods/emerald_3d_voxel_mod"
 cd "$root" || exit 2
 pass=0; fail=0
 for t in mods/emerald_3d_voxel_mod/models/tests/*_test.lua; do
-  name=$(basename "$t"); log=$(mktemp)
+  name=$(basename "$t")
+  [ -f "$STADIUM2_ROM" ] || ! grep -q 'ROM is required\|usage: STADIUM2_ROM' "$t" || { echo "SKIP  $name: no ROM"; continue; }
+  log=$(mktemp)
   perl -e 'alarm 300; exec @ARGV' luajit "$t" > "$log" 2>&1; rc=$?
   if [ $rc -eq 0 ] && ! grep -qE '^FAIL' "$log"; then
     printf 'PASS  %s\n' "$name"; pass=$((pass + 1))

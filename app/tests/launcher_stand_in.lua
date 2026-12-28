@@ -68,6 +68,7 @@ function T.start(phone, opts)
   T.state = { phase = "off", players = {}, hosts = {}, door = "closed" }
   local function log(name, result) return function(...) T.log[#T.log + 1] = table.concat({ name, ... }, " ") return result end end
   T.nearby = { install = log("install"), go = log("go"), join = log("join", true), stop = log("stop"), openDoor = log("door"), closeDoor = log("shut"), setGame = log("game"),
+    kept = function() return T.kept end, keep = function(on) T.kept = on end,
     joinCode = function(text) T.log[#T.log + 1] = "code " .. text return not text:find("X") or nil, "This code is not right. Check each letter and number." end,
     setName = function(text) T.name = text return #text > 2 or nil, "Names are 3 to 16 characters." end, name = function() return T.name or "RED#042" end, state = function() return T.state end }
   package.loaded["src.nearby.Nearby"] = T.nearby

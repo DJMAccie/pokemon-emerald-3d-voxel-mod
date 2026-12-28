@@ -140,12 +140,12 @@ end
 local function fill(f,gid,x,z,facing,phase,flip,who,mon,elevation,frame,bow,upright,depthOffset,lift)
  f.gid,f.x,f.z,f.facing,f.phase,f.flip,f.who,f.mon,f.elevation=gid,x,z,facing,phase,flip,who,mon,elevation
  f.frame,f.bow,f.upright,f.depthOffset,f.lift=frame,bow,upright,depthOffset or 0,lift or 0
- f.eo,f.fieldMove,f.scale,f.pull,f.again=nil,nil,nil,nil,nil
+ f.eo,f.fieldMove,f.scale,f.pull,f.again,f.running=nil,nil,nil,nil,nil,nil
  f.floor,f.made,f.flat=nil,nil,nil
  return f
 end
 local function inCell(x,z)return Furniture.cell(Shown.scene.cells,math.floor((x+8)/16),math.floor((z+8)/16))end
--- Mesh, texture and matrices; false = nothing to draw. Sprites.pose reads frame, bow and fieldMove from the figure.
+-- Mesh, texture and matrices; false = nothing to draw. Sprites.pose reads frame, bow, fieldMove and running from the figure.
 local function make(f,cam)
  local gid,x,z=f.gid,f.x,f.z
  local spr=Sprites.getDraw(gid);if not spr then return false end
@@ -343,8 +343,10 @@ local function gather(flying,Fly)
    local gid=objectGraphics(eo)
    local support,depthOffset=Furniture.support(Shown.scene.cells,gid,px,pz,not eo.moving)
    local number=tonumber(gid)
-   fill(newFigure(),gid,x,pz,eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,eo,eo.mon and true or nil,eo.elevation,
-    eo.customFrame,(eo.bowFrames or 0)>0 or eo.raiseHand,number==92 or number==94,depthOffset,support-(eo.raiseY or 0)).eo=eo
+   local f=fill(newFigure(),gid,x,pz,eo.facing or 'down',Objects.walkPhase(eo),eo.stepFlip,eo,eo.mon and true or nil,eo.elevation,
+    eo.customFrame,(eo.bowFrames or 0)>0 or eo.raiseHand,number==92 or number==94,depthOffset,support-(eo.raiseY or 0))
+   f.eo=eo
+   if eo.friend then f.scale,f.pull,f.running,f.depthOffset=eo.scale,eo.pull,eo.running,f.depthOffset+(eo.setBack or 0)end -- Gen3Friends
   end
  end end
  -- Connected maps use the engine's ghost snapshots; never advance those actors here.
@@ -408,5 +410,8 @@ end
 -- Drawing these never advances their timers or script state.
 -- The water passes the figures a mirror: h = the height of its surface, nil = no mirror.
 function M.mirror(h)reflectPlane=h end
+-- The figures of this frame, for the names (Gen3Friends).
+function M.count()return figureCount end
+function M.get(i)return figures[i]end
 M.objectGraphics,M.legendPosition,M.playerRise=objectGraphics,legendPosition,playerRise
 return M

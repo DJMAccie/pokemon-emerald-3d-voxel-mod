@@ -93,6 +93,14 @@ end
 
 local function warm(who)local m=sprite(who);if m then V.require('Gen3FieldModels').warm(V.mod.exports.fieldModel(m.gid))end end
 
+-- How high the trainer sits on `who` with sprite `m`, the pull to the camera and how far back. Also for a friend (Gen3Friends).
+function M.seat(m,who,view,bob)
+ local back=V.require('Gen3FieldModels').seat(who) -- a 3D model: on its back, in the middle of its tile, never under the water
+ local seat=back and math.max(1,back+bob-M.SIT)or m.seat+((view=='down' or view=='up') and m.deep or 0)
+ return seat,(view=='down' and m.neck) and M.PULL_FRONT or M.PULL_BACK,back and -8
+end
+M.sprite=sprite
+
 -- What the world draws under the player: sprite id, x and z (a cell corner in pixels, like the player), lift, scale,
 -- how much higher the player sits, the pull to the camera and how far back the player sits. nil = no Pokemon to show.
 -- `view`: where the Pokemon looks as the camera sees it ('down' = to the camera).
@@ -119,9 +127,8 @@ function M.pose(view)
  local now=love.timer.getTime()
  if not shownAt then shownAt=P.surfing and now or now-M.EASE end
  share=share*math.min(1,(now-shownAt)/M.EASE)
- local back=V.require('Gen3FieldModels').seat(M) -- a 3D model: on its back, in the middle of its tile, never under the water
- local seat=back and math.max(1,back+bob-M.SIT)or m.seat+((view=='down' or view=='up') and m.deep or 0)
- return m.gid,x,z,-bob,m.scale,seat*share,(view=='down' and m.neck) and M.PULL_FRONT or M.PULL_BACK,back and -8*share
+ local seat,pull,back=M.seat(m,M,view,bob)
+ return m.gid,x,z,-bob,m.scale,seat*share,pull,back and back*share
 end
 function M.state()return chosen end -- QA drivers read the choice
 function M.choose(mon)remember(mon)end

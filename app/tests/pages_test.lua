@@ -148,7 +148,10 @@ T.state = { phase = "online", hosting = true, hostName = "ME", text = "ok \195\1
 T.look(); assert(S.page.rows[1].name == "ok " and S.page.rows[3].name == "<script> and a" and S.page.rows[3].hint == "Pokemon")       -- what the others send is never trusted
 T.press("join:h7"); assert(T.log[#T.log] == "join h7" and not S.page.rows[1].wrong); T.nearby.join = function() return nil, "This trainer is not here any more." end; T.press("join:h7"); assert(S.page.rows[1].wrong == "This trainer is not here any more."); T.press("door"); assert(T.log[#T.log] == "door"); T.press("back"); T.press("online"); assert(T.log[#T.log] == "game emerald")      -- already online
 T.state.door, T.state.code = "open", "ABCD-EFGH-JKMN"; T.look(); T.press("copy"); assert(T.clip == "ABCD-EFGH-JKMN" and I.didCopy); T.press("shut"); assert(T.log[#T.log] == "shut")
-T.press("stop"); assert(T.log[#T.log] == "stop"); T.press("go"); assert(T.log[#T.log] == "go"); T.press("play"); assert(T.booted == "emerald")
+T.kept = true; T.press("stop"); assert(T.log[#T.log] == "stop" and T.kept == false); T.press("go"); assert(T.log[#T.log] == "go"); T.press("play"); assert(T.booted == "emerald")
+-- online stays on: the next start of the app goes online at once, but not without a game
+T.kept = true; I = T.start(); assert(T.log[2] == "game emerald" and T.log[3] == "go" and I.page == "home")
+local all = T.files; T.files = {}; I = T.start(); assert(not T.log[2], "no game yet"); T.files, T.kept = all, nil; I = T.start(); assert(not T.log[2]); S = I.screen; T.state.phase = "online"; T.press("online")
 -- a code: from the keyboard, with the drawn keys, from the clipboard; a typing error gives a text
 T.press("code"); assert(I.page == "field"); I:textinput(" "); assert(I.field.text == ""); T.update(); I:textinput("a"); I:textinput("bc-"); T.press("key:D"); T.key("space"); T.key("backspace"); assert(I.field.text == "ABC")
 T.key("return"); assert(I.field.wrong == "A code has 12 letters and numbers."); T.clip = "My code is abcd-efgh-jkmx, come!"; T.press("paste"); assert(I.field.text == "ABCDEFGHJKMX" and not I.field.wrong)

@@ -11,7 +11,10 @@ do
 end
 M.TREE_DEPTH=28
 M.SPECK=8
-local data,image,dirty
+local data,image
+-- A new card fills one cell of the atlas: only that cell is sent to the graphics card, not all 64 MB.
+local dirty,tile={},nil
+local function mark(x,y)dirty[math.floor(y/cell)*4096+math.floor(x/cell)]=true end
 local entries,content,count={},{},0
 local refused=0 -- art that found no room; never silent
 local function full()
@@ -32,8 +35,15 @@ end
 local function key(r,g,b)return math.floor(r*255+.5)*65536+math.floor(g*255+.5)*256+math.floor(b*255+.5)end
 function M.image()
  if not data then data=love.image.newImageData(size,size) end
- if not image then image=love.graphics.newImage(data);image:setFilter('nearest','nearest');dirty=false
- elseif dirty then image:replacePixels(data);dirty=false end
+ if not image then image=love.graphics.newImage(data);image:setFilter('nearest','nearest');dirty={}
+ elseif next(dirty) then
+  tile=tile or love.image.newImageData(cell,cell)
+  for k in pairs(dirty)do
+   local x,y=k%4096*cell,math.floor(k/4096)*cell
+   tile:paste(data,0,0,x,y,cell,cell);image:replacePixels(tile,1,1,x,y)
+  end
+  dirty={}
+ end
  return image
 end
 local function card(id,w,h,pixel,ground,shadowRows,keep)
@@ -87,7 +97,7 @@ local function card(id,w,h,pixel,ground,shadowRows,keep)
   data:setPixel(x0+x,y0+y,r,g,b,a)
  end end
  local c={w=w,h=h,bottom=math.max(0,h-lastOpaque-1),u0=x0/size,u1=(x0+w)/size,v0=y0/size,v1=(y0+h)/size}
- entries[id]=c;content[fingerprint]=c;dirty=true;return c
+ entries[id]=c;content[fingerprint]=c;mark(x0,y0);return c
 end
 function M.append(c,v,i,q,x,y,z)
  if not c then return q end
@@ -136,7 +146,7 @@ M.STACK_STRIDE=2 -- standing slices every this many voxels (fewer = less overdra
 -- Where stack slices go: the tree atlas (shared with the tree cards) or an atlas of its own (M.newAtlas)
 local treeAtlas={size=size,slot=function(w,h)return slot(w,h)end,
  set=function(x,y,r,g,b,a)if not data then data=love.image.newImageData(size,size)end;data:setPixel(x,y,r,g,b,a)end,
- touch=function()dirty=true end,image=function()return M.image()end}
+ touch=mark,image=function()return M.image()end}
 M.treeAtlas=treeAtlas
 function M.newAtlas(sz)
  sz=sz or size
@@ -172,6 +182,7 @@ local function bake(cells,w,h,A)
   local k=c[3]
   A.set(px+c[1],py+c[2],math.floor(k/65536)/255,math.floor(k/256)%256/255,k%256/255,1)
  end
+ A.touch(px,py)
  return px/A.size,(px+w)/A.size,py/A.size,(py+h)/A.size
 end
 function M.stack(vol,A)
@@ -226,7 +237,6 @@ function M.stack(vol,A)
    end
   end end
  end
- A.touch()
  return M.nearFirst(quads)
 end
 -- The camera looks down and north. Top slice first, then south to north, then the two sides inwards: a slice that is
@@ -266,7 +276,6 @@ function M.stackHullOn(A,w,h,pixel,...)
   local p=grid[y*w+x];return p[1],p[2],p[3],p[4],0,0
  end,...)
  stacks[id]=M.stack(vol,A) or false
- A.touch()
  return stacks[id] or nil
 end
 function M.appendStack(quads,v,i,q,x,y,z)

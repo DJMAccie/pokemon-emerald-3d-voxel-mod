@@ -35,13 +35,16 @@ local function say(text)
   wait(function() return not message().isOpen() end)
 end
 
--- a text with a list beside it; gives the number of the row, nil = B
-local function ask(text, rows)
+-- a text with a list beside it; gives the number of the row, nil = B, or stop() says that it is not a question any more
+local function ask(text, rows, stop)
   local M, picked = message(), nil
   M.show(text, { stay = true })
-  wait(function() return M.isWaiting() or not M.isOpen() end)
-  choice().multi(rows, 0, function(i) picked = i end, { maxRight = 29, left = 20, top = 1 })
-  wait(function() return picked or not choice().isOpen() end)
+  wait(function() return M.isWaiting() or not M.isOpen() or stop and stop() end)
+  if not (stop and stop()) then
+    choice().multi(rows, 0, function(i) picked = i end, { maxRight = 29, left = 20, top = 1 })
+    wait(function() return picked or not choice().isOpen() or stop and stop() end)
+    if not picked then choice().reset() end
+  end
   M.close()
   return picked and rows[picked + 1] and picked + 1 or nil
 end
@@ -150,13 +153,14 @@ local function unionRoom(session)
   if L.union().onUnionRoomMap() then L.union().run(nil) end
 end
 
--- the wireless desk of the engine without its script: AUTO, CHOOSE or SET PIN, wait, walk in. True = in the room
-local function desk(group)
+-- the wireless desk of the engine without its script: AUTO, CHOOSE or SET PIN, wait, walk in. True = in the room.
+-- Two friends who met in the world (src/link3d/Meet.lua) have a pin already; stop() says that the friend does not come any more.
+local function desk(group, pin, stop)
   local L, U = link(), link().union()
   local ctx, _, adapters = { specialVars = {}, stringVars = {} }, L.vmCtx()
   L.setVar(ctx, L.VAR_0x8004, group)
-  local mode
-  if not U.directModes(ctx, {}, function(v) mode = v end) then say(L.reasonText()); return false end
+  local mode, direct = pin and 1 or nil, require("src.ui.game3.link_menu").Direct
+  if pin then U.direct = { mode = "pin", pin = pin, auto = false } elseif not U.directModes(ctx, {}, function(v) mode = v end) then say(L.reasonText()); return false end
   wait(function() return mode end)
   if mode ~= 0 and mode ~= 1 then return false end
   U[mode == 1 and "tryBecomeLinkLeader" or "tryJoinLinkGroup"](ctx, adapters)
@@ -165,6 +169,7 @@ local function desk(group)
     local step = ctx[key]
     ctx[key] = nil
     if not step() and not ctx[key] then ctx[key] = step end
+    if stop and direct.view == "wait" and stop() then direct.onWaitCancel() end
     yield()
   end
   local result = L.getVar(ctx, L.VAR_RESULT)
@@ -229,7 +234,8 @@ function Field3.loaded(session)
   end
 end
 
-function Field3.open(_, session)
+-- fn: what to do in place of the menu, for Meet.lua
+function Field3.open(_, session, fn)
   if Field3.busy then return end
   local L, Field = link(), require("src.core.game3.field")
   session = L.session() or session
@@ -238,7 +244,7 @@ function Field3.open(_, session)
   for key, text in pairs(RS_TEXTS) do own[key] = isRs() and require("src.core.game3.scripting.text_ir").fromAscii(Strings(text)) or nil end
   if not Field3.refuse(session) and L.inLinkRoom() then L.setVar(nil, L.VAR_CABLE_CLUB_STATE, 0) end
   Field.lock(Field3.LOCK)
-  Field3.busy = coroutine.create(talk)
+  Field3.busy = coroutine.create(fn or talk)
   require("src.core.game3.task").spawn(function()
     local co = Field3.busy
     if co then
@@ -255,5 +261,8 @@ function Field3.open(_, session)
     return not Field._locks[Field3.LOCK]
   end)
 end
+
+Field3.TRADE, Field3.SINGLE = TRADE, SINGLE
+Field3.wait, Field3.say, Field3.ask, Field3.checkParty, Field3.connect, Field3.save, Field3.desk = wait, say, ask, checkParty, connect, save, desk
 
 return Field3

@@ -11,7 +11,7 @@ Relay.__index = Relay
 Relay.RULES = 1                                                -- higher when our own rules change: two apps with another number cannot play together
 
 local on = {}                                                  -- message type -> function(relay, session, message)
-for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Xgen" }) do
+for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Xgen", "Here" }) do
   require("src.relay." .. part)(Relay, on)
 end
 
@@ -83,7 +83,7 @@ function Relay:handle(conn, text)
   if kind == "e3d_outcome" then return self:tellOutcome(conn, msg) end
   if not s and kind ~= "lobby_hello" and kind ~= "resume" then return end
   local raw = msg
-  if kind ~= "room_msg" then msg = Wire.sanitize(msg) end      -- known fields only, with the right type and size
+  if kind ~= "room_msg" and kind:sub(1, 4) ~= "e3d_" then msg = Wire.sanitize(msg) end   -- known fields only, with the right type and size; Here.lua checks its own
   if not msg then return end
   if s then
     if on[kind] then on[kind](self, s, msg, raw) end
@@ -141,6 +141,7 @@ function Relay:resume(conn, msg)
   end
   conn.s, s.conn, s.awayAt = s, conn, nil
   self:welcome(s, true)
+  self:resumeHere(s)
   self:resumeInvites(s)
   self:resumeRoom(s, msg.ack)
   if s.plaza then self:tell(s, self:plazaState(s)) end
@@ -153,6 +154,7 @@ end
 
 -- The connection is lost, the player is not: SEAT seconds to come back.
 function Relay:away(s)
+  self:leaveHere(s)
   s.conn, s.awayAt = nil, self.now()
   if s.room then self:castRoom(s.room) end
   if s.group then self:groupAway(s) end
@@ -164,6 +166,7 @@ function Relay:forget(s)
   self:leave(s, "disconnect")
   self:leaveGroup(s)
   self:leaveDirect(s)
+  self:forgetHere(s)
   self:leavePlaza(s)
   self:closeInvites(s, "sender_left", "target_left")
   for i, other in ipairs(self.people) do if other == s then table.remove(self.people, i) break end end
@@ -234,7 +237,7 @@ end
 
 -- ------- the clock
 
-local TICKS = { "tickConns", "tickRooms", "tickInvites", "tickCounts", "tickLists", "flushPlaza" }
+local TICKS = { "tickConns", "tickRooms", "tickInvites", "tickCounts", "tickLists", "tickHere", "flushPlaza" }
 
 function Relay:tick()
   for _, name in ipairs(TICKS) do

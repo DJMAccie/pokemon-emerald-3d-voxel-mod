@@ -7,6 +7,8 @@ local Mat4=V.require('Mat4')
 local R=V.require('Voxel3D')
 local Pixels,Palette=V.require('Gen3FieldPixels'),V.require('BodyPalette')
 local adapter
+local ID={player=0,enemy=1,player2=2,enemy2=3}
+local SIDE={[0]='player','enemy','player2','enemy2'}
 
 -- battle() runs several times per frame, and require goes through the sandbox: look each module up once
 local loaded={}
@@ -36,9 +38,9 @@ function M.battle()
     __index=function(t,k) local row=moveRow(k); if row then rawset(t,k,row) end; return row end,
   }),pokemon={}},
   picFx={},
-  hitSerial={player=0,enemy=0},
+  hitSerial={player=0,enemy=0,player2=0,enemy2=0},
   growInScale=function(self,b)
-   local id=b==self.enemy and 1 or 0
+   local id=0;for side,n in pairs(ID)do if self[side]==b then id=n end end
    local ok,pres=pcall(engine('src.core.game3.battle.anim').present,id)
    if not (ok and type(pres)=='table') then return nil end
    if pres.visible==false then return 0 end
@@ -49,9 +51,8 @@ function M.battle()
   fxFaintActive=function(_,b) return b and b.fainted or false end,
  }
  local State=engine('src.core.game3.battle.state')
- adapter.player,adapter.enemy=State.battler(st,0),State.battler(st,1)
- for id=0,1 do
-  local bt=id==0 and adapter.player or adapter.enemy
+ for side,id in pairs(ID)do
+  local bt=State.battler(st,id);adapter[side]=bt
   local sp=bt and tonumber(bt.species or (bt.mon and bt.mon.species))
   local key=sp and BattleSpecies.speciesFor(bt)
   if type(key)=='string' and not adapter.data.pokemon[key] then
@@ -61,6 +62,15 @@ function M.battle()
   end
  end
  return adapter
+end
+
+-- Where they stand: two in a line, or two pairs in the places of the cartridge (the first of each pair on the outer side).
+M.WIDE={near=11,far=12}
+function M.arena(cx,cz,yaw,b)
+ local dx,dz=math.sin(yaw),-math.cos(yaw)
+ local p,e=b and b.player2 and M.WIDE.near or 0,b and b.enemy2 and M.WIDE.far or 0
+ local function at(along,side)return{cx+dx*along-dz*side,cz+dz*along+dx*side}end
+ return{player=at(-18,-p),player2=at(-18,p),enemy=at(26,e),enemy2=at(26,-e)}
 end
 
 local PROXY={physical=33,special=52,status=45}
@@ -91,11 +101,11 @@ local function performPendingMove(b)
  b.data=b.data or {}
  b.data.moves=b.data.moves or {}
  b.data.moves[key]={index=stadiumMove,number=stadiumMove}
- local hadName,hadPlaying,hadAttacker=b.animName,b.animPlaying,b.animAttackerIsPlayer
+ local hadName,hadPlaying,hadAttacker=b.animName,b.animPlaying,b.animAttackerIsPlayer;b.animSide=pending.side
  b.animName,b.animPlaying,b.animAttackerIsPlayer=key,true,pending.player~=false
  StadiumModels.animWasPlaying=false
  local ok,err=pcall(StadiumModels.update,b,0)
- b.animName,b.animPlaying,b.animAttackerIsPlayer=hadName,hadPlaying,hadAttacker
+ b.animName,b.animPlaying,b.animAttackerIsPlayer,b.animSide=hadName,hadPlaying,hadAttacker,nil
  if not ok then
   print('[emerald 3d] move animation: '..tostring(err))
   return false
@@ -190,10 +200,9 @@ function M.draw(game,cam,cx,cz,groundAt)
  local b=M.active and M.battle()
  if not b then M.owned={} return end
  local yaw=cam.arenaYaw or cam.yaw or 0
- local dx,dz=math.sin(yaw),-math.cos(yaw)
- local arena={player={cx-dx*18,cz-dz*18},enemy={cx+dx*26,cz+dz*26}}
+ local arena=M.arena(cx,cz,yaw,b)
  local groundY=groundAt(cx,cz)
- local ok,placements=pcall(StadiumModels.placements,arena,groundY,{player={},enemy={}},b)
+ local ok,placements=pcall(StadiumModels.placements,arena,groundY,{player={},enemy={},player2={},enemy2={}},b)
  if not ok then print('[emerald 3d] stadium placements: '..tostring(placements));M.owned={} return end
  local context={
   viewProjection=R.vp,
@@ -221,14 +230,14 @@ function M.install()
  local Anim=require('src.core.game3.battle.anim')
  local launch,faint=Anim.launchMove,Anim.faintMon
  Anim.launchMove=function(moveId,opts)
-  -- the models stand for the first two; the other two of a double battle keep the attack of the game itself
-  if M.active and (tonumber(opts and opts.attackerId) or 0)<2 then M.pendingMove={move=tonumber(moveId),player=(opts and opts.attackerSide)=='player'} end
+  local side=opts and opts.attackerSide
+  if M.active then M.pendingMove={move=tonumber(moveId),player=side=='player',side=SIDE[tonumber(opts and opts.attackerId)or(side=='player'and 0 or 1)]} end
   return launch(moveId,opts)
  end
  Anim.faintMon=function(key,opts)
   local b=M.active and adapter
   if b then
-   local side=(key=='player' or key==0) and 'player' or ((key=='enemy' or key==1) and 'enemy' or nil)
+   local side=SIDE[Anim.idOf(key)]
    local bt=side and b[side]
    local st=engine('src.core.game3.battle')._st
    if bt and not (st and st.link) then bt.fainted=true end -- both games of a link battle must stay the same
@@ -239,7 +248,7 @@ function M.install()
  Anim.blinkMon=function(key,opts)
   local b=M.active and adapter
   if b then
-   local side=(key=='player' or key==0) and 'player' or ((key=='enemy' or key==1) and 'enemy' or nil)
+   local side=SIDE[Anim.idOf(key)]
    if side then b.hitSerial[side]=b.hitSerial[side]+1 end
   end
   return blink(key,opts)
@@ -254,7 +263,7 @@ function M.hideNative()
  if not (M.active and adapter) then return function() end end
  local Anim=require('src.core.game3.battle.anim')
  local restore={}
- for side,id in pairs({player=0,enemy=1})do
+ for side,id in pairs(ID)do
   if M.owned[side] then
    local ok,pres=pcall(Anim.present,id)
    if ok and type(pres)=='table' then

@@ -46,7 +46,10 @@ local function dial(C)
         wire[i] = nil
         local msg = assert(Json.decode(line), "the relay sends good JSON")
         if C.trace then print(C.name, line) end
-        if msg.type == "ping" then self:send({ type = "pong", t = msg.t }) elseif msg.type ~= "pong" then out[#out + 1] = msg C.seen[#C.seen + 1] = msg end
+        if msg.type == "ping" then self:send({ type = "pong", t = msg.t }) elseif msg.type ~= "pong" then
+          if msg.type:sub(1, 4) ~= "e3d_" then out[#out + 1] = msg end      -- src/nearby/Nearby.lua keeps ours away from the client
+          C.seen[#C.seen + 1] = msg
+        end
       end
       return out
     end

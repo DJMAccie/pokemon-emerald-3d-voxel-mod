@@ -42,7 +42,7 @@ function M.install()
  local uninstallBattle=BattleStage.install()
  local draw,present,update=FieldView.draw,Display.present,Player.update
  local function ready(game)return recovery:ready(Scene.context and Scene.context()or game.session)end
- -- the Union Room stays 2D: only there the engine draws the names of the others, and the trainers of Gen 1 and 2
+ -- the Union Room stays 2D: only there the engine draws the trainers of Gen 1 and 2
  local function union()return tostring(Map.current):find('UNION_ROOM',1,true)~=nil end
  local function flat(game)return union() or Scene.nativeRequired(game) end
  local function menu()return require('src.ui.game3.hud').isMenuOpen()end
@@ -62,6 +62,7 @@ function M.install()
  local Fly=V.require('Gen3FlyOver')
  local uninstallFly=Fly.install(M)
  local uninstallSurf=V.require('Gen3SurfMount').install()
+ local uninstallFriends=V.require('Gen3Friends').install()
  FieldView.draw=function(game,w,h,opts)
   M.active=false
   pcall(V.require('LandmarkModels').syncCollision,M.level~=0 and field(game))
@@ -225,7 +226,7 @@ function M.install()
   releaseClicks();captured,clicks=false,false
   if love and love.mouse and love.mouse.setRelativeMode then pcall(love.mouse.setRelativeMode,false) end
   for name,inner in pairs(wrapped)do love[name]=inner or nil end
-  uninstallFly();uninstallSurf();uninstallLight();uninstallBattle();uninstallRecap();Scene.release();return next(...)
+  uninstallFly();uninstallSurf();uninstallFriends();uninstallLight();uninstallBattle();uninstallRecap();Scene.release();return next(...)
  end)
  mod.exports.version=mod.version;mod.exports.lib=V
  mod.exports.gen3Camera=M

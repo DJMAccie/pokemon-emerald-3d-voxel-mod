@@ -15,6 +15,7 @@ local Limits = {
   GHOST = 60, XG_GHOST = 15,                     -- seconds that the row of a leaver stays while the other one still fights
   LEADER = 3,               -- seconds before a minigame gets a new leader
   INVITE = 20, INVITES = 10,                     -- seconds an invite lives; invites per 10 seconds
+  STEPS = 12, ASKS = 4,                          -- steps in the world per second and player; questions to a friend there, per 10 seconds
   PIN_TRIES = 5, PIN_LOCK = 600,
   COMMITS = 1, COMMITS_BURST = 20,               -- trades per second for the whole relay: each one is written to disk
   LEDGER_ROWS = 1000, LEDGER_MS = 48 * 3600 * 1000,          -- the games ask up to 24 hours later

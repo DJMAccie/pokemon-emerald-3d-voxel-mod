@@ -73,11 +73,11 @@ open=false;for _=1,31 do Tour.update(true)end;check(Game3.saveGame~=save,'TOUR g
 -- 4. battles: only the picture changes, never the state of a link battle
 local V=Load.namespace(setmetatable({},{__index=function()return setmetatable({},{__index=function()return function()end end})end}))
 local fainted,launched=0,0
-stub('src.core.game3.battle.anim',{launchMove=function()launched=launched+1 end,faintMon=function()fainted=fainted+1 end,blinkMon=function()end})
+stub('src.core.game3.battle.anim',{idOf=function(k)return k=='player'and 0 or k=='enemy'and 1 or k end,launchMove=function()launched=launched+1 end,faintMon=function()fainted=fainted+1 end,blinkMon=function()end})
 local Models=assert(loadfile('lib/Gen3StadiumModels.lua'))(V)
 Models.install();Models.active=true
 local Anim=require('src.core.game3.battle.anim')
-Anim.launchMove(33,{attackerId=3,attackerSide='enemy'});check(Models.pendingMove==nil and launched==1,'the third and fourth Pokemon have no model that attacks')
+Anim.launchMove(33,{attackerId=3,attackerSide='enemy'});check(Models.pendingMove.side=='enemy2' and launched==1,'the third and fourth Pokemon have no model that attacks')
 Anim.launchMove(33,{attackerId=1,attackerSide='enemy'});check(Models.pendingMove and Models.pendingMove.move==33 and launched==2,'the first two have')
 
 -- 5. the view: 2D in the Union Room, and the mouse and key 3 in a menu
@@ -105,7 +105,7 @@ local Camera=assert(loadfile('lib/Gen3Integration.lua'))(W)
 Camera.install()
 local game={phase='field',session={}}
 FieldView.draw(game,1,1);check(drawn=='3D','3D on a route')
-Map.current='EM_UNION_ROOM_PLAZA';FieldView.draw(game,1,1);check(drawn=='2D','names are only drawn in 2D')
+Map.current='EM_UNION_ROOM_PLAZA';FieldView.draw(game,1,1);check(drawn=='2D','trainers of Gen 1 and 2 are only drawn in 2D')
 Map.current='EM_TRADE_CENTER';FieldView.draw(game,1,1);check(drawn=='3D','the trade room is 3D')
 local function tick()hooks['core.update'](function()end,game,1/60)end
 local function key()return hooks['input.key'](function()return'engine'end,game,{key='3',phase='pressed'})end

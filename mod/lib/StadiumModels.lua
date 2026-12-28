@@ -10,7 +10,10 @@ local FlyMotion = V.require("FlyMotion")
 StadiumModels.log = false
 
 local providerExports, models
-local actors = { player = {}, enemy = {} }
+local FOE = { player = "enemy", enemy = "player", player2 = "enemy2", enemy2 = "player2" }
+local SIDES = { "player", "enemy", "player2", "enemy2" }
+StadiumModels.SIDES = SIDES
+local actors = { player = {}, enemy = {}, player2 = {}, enemy2 = {} }
 local warned = {}
 
 local function warnOnce(key, message)
@@ -70,8 +73,7 @@ local function failActor(actor)
 end
 
 function StadiumModels.release()
-  releaseActor(actors.player)
-  releaseActor(actors.enemy)
+  for _, side in ipairs(SIDES) do releaseActor(actors[side]) end
   StadiumModels.animWasPlaying = false
 end
 
@@ -193,8 +195,7 @@ function StadiumModels.sync(battle)
     StadiumModels.release()
     return false
   end
-  syncSide(battle, "player")
-  syncSide(battle, "enemy")
+  for _, side in ipairs(SIDES) do syncSide(battle, side) end
   return true
 end
 
@@ -266,14 +267,14 @@ function StadiumModels.update(battle, dt)
   FlyMotion.update(battle, dt)
   if not StadiumModels.sync(battle) then return false end
 
-  for _, side in ipairs({ "player", "enemy" }) do
+  for _, side in ipairs(SIDES) do
     updatePresentation(battle, side, actors[side])
   end
 
   local playing = battle and battle.animPlaying and true or false
   if playing and not StadiumModels.animWasPlaying then
     local def = battle.data and battle.data.moves and battle.data.moves[battle.animName]
-    local side = battle.animAttackerIsPlayer and "player" or "enemy"
+    local side = battle.animSide or battle.animAttackerIsPlayer and "player" or "enemy"
     local actor = actors[side]
     local move = def and tonumber(def.index or def.number)
     actor.lastMove = move
@@ -288,7 +289,7 @@ function StadiumModels.update(battle, dt)
   StadiumModels.animWasPlaying = playing
 
   dt = math.max(0, tonumber(dt) or 0)
-  for _, side in ipairs({ "player", "enemy" }) do
+  for _, side in ipairs(SIDES) do
     local actor = actors[side]
     if actor.instance then
       actor.flash = math.max(0, (actor.flash or 0) - dt)
@@ -333,7 +334,7 @@ end
 
 local function modelMatrix(arena, groundY, battle, side, actor, metrics)
   local point = arena and arena[side]
-  local target = arena and arena[side == "player" and "enemy" or "player"]
+  local target = arena and arena[FOE[side]]
   if not (point and target and actor.instance) then return nil end
   metrics = metrics or drawableMetrics(actor, side)
   if not metrics then return nil end
@@ -403,7 +404,7 @@ end
 function StadiumModels.placements(arena, groundY, textures, battle)
   if not StadiumModels.sync(battle) then return {} end
   local out = {}
-  for _, side in ipairs({ "enemy", "player" }) do
+  for _, side in ipairs(SIDES) do
     local texture = textures and textures[side]
     local actor = actors[side]
     local metrics = drawableMetrics(actor, side)

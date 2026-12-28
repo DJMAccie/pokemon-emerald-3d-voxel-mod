@@ -1,0 +1,28 @@
+# The Android app can still be built. A debug build: the key of the releases never goes to GitHub.
+name: Android build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/android/**', 'app/build_android.sh', 'app/assemble.sh', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine, NDK and a stand-in for sips of the Mac
+        run: |
+          git clone -q --depth 1 --branch "$(app/assemble.sh --tag)" https://github.com/bryanthaboi/gen1recomp.git gen1recomp
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;25.2.9519653' > /dev/null
+          sudo apt-get install -qy imagemagick
+          printf '#!/bin/bash\nconvert "$4" -resize "$3x$2!" "$6"\n' | sudo tee /usr/local/bin/sips > /dev/null
+          sudo chmod +x /usr/local/bin/sips
+      - run: JAVA_HOME=$JAVA_HOME_17_X64 app/build_android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: dist/Emerald-3D-android-debug.apk
+          retention-days: 7

@@ -49,6 +49,7 @@ function Importer.new(onDone, opts)
     self:again()
     Colosseum.start()                       -- goes on with a disc that was not finished
     Newer.ask()
+    if Nearby.kept() and self:playable() then self:online() end      -- he never chose "Go offline"
     local tab = self.opts.initialTab        -- main.lua: "online" after an online battle, or the game that a shortcut asked for
     if tab == "online" then self:go("online")
     elseif GameVersion.VERSIONS[tab] then
@@ -143,11 +144,13 @@ end
 function Importer:go(page)
   self.page, self.field = page, nil
   self.screen:reset()
-  if page == "online" and self:playable() then
-    Nearby.setGame(self:playable())
-    local phase = Nearby.state().phase
-    if phase == "off" or phase == "error" then Nearby.go() end
-  end
+  if page == "online" and self:playable() then self:online() end
+end
+
+function Importer:online()
+  Nearby.setGame(self:playable())
+  local phase = Nearby.state().phase
+  if phase == "off" or phase == "error" then Nearby.go() end
 end
 
 -- One way in for a chosen, dropped or scripted file. `want` = the row the player used, nil for a drop.
@@ -348,7 +351,7 @@ function Importer:press(id)
   elseif id == "newer" then love.system.openURL(Newer.PAGE)
   elseif id == "play" then self:start(self:playable())
   elseif id == "go" then Nearby.go()
-  elseif id == "stop" then Nearby.stop(); self.screen:reset()
+  elseif id == "stop" then Nearby.stop(); Nearby.keep(false); self.screen:reset()
   elseif id == "door" then Nearby.openDoor()
   elseif id == "shut" then Nearby.closeDoor(); self.didCopy = nil
   elseif id == "copy" then love.system.setClipboardText(Nearby.state().code or ""); self.didCopy = true

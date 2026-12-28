@@ -230,10 +230,11 @@ local function collect(w, h, px0, inF, ov)
   return list, comps, stats
 end
 
-local function bake(key, w, h, px0, inF, tag, ov, pic, extra)
+local function bake(key, w, h, px0, inF, tag, ov, pic, extra, known)
   local hit = imageCache[key]
   if hit ~= nil then return hit or nil end
-  local list, comps, stats = collect(w, h, px0, inF, ov)
+  local list, comps, stats
+  if known then list, comps, stats = { unpack(known[1]) }, known[2], known[3] else list, comps, stats = collect(w, h, px0, inF, ov) end
   if extra then for _, p in ipairs(extra) do list[#list + 1] = p end end
   Budget.check()
   local texture = pixelTexture(list, w, h)
@@ -250,13 +251,14 @@ end
 
 local function buildingSearch(data, cells, bld)
   local w, h = data:getDimensions()
-  local inF = {}
+  local inF, face = {}, {}
   for dy = 0, bld.depth - 1 do
     local top = dy == 0 and bld.cy == 0
     for dx = 0, bld.width - 1 do
       local c = cells[(bld.cx + dx) .. ':' .. (bld.cy + dy)]
       if c and not top and GlassMask.isFacadeCell(c) then
         markRect(inF, w, h, dx * 16, dy * 16, dx * 16 + 16, dy * 16 + 16)
+        face[#face + 1] = dx .. ':' .. dy
       end
     end
   end
@@ -264,17 +266,22 @@ local function buildingSearch(data, cells, bld)
     local r, g, b = data:getPixel(x, y)
     return math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5)
   end
-  return w, h, inF, px0
+  return w, h, inF, px0, table.concat(face, ' ')
 end
 
 local function buildingId(bld) return tostring(bld.name or bld.kind or bld.model or "?") end
 
 -- The lit texels of a building's picture as a set of pixel indices (y * w + x + 1); nil when it has no windows.
+-- One picture with one facade has one answer: the near scene, the full scene and the lit mask share it.
+local found = {}
 function GlassMask.buildingSet(data, cells, bld)
   local ov = overridesFor(buildingId(bld))
   if ov and ov.off then return nil end
-  local w, h, inF, px0 = buildingSearch(data, cells, bld)
-  local list = collect(w, h, px0, inF, ov)
+  local w, h, inF, px0, face = buildingSearch(data, cells, bld)
+  local key = buildingId(bld) .. face .. love.data.hash('sha1', data)
+  if not found[key] then found[key] = { collect(w, h, px0, inF, ov) } end
+  bld.glass = found[key]
+  local list = bld.glass[1]
   local set = {}
   for _, p in ipairs(list) do set[p] = true end
   return set
@@ -289,7 +296,7 @@ function GlassMask.building(m, cells, bld)
   if ov and ov.off then return nil end
   local w, h, inF, px0 = buildingSearch(data, cells, bld)
   return bake(m.image, w, h, px0, inF,
-    string.format("%s cell %d,%d", id, bld.cx, bld.cy), ov, data, m.twins)
+    string.format("%s cell %d,%d", id, bld.cx, bld.cy), ov, data, m.twins, bld.glass)
 end
 
 local paneCache = setmetatable({}, { __mode = "k" })

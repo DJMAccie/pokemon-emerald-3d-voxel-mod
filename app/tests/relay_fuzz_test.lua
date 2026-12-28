@@ -8,6 +8,7 @@ love = { timer = { getTime = function() return 0 end } }
 local Json = require("src.link.Json")
 local Protocol2 = require("src.online.Protocol2")
 local Relay = require("src.relay.Relay")
+local Step = require("src.relay.Step")
 local r = math.random
 local now, problems, sent, got, kinds = 1000, {}, 0, 0, {}
 local ids = { room = { "r0000000000000000" }, player = { "00000000" }, invite = { "i0000000000000000" }, session = { ("0"):rep(32) } }
@@ -23,7 +24,9 @@ local relay = Relay.new({ now = function() return now end, wallMs = function() r
     local msg = Json.decode(line)
     assert(msg and not line:find("[%z\1-\31]"), line)
     local fine, why = Protocol2.validate(msg)
-    if not fine and msg.type ~= "e3d_outcome" then error("no client can read this: " .. tostring(why) .. " " .. line:sub(1, 600)) end
+    local ours = msg.type == "e3d_outcome" or type(msg.id) == "string" and (msg.type == "e3d_here" and (msg.map == nil or Step.read(msg) and #msg.name > 2) or msg.type == "e3d_off" or msg.type == "e3d_ask" or msg.type == "e3d_answer" and (msg.why or #msg.pin == 4))
+      or msg.type == "e3d_answer" and msg.why == "gone"
+    if not fine and not ours then error("no client can read this: " .. tostring(why) .. " " .. line:sub(1, 600)) end
     kinds[msg.type] = (kinds[msg.type] or 0) + 1
     if msg.type == "lobby_welcome" then learn(ids.player, msg.you.id) learn(ids.session, msg.session) end
     if msg.type == "invite_in" then learn(ids.invite, msg.id) end
@@ -84,6 +87,10 @@ local MAKE = {
   function() return { type = "direct_queue", activity = pick(ACTIVITIES), auto = r(3) > 1, profile = profile(), avatar = avatar(), preview = { 1, 2 }, pin = pin(), seats = r(5) } end,
   function() return { type = "direct_list", activity = pick(ACTIVITIES), profile = profile(), avatar = avatar() } end,
   function() return { type = "e3d_outcome", room = live("room"), digest = digest() } end,
+  function() return { type = "e3d_here", map = r(9) > 1 and pick({ "H_ROUTE101", "H_ROUTE102", "K_FR_ROUTE_1" }) or nil, w = 40, h = 20, x = r(40), y = r(20), face = "down", go = pick({ "walk", "run", "surf" }), n = r(2) == 1 and 16 or nil, game = "emerald", mon = r(400), around = r(3) == 1 and { "H_ROUTE101" } or nil } end,
+  function() return { type = "e3d_ask", to = live("player"), what = pick({ "trade", "battle" }) } end,
+  function() return { type = "e3d_answer", to = me.s and me.s.asked and me.s.asked.id or live("player"), yes = r(3) > 1, why = "busy" } end,
+  function() return { type = r(5) == 1 and "e3d_off" or "e3d_here", map = "H_ROUTE101", w = 40, h = 20, x = 1, y = 1, face = "up", go = "walk", game = "ruby" } end,
   function() return { type = pick({ "ping", "pong", "advertise", "tour_create", "ticket", "constructor", "__index", "invite_token" }), t = r(99) } end,
 }
 local function inner(room)
@@ -171,7 +178,7 @@ end
 assert(most.people <= 48 and most.rooms <= 48)
 assert(most.memory < 60000, "memory: " .. most.memory .. " KB")
 for _, kind in ipairs({ "room_state", "match_start", "room_msg", "room_replay", "room_result", "room_closed", "plaza_state", "plaza_delta", "invite_in", "invite_closed", "group_state", "group_list", "direct_state", "direct_list", "join_error", "e3d_outcome",
-  "xg_rules", "xg_rev", "xg_size", "xg_nack", "xg_go", "xg_closed", "trade_commit", "trade_abort", "forfeit" }) do
+  "xg_rules", "xg_rev", "xg_size", "xg_nack", "xg_go", "xg_closed", "trade_commit", "trade_abort", "forfeit", "e3d_here", "e3d_ask", "e3d_answer", "e3d_off" }) do
   assert((kinds[kind] or 0) > 0 or LINES < 20000, "the test never saw " .. kind)
 end
 

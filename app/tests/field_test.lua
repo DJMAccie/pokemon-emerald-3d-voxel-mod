@@ -1,5 +1,6 @@
 -- From the project root, luajit app/tests/field_test.lua. START > ONLINE in the game folder of app/assemble.sh: the link, message, list and save code is real, the relay, the maps and the walking are not.
--- The last part (needs luasocket) starts two real players: peer <game folder> <port> <name> <frames to wait> <number of the row>. They find each other with src/nearby, one of them becomes the host.
+-- The last part (needs luasocket) starts real players: peer <game folder> <port> <name> <frames to wait> <number of the row>. They find each other with src/nearby, one of them becomes the host.
+-- In place of the row: ask, answer or look = friends who meet in the world (src/link3d/Friends.lua and Meet.lua), and a third one who sees them.
 local PEER = arg[1] == 'peer'
 local GAME = PEER and arg[2] or os.tmpname()
 if not PEER then os.remove(GAME); local ok = os.execute('bash app/assemble.sh ' .. GAME .. ' > /dev/null'); assert(ok == 0 or ok == true, 'app/assemble.sh') end
@@ -46,7 +47,8 @@ pretend('src.online.ArenaData', {liveProfile3 = function(_, rules) local p = {ru
 local net = {}                                                        -- what the manager of src/nearby does: found = frames until somebody is there, err = what goes wrong
 local Client, Connect, Nearby
 if PEER then
-  local socket = require('socket'); love = {timer = {getTime = socket.gettime, sleep = socket.sleep}}
+  local socket = require('socket'); love = {timer = {getTime = socket.gettime, sleep = socket.sleep}}; local disk = {}
+  love.filesystem = {read = function(n) return disk[n] end, write = function(n, t) disk[n] = t; return true end, remove = function(n) disk[n] = nil end, getInfo = function(n) return disk[n] and {size = #disk[n]} or nil end}
   Client, Connect, Nearby = require('src.online.Client'), require('src.online.Connect'), require('src.nearby.Nearby')
   Nearby.opts = {port = tonumber(arg[3]), nets = {}, gateways = {'127.0.0.1'}, ssdp = 9, pmp = 9}
   Nearby.install(); Connect.persistName, Connect.storedName = function() end, function() end; assert(Connect.setName(arg[4]))
@@ -62,19 +64,23 @@ local keys = setmetatable({}, {__index = function(_, k) return TextIR.fromAscii(
 space.ensureBundle = function() return {text = keys} end
 pretend('src.ui.game3.rs.font_faces', {load = function(_, name, language) return {name = name, language = language, nativeIndexed = true, widths = setmetatable({}, {__index = function() return 6 end}), quads = {}, boundaryQuads = {}, height = 16, pitch = 16, letterSpacing = 0, glyphs = 256} end})
 local Field3 = require('src.link3d.Field3')
+local Friends                                                         -- only in the parts that use them
 local Link, Union = require('src.core.game3.link'), require('src.core.game3.link.union_room')
 local Field, Task, Hud = require('src.core.game3.field'), require('src.core.game3.task'), require('src.ui.game3.hud')
 local Message, Choice, SaveMenu, Direct = require('src.ui.game3.message'), require('src.ui.game3.choice'), require('src.ui.game3.save_menu'), require('src.ui.game3.link_menu').Direct
 local Stack, Pin = require('src.ui.game3.stack'), require('src.ui.game3.pin_entry')
 local Version = require('src.core.GameVersion')
 
+local walk                                                            -- fn: the player walks around
 local function frame(key)
   input.pressed = key and {[key] = true} or {}
-  if PEER then Connect.update(1 / 60); Client.update(1 / 60); Nearby.update(1 / 60); love.timer.sleep(0.003) end
+  if PEER then Connect.update(1 / 60); Client.update(1 / 60); Nearby.update(1 / 60); love.timer.sleep(arg[6] == 'stay' and 0.015 or 0.003) end
   if net.left then net.left = net.left - 1; if net.left <= 0 then net.left = nil; client._state = net.err and 'error' or 'online'; client._profiles = {LIVE} end end
   if busy > 0 then busy = busy - 1; if busy == 0 then local go = arrive; arrive = nil; go() end end
   local top, list = Stack.top() or false, Choice.generation
+  if Friends then Friends.tick(); Friends.rows({}, 0); if walk then walk() end end
   Task.update(1 / 60)
+  if Friends and key == 'a' and not Hud.busy() then Friends.press() end      -- see the patch of field.lua in app/assemble.sh
   Message.tick()
   Hud.update(game, 1 / 60, top, list)
   input.pressed = {}
@@ -117,18 +123,63 @@ local function match(kind, other)
   return room
 end
 
--- 0. one of the two players of part 10: in, says hello to the other, and out again. Whoever is out first goes on until the other is out too, because he may be the host
+-- the world for src/link3d/Friends.lua. Off again with Friends = nil
+local function friends()
+  for id, m in pairs(MAPS) do m.id, m.width, m.height, m.midLayout = id, 40, 30, {width = 40, height = 30} end
+  local Map = package.loaded['src.core.game3.map']
+  Map.world, Map.neighborList, Map.currentDef = {}, {}, function() return MAPS[space.mapId] end
+  setmetatable(Map, {__index = function(_, k) if k == 'current' then return space.mapId end end})
+  pretend('src.core.game3.ow_sprites', {avatars = function() return {} end, avatarGraphicsId = function(state) return state end, avatarState = function() return 'NORMAL' end})
+  pretend('src.core.game3.collision', {isWalkable = function() return true end})
+  player.facing, player.moving = 'right', false
+  Friends = require('src.link3d.Friends')
+end
+
+-- 0. one of the players of part 10: in, says hello to the other, and out again. Whoever is out first goes on until the other is out too, because he may be the host
+-- Friends in the world: ANNA stands on 12, BERT walks from 20 to 13 and ANNA asks him to trade; CARL sees them walk, go to their room and come back
+local function meet(name, what, others)
+  local seen, most, steps, goal = {}, 0, 0, what == 'answer' and 13 or what == 'ask' and 12 or 16
+  friends(); session.party[1].personality, player.stepFrames, player.cellX, player.cellY = 1, 16, what == 'answer' and 20 or goal, what == 'look' and 9 or 7
+  if what ~= 'ask' then player.facing = 'left' end
+  Nearby.setGame('emerald'); Nearby.go()                                -- the page Online of the launcher, or its choice of the last time
+  function walk()                                                       -- like the engine: a tile in 16 frames, the next one begins when the last one ends
+    if player.moving then steps = steps + 1; if steps == 16 then player.cellX, player.moving = player.targetX, false end end
+    if player.cellX ~= goal and #Friends.list == others and Friends.list[others].m and not player.moving then player.targetX, player.targetY, player.moving, steps = player.cellX - 1, player.cellY, true, 0 end
+    local rows = {}
+    for i = 1, Friends.rows(rows, 0) do seen[rows[i].px] = true end
+    most = math.max(most, #rows)
+  end
+  if what == 'stay' then                                                -- three who stand around, and the app of the host is gone from one moment to the next
+    untilTrue('three', function() return #Friends.list == 2 and Friends.list[1].m and Friends.list[2].m end); run(200)
+    if Nearby.state().hosting then real(name .. ' was host ok'); io.stdout:flush(); os.exit(0) end
+    local away, start = 0, love.timer.getTime()
+    untilTrue('a new host', function() away = math.max(away, 2 - #Friends.list); return Nearby.state().phase == 'online' and #Friends.list == 1 and Friends.list[1].id and not Friends.list[1].lost and love.timer.getTime() > start + 5 end)
+    run(200); return assert(#Friends.list == 1 and away == 1, 'the other one never went away: ' .. away .. ' ' .. love.timer.getTime() - start)
+  end
+  if what == 'answer' then untilTrue('the walk', function() return player.cellX == 13 and not player.moving end)
+  else untilTrue('BERT walks up to ANNA', function() local f = Friends.at(13, 7); return f and f.name == 'BERT' and not f.len end); for px = 13 * 16, 19 * 16 do assert(seen[px], 'every pixel of the way: ' .. px) end end
+  if what == 'look' then
+    untilTrue('they go to their room', function() return #Friends.list == 0 end); untilTrue('and come back', function() return #Friends.list == 2 end)
+    return assert(most == 2 and Client.room() == nil)
+  end
+  if what == 'ask' then run(30); frame('a'); pick(1); box('Waiting for BERT') else box('ANNA: Would you like to trade'); pick(1) end
+  save(); walk = nil
+end
 if PEER then
-  local name, row, room = arg[4], tonumber(arg[6]), arg[6] == '1' and 'TRADE_CENTER' or 'COLOSSEUM'
+  local name, row, room = arg[4], tonumber(arg[6]), arg[6] == '2' and 'COLOSSEUM' or 'TRADE_CENTER'
   Link.sendTrainerCard, vm.ctx.activeMoves = function() return true end, {}
   new('emerald', 'EM_ROUTE101'); session.name = name; run(tonumber(arg[5]))
-  open(); pick(row); if row == 1 then read('UNION ROOM') end; save(); mode('auto')
-  untilTrue('the room', function() return space.mapId:find(room) end); vm.running = row ~= 1; gone('in the room'); vm.running = false
-  untilTrue('the link', function() return Link.link and Link.link:isReady() end)
-  assert(Link.link.peerHello.game3.version == 'emerald' and Client.dropped() == 0)
-  run(60); Link.exitLinkRoom(vm.ctx, vm.adapters)
-  untilTrue('outside', function() return space.mapId == 'EM_ROUTE101' end); run(20)
-  assert(player.cellX == 12 and player.cellY == 7 and var() == 0 and not Link.link and free() and Client.room() == nil, 'back on the same cell')
+  if row then open(); pick(row); if row == 1 then read('UNION ROOM') end; save(); mode('auto') else meet(name, arg[6], tonumber(arg[7])) end
+  if arg[6] ~= 'look' and arg[6] ~= 'stay' then
+    local home = player.cellX
+    untilTrue('the room', function() return space.mapId:find(room) end); vm.running = row == 2; gone('in the room'); vm.running = false
+    untilTrue('the link', function() return Link.link and Link.link:isReady() end)
+    assert(Link.link.peerHello.game3.version == 'emerald' and Client.dropped() == 0)
+    run(60); Link.exitLinkRoom(vm.ctx, vm.adapters)
+    untilTrue('outside', function() return space.mapId == 'EM_ROUTE101' end); run(20)
+    assert(player.cellX == home and player.cellY == 7 and var() == 0 and not Link.link and free() and Client.room() == nil, 'back on the same cell')
+  end
+  assert(not Friends or not Friends.broken); assert(Nearby.kept(), 'online stays on'); Nearby.keep(true); Nearby.keep(false); assert(not Nearby.kept()); Nearby.keep(false)
   real(name .. (Nearby.state().hosting and ' host' or ' guest') .. ' ok'); io.stdout:flush(); run(600)
   return
 end
@@ -240,14 +291,75 @@ Field3.loaded({version = 'emerald'}); Field3.loaded({version = 'ruby', dynamicWa
 new('ruby', 'RU_ROUTE101'); open(); assert(RomText.plain('gText_UR_Exit') == 'EXIT' and RomText.overrides.gText_UR_Exit); menu(); frame('b'); nothing('ruby')
 new('firered', 'FR_ROUTE_4'); open(); assert(RomText.overrides.gText_UR_Exit == nil and RomText.plain('gText_UR_Exit') == '<gText_UR_Exit>'); menu(); frame('b'); nothing('firered')
 
--- 10. two real programs with the real relay and the real search: at the same moment (two hosts must become one) and one after the other
+-- 11. a friend beside us in the world: A, a question, yes or no (src/link3d/Meet.lua). The relay is not here: we read what is said to it and give its answers
+local Net = pretend('src.nearby.Nearby', {on = {}, said = {}}); function Net.say(m) if m then Net.said[#Net.said + 1] = m end; return true end
+local function hear(kind, t) t = t or {}; t.type = kind; t.id = t.id or 'may1'; Net.on[kind](t) end
+local function spoke(kind) for i = #Net.said, 1, -1 do if Net.said[i].type == kind then return Net.said[i] end end end
+local function beside(id, name) hear('e3d_here', {id = id, name = name, map = 'H_ROUTE101', w = 40, h = 30, x = 13, y = 7, face = 'left', go = 'walk', game = 'emerald', mon = 25}) end
+local function meets()                                                -- a new day: MAY stands beside us
+  if Friends then hear('e3d_here'); run(5) end
+  new('emerald', 'EM_ROUTE101'); session.party[1].personality = 1; friends(); beside('may1', 'MAY'); run(4000); Net.said = {}
+  assert(Friends.at(13, 7) and free())
+end
+local function quiet(what) nothing(what); assert(not Friends.broken); Friends.tick() end
+local function battle() return client.last('queueDirect') end
+meets(); frame('a'); menu(); assert(text():find('MAY')); frame('b'); quiet('B'); frame('a'); pick(3); quiet('BYE'); assert(not spoke('e3d_ask'))
+player.facing = 'up'; frame('a'); quiet('nobody there'); player.facing = 'right'; player.moving = true; frame('a'); assert(free()); player.moving = false
+-- no, busy, no answer, away, and we do not want to any more
+for why, what in pairs {no = 'not now', busy = 'is busy', cant = "can't come", late = "didn't answer", gone = "isn't here", ['?'] = "isn't here"} do
+  meets(); frame('a'); pick(1); box('Waiting for MAY'); assert(spoke('e3d_ask').to == 'may1' and spoke('e3d_ask').what == 'trade'); run(50); hear('e3d_answer', {why = why}); read(what); quiet(why)
+end
+meets(); frame('a'); pick(2); box('Waiting'); assert(spoke('e3d_ask').what == 'battle'); run(30); frame('b'); quiet('B while waiting'); assert(spoke('e3d_off'))
+meets(); frame('a'); pick(2); box('Waiting'); for _, m in ipairs {{pin = 5, what = 'battle'}, {pin = '12', what = 'battle'}, {pin = '1234', what = 'trade'}, {id = 'other', pin = '1234', what = 'battle'}} do hear('e3d_answer', m) end; hear('e3d_off', {id = 'other'}); run(60); assert(Message.isOpen()); run(1600); quiet('wrong answers, and no answer at all')
+-- yes: the save, and the same number for both
+meets(); frame('a'); pick(1); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'trade'}); save(); untilTrue('the pin', battle); local q = battle()[1]; assert(q.pin == '0427' and q.auto == false and q.activity == 'trade' and saves == 1)
+run(100); match('trade'); untilTrue('the room', function() return space.mapId == 'EM_TRADE_CENTER' end); gone('in the trade room'); assert(session.dynamicWarp.map == 'EM_ROUTE101' and session.dynamicWarp.x == 12 and not spoke('e3d_off'))
+Link.doLinkRoomExit(); run(20); assert(space.mapId == 'EM_ROUTE101' and player.cellX == 12 and free()); Friends.tick()
+-- the friend turns back: while we save, and while we wait for him
+meets(); frame('a'); pick(2); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'battle'}); read('saved first'); hear('e3d_off'); untilTrue('save', SaveMenu.isOpen); for _ = 1, 400 do if not SaveMenu.isOpen() then break end; frame('a') end; read("isn't here"); quiet('off during the save'); assert(not battle())
+meets(); frame('a'); pick(2); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'battle'}); save(); untilTrue('the pin', battle); run(50); hear('e3d_off'); read("isn't here"); quiet('off while we wait'); assert(client.last('leaveDirect') and spoke('e3d_off'))
+meets(); frame('a'); pick(2); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'battle'}); save(); untilTrue('the pin', battle); run(50); frame('b'); quiet('we turn back'); assert(client.last('leaveDirect') and spoke('e3d_off'))
+meets(); frame('a'); pick(2); box('Waiting'); hear('e3d_answer', {pin = '0427', what = 'battle'}); save(false); quiet('no save'); assert(spoke('e3d_off'))
+-- the friend asks us
+meets(); hear('e3d_ask', {what = 'trade'}); box('MAY: Would you like to trade'); pick(1); untilTrue('yes', function() return spoke('e3d_answer') end); assert(spoke('e3d_answer').yes == true and spoke('e3d_answer').to == 'may1'); hear('e3d_answer', {pin = '0001', what = 'trade'}); save(); untilTrue('the pin', battle); assert(battle()[1].pin == '0001'); match('trade'); untilTrue('the room', function() return space.mapId == 'EM_TRADE_CENTER' end); gone('asked')
+Link.doLinkRoomExit(); run(20)
+meets(); hear('e3d_ask', {what = 'battle'}); box('Would you like to battle'); pick(2); quiet('NO'); assert(spoke('e3d_answer').why == 'no'); Net.said = {}; hear('e3d_ask', {what = 'battle'}); run(5); assert(free() and spoke('e3d_answer').why == 'no', 'no second question after a no'); run(1900); Net.said = {}; hear('e3d_ask', {what = 'battle'}); box('battle'); hear('e3d_off'); read("isn't here"); quiet('he does not want to any more'); assert(not spoke('e3d_answer'))
+meets(); hear('e3d_ask', {what = 'trade'}); menu(); hear('e3d_off'); read("isn't here"); quiet('off at the list')
+meets(); hear('e3d_ask', {what = 'trade'}); pick(1); run(700); read("isn't here"); quiet('the relay does not answer')
+-- not now: he walks, he is in a menu, a script or a battle; a question that comes back too late is gone
+meets(); player.moving = true; hear('e3d_ask', {what = 'trade'}); run(200); assert(free() and not spoke('e3d_answer')); player.moving = false; box('MAY: Would'); frame('b'); menu(); frame('b'); quiet('after the walk')
+meets(); player.moving = true; hear('e3d_ask', {what = 'trade'}); run(700); assert(spoke('e3d_answer').why == 'busy'); player.moving = false; run(5); quiet('walks on')
+meets(); vm.running = true; hear('e3d_ask', {what = 'trade'}); run(150); assert(not Message.isOpen() and spoke('e3d_answer').why == 'busy'); vm.running = false; run(5); quiet('during a script')
+meets(); Message.show('HELLO', {stay = true}); hear('e3d_ask', {what = 'trade'}); run(150); assert(text() == 'HELLO' and spoke('e3d_answer').why == 'busy'); Message.close(); run(5); quiet('during a text')
+meets(); hear('e3d_ask', {what = 'money'}); hear('e3d_ask', {id = 'nobody', what = 'trade'}); hear('e3d_ask', {id = {}, what = 'trade'}); run(150); quiet('wrong questions'); assert(#Net.said < 3)
+-- we can't: on the water, one POKéMON
+meets(); player.surfing = true; frame('a'); pick(1); read('on the water'); quiet('water'); player.surfing = nil; table.remove(session.party); hear('e3d_ask', {what = 'trade'}); pick(1); read('at least two'); quiet('one POKéMON'); assert(spoke('e3d_answer').why == 'cant' and not spoke('e3d_ask'))
+-- both ask: at the same time is a yes, he was faster, another question
+meets(); frame('a'); pick(1); box('Waiting'); hear('e3d_ask', {what = 'trade'}); run(20); hear('e3d_answer', {pin = '0427', what = 'trade'}); save(); untilTrue('the pin', battle); frame('b'); quiet('both')
+meets(); frame('a'); menu(); hear('e3d_ask', {what = 'battle'}); box('MAY: Would you like to battle'); pick(2); quiet('he was faster'); assert(spoke('e3d_answer').why == 'no' and not spoke('e3d_ask'))
+meets(); frame('a'); pick(1); box('Waiting'); hear('e3d_ask', {what = 'battle'}); hear('e3d_answer', {why = 'asks'}); box('MAY: Would you like to battle'); pick(1); hear('e3d_answer', {pin = '0427', what = 'battle'}); save(); untilTrue('the pin', battle); assert(battle()[1].activity == 'battle_single'); frame('b'); quiet('another question')
+-- another save in the middle of it, and after that all works again
+meets(); hear('e3d_ask', {what = 'trade'}); menu(); old = session; session = {version = 'emerald', store = {flags = {}, vars = {}}, party = {}}; run(3); gone('another save'); session = old; run(3); hear('e3d_ask', {what = 'trade'}); box('MAY: Would'); frame('b'); menu(); frame('b'); quiet('asked again')
+-- the short texts: one after the other, not twice in a minute, never during a script, a text or the name of a map
+local shown, Font = {}, require('src.ui.game3.frlg_font')
+local Window = require('src.ui.game3.window')
+local print0, frame0, wide = Window.printPx, Window.stdFrame, Font.measure
+Window.printPx, Window.stdFrame, Font.measure = function(t) shown.text = t end, function(t) shown.box = t end, function(t) return #t * 6 end
+local function now() shown = {}; Friends.draw(); return shown.text end
+meets(); beside('leaf2', 'LEAF'); run(15); assert(now() == 'LEAF is here!' and shown.box.left + shown.box.w == 29); beside('wes3', 'WWWWWWWWWWWWWWWW'); run(100); assert(now() == 'LEAF is here!'); run(60); assert(now() == 'WWWWWWWWWWWWWWWW is here!' and shown.box.left >= 2); run(200); assert(not now())
+hear('e3d_here', {id = 'leaf2'}); run(20); assert(now() == 'LEAF left.'); vm.running = true; run(1); assert(not now(), 'away at once when a script begins'); vm.running = false; run(3); assert(not now()); beside('leaf2', 'LEAF'); run(20); assert(not now(), 'not twice in a minute')
+vm.running = true; hear('e3d_here', {id = 'wes3'}); run(100); assert(not now()); vm.running = false; run(5); assert(now() == 'WWWWWWWWWWWWWWWW left.', 'after the script'); run(3700); vm.running = true; hear('e3d_here', {id = 'leaf2'}); run(500); vm.running = false; run(5); assert(not now(), 'that was too long ago')
+assert(not Friends.broken); Window.printPx, Window.stdFrame, Font.measure, Friends = print0, frame0, wide, nil
+
+-- 10. two and three real programs with the real relay and the real search: at the same moment (two hosts must become one), one after the other, and friends who meet in the world
 local ok, socket = pcall(require, 'socket')
 if not ok or package.config:sub(1, 1) == '\\' then real('no luasocket or no sh: no real players') return end
-for i, t in ipairs {{0, 1}, {900, 2}} do
+for i, t in ipairs {{0, 1}, {900, 2}, {0, 'ask', 'answer'}, {300, 'ask', 'answer', 'look'}, {0, 'stay', 'stay', 'stay'}} do
   local port, players = 20000 + (math.floor(socket.gettime() * 1000) % 1500 + i) * 16, {}
-  for n, name in ipairs {'ANNA', 'BERT'} do players[n] = io.popen(('luajit %s peer %s %d %s %d %d 2>&1'):format(arg[0], GAME, port, name, n == 2 and t[1] or 0, t[2])) end
-  local a, b = players[1]:read('*a'), players[2]:read('*a'); players[1]:close(); players[2]:close()
-  assert(a:find('ANNA %l+ ok') and b:find('BERT %l+ ok') and (a .. b):find('host ok') and (a .. b):find('guest ok'), a .. '\n' .. b)
+  for n, name in ipairs {'ANNA', 'BERT', t[4] and 'CARL'} do players[n] = io.popen(('luajit %s peer %s %d %s %d %s %d 2>&1'):format(arg[0], GAME, port, name, n == 2 and t[1] or 0, t[3] and t[n + 1] or t[2], t[4] and 2 or 1)) end
+  local all = {}
+  for n, player in ipairs(players) do all[n] = player:read('*a'); player:close(); assert(all[n]:find(('%s %%l*%%s?%%l+ ok'):format(({'ANNA', 'BERT', 'CARL'})[n])), all[n]) end
+  all = table.concat(all); assert(all:find('host ok') and all:find('guest ok') and select(2, all:gsub('host ok', '')) == (t[2] == 'stay' and 2 or 1), all)
 end
 end, debug.traceback)
 print = real

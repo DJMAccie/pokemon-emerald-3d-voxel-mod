@@ -580,7 +580,6 @@ local SHADER = [[
 
 local shaders = { [false] = nil, [true] = nil }
 local unlitShader = nil -- nil = untried, false = unavailable
-local backdropShader = nil -- optional soft focus for low-res flat plates
 local effectLightOn = 1
 local activeShader = nil -- the shader draws are currently sent to
 local sceneShader = nil -- the lit variant this pass opened with
@@ -681,41 +680,6 @@ function Voxel3D.unlitShader()
     unlitShader = ok and sh or false
   end
   return unlitShader or nil
-end
-
-local BACKDROP_BLUR = [[
-  uniform vec2 texel;
-  uniform float radius;
-
-  vec4 position(mat4 transform_projection, vec4 vertex_position) {
-    vec4 clip = transform_projection * vertex_position;
-    clip.z = clip.w;
-    return clip;
-  }
-
-  vec4 effect(vec4 color, Image image, vec2 uv, vec2 screen) {
-    vec2 d = texel * radius;
-    vec4 sum = Texel(image, uv) * 4.0;
-    sum += Texel(image, uv + vec2( d.x, 0.0)) * 2.0;
-    sum += Texel(image, uv + vec2(-d.x, 0.0)) * 2.0;
-    sum += Texel(image, uv + vec2(0.0,  d.y)) * 2.0;
-    sum += Texel(image, uv + vec2(0.0, -d.y)) * 2.0;
-    sum += Texel(image, uv + vec2( d.x,  d.y));
-    sum += Texel(image, uv + vec2(-d.x,  d.y));
-    sum += Texel(image, uv + vec2( d.x, -d.y));
-    sum += Texel(image, uv + vec2(-d.x, -d.y));
-    return color * (sum / 16.0);
-  }
-]]
-
-Voxel3D.BACKDROP_BLUR_RADIUS = 0.70
-
-function Voxel3D.backdropShader()
-  if backdropShader == nil then
-    local ok, sh = pcall(V.require("NewShader").make, BACKDROP_BLUR)
-    backdropShader = ok and sh or false
-  end
-  return backdropShader or nil
 end
 
 function Voxel3D.available()
@@ -1344,19 +1308,14 @@ function Voxel3D.coverRect(iw, ih, cw, ch, topOffset)
   return (cw - iw * scale) / 2, -crop * scale, scale, crop
 end
 
-function Voxel3D.backdrop(image, topOffset, sharp)
+function Voxel3D.backdrop(image, topOffset)
   if not (active and image and image.getDimensions) then return false end
   local ok, iw, ih = pcall(image.getDimensions, image)
   if not ok or not (iw and ih and iw > 0 and ih > 0) then return false end
   local x, y, scale = Voxel3D.coverRect(
     iw, ih, canvasW, canvasH, topOffset)
   if not scale then return false end
-  local blur = not sharp and Voxel3D.backdropShader() or nil
-  love.graphics.setShader(blur)
-  if blur then
-    put(blur, "texel", 1 / iw, 1 / ih)
-    put(blur, "radius", Voxel3D.BACKDROP_BLUR_RADIUS)
-  end
+  love.graphics.setShader()
   love.graphics.setDepthMode()
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.draw(image, x, y, 0, scale, scale)

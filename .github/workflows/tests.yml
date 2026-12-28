@@ -1,0 +1,42 @@
+# Every test that needs no ROM: tools/test.sh. At night also two players in two processes, and the newest engine with our patches in it.
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: ${{ fromJSON(github.event_name == 'schedule' && '["pinned","newest"]' || '["pinned"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine, LuaJIT and LÖVE 11.5
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy luajit lua-socket xvfb libgl1-mesa-dri libegl1
+          url=https://github.com/bryanthaboi/gen1recomp.git
+          tag=$(app/assemble.sh --tag)
+          if [ '${{ matrix.engine }}' = newest ]; then
+            new=$(git ls-remote --tags --refs "$url" 'v*' | sed 's#.*/##' | sort -V | tail -1)
+            sed -i "s/TAG=$tag/TAG=$new/" app/assemble.sh; tag=$new
+          fi
+          echo "engine $tag"
+          git clone -q --depth 1 --branch "$tag" "$url" gen1recomp
+          curl -fsSL -o "$RUNNER_TEMP/love" https://github.com/love2d/love/releases/download/11.5/love-11.5-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/love"
+          cd "$RUNNER_TEMP" && ./love --appimage-extract > /dev/null
+      - name: Tests
+        env:
+          E3D_LOVE: ${{ runner.temp }}/squashfs-root/bin/love
+        run: tools/test.sh ${{ github.event_name == 'schedule' && 'all' || '' }}

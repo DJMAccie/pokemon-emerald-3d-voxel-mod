@@ -82,6 +82,12 @@ for p,toks in alltoks.items():
         if toks[b][1]=='=' and toks[b-1][0]=='name' and toks[b-2][1] not in('.',':'): aliases[p][m].add(toks[b-1][1])
         elif toks[b][1]=='=' and toks[b-1][0]=='name': escaped.add(m)   # stored in a field (M.X=V.require): uses go through M.X.f
         else: escaped.add(m)   # passed somewhere
+for toks in alltoks.values():   # late.M.f (loaded when first used), local A,B=V.require(..),V.require(..), field_model_worker: count these by name
+    for k in range(2,len(toks)-2):
+        if toks[k][0]=='name' and toks[k-1][1]=='.' and toks[k-2][1]=='late': escaped.add(toks[k][1])
+        r=req_at(toks,k)
+        if r and toks[k-1][1]=='.' and (toks[k-3][1]==',' or toks[r[1]][1]==','): escaped.add(r[0])
+        if toks[k][0]=='str' and lualex.strval(toks[k]).startswith('lib/'): escaped.add(lualex.strval(toks[k])[4:-4])
 # escape scan: alias used as a bare value
 OKNEXT={'.',':','=','or','and','then','==','~=',')'}
 for p,mods in aliases.items():

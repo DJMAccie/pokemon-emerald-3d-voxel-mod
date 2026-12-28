@@ -23,7 +23,7 @@ N.make("precision highp float; own"); assert(got[1] == "precision highp float; o
 local function read(file) local f = assert(io.open(file)); local text = f:read("*a"); f:close(); return text end
 local function turned(text) return N.convert(text):find("position11", 1, true) ~= nil end
 local seen = 0
-for file, want in pairs({ ["lib/Voxel3D.lua"] = "+-", ["lib/ShadowMap.lua"] = "+", ["lib/Water.lua"] = "+", ["lib/TowerGraveMist.lua"] = "+",
+for file, want in pairs({ ["lib/Voxel3D.lua"] = "+", ["lib/ShadowMap.lua"] = "+", ["lib/Water.lua"] = "+", ["lib/TowerGraveMist.lua"] = "+",
   ["lib/Gen3FieldModels.lua"] = "+", ["lib/ForestAtmos.lua"] = "-+", ["lib/Sky.lua"] = "-", ["models/lib/renderer.lua"] = "++++" }) do
   local text, have = read(file), ""
   for at in text:gmatch("()vec4 position%(") do

@@ -22,6 +22,7 @@ local function others()
   return list
 end
 
+local copied = {}                               -- the games that got a save just now
 -- Copies what is not there yet and then writes `mark`, so it happens once. Returns the number of files and true, or not true: try again next time.
 local function once(mark, list, from)
   local fs, n = love.filesystem, 0
@@ -39,7 +40,7 @@ local function once(mark, list, from)
         if not made then print("[old save] " .. name .. ": " .. tostring(dirErr)); return n end
         local ok, err = fs.write(name, data)
         if not ok then fs.remove(name); print("[old save] " .. name .. ": " .. tostring(err)); return n end
-        n = n + 1
+        n = n + 1; copied[name:match("^saves/(%l+)/") or ""] = true
       end
     end
   end
@@ -47,12 +48,29 @@ local function once(mark, list, from)
   return n, true
 end
 
+-- The engine finds the slots itself, but starts the first one: tell it which one he was playing.
+local function active(from)
+  local f = io.open(from .. "/options.lua", "rb")
+  if not f then return end
+  local SaveData = require("src.core.SaveData")
+  local old = SaveData.decode(f:read("*a") or ""); f:close()
+  for version, slots in pairs(type(old) == "table" and type(old.saveSlots) == "table" and old.saveSlots or {}) do
+    local id = type(slots) == "table" and slots.active
+    if copied[version] and type(id) == "string" and love.filesystem.getInfo(("saves/%s/%s.lua"):format(version, id)) then
+      pcall(SaveData.listSlots, version)        -- first: without it the engine forgets the other slots
+      pcall(SaveData.setActiveSlot, version, id)
+    end
+  end
+end
+
 -- Returns the number of copied files. `from` is for tests. The other games came later, so they have a mark of their own.
 function OldSave.copy(from)
   from = from or love.filesystem.getSaveDirectory():gsub("[/\\]+$", ""):gsub("[^/\\]+$", "pokemon-love2d")
   local n, ok = once("emerald-3d.started", emerald(), from)
   if not ok then return n end
-  return n + once("emerald-3d.started-all", others(), from)
+  n = n + once("emerald-3d.started-all", others(), from)
+  active(from)
+  return n
 end
 
 return OldSave

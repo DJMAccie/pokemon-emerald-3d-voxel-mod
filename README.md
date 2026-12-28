@@ -76,6 +76,9 @@ There is no server to run and no account. The app of one of the players is the m
 
 A friend who is somewhere else can join with a code, when your router lets the app open a door. Not every router does.
 
+**Friends in your world.** Is a friend online and on your map or the one next to it, then you see them walk there, with their name and their Pokémon behind them. Stand next to them and
+press A to trade or battle. Emerald, Ruby and Sapphire see each other, and so do FireRed and LeafGreen. Online stays on until you choose *Go offline* in the launcher.
+
 **Wonder Trade** works alone, without a connection: give a Pokémon away and get a random one of about the same level back. For now the game makes that one itself; it does not
 come from another player. START > ONLINE > WONDER TRADE in Ruby, Sapphire, Emerald, FireRed and LeafGreen, START > WONDER in Red to Crystal. The game is saved at once and there is no way back.
 
@@ -124,8 +127,8 @@ You need a gen1recomp checkout next to the repo (or a path to one) and your own 
 
 ## Testing the online play
 
-`for t in app/tests/*_test.lua; do luajit $t; done` tests the parts; `tools/ci/nearby_e2e.sh` lets two players, each in an own process,
-find each other and really trade and battle, also with cut lines and a host that stops. Both need LuaJIT, LuaSocket and the engine in `gen1recomp/`, but no ROM.
+`tools/test.sh` runs every test that needs no ROM; `tools/test.sh all` also lets two players, each in an own process, find each other and really trade and battle,
+with cut lines and a host that stops. They need LuaJIT, LuaSocket and LÖVE, and take the engine from its tag. GitHub runs them on every push and every night.
 
 ## Building the app
 

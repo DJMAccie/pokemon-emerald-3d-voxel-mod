@@ -55,6 +55,18 @@ patch main.lua '  SwitchDiagnostics.onFocus(f)' '  SwitchDiagnostics.onFocus(f)
 patch main.lua '  if Studio then return Studio.wheelmoved(x, y) end
   if Importer then return end' '  if Studio then return Studio.wheelmoved(x, y) end
   if Importer then return Importer:wheelmoved(x, y) end'
+# this row makes a window of 240x160, and then every picture that the mod made is empty
+patch src/ui/game3/option_rows.lua 'local function add(row) rows[#rows + 1] = row end' 'local function add(row) if row.id ~= "faithfulRes" then rows[#rows + 1] = row end end'
+# our own mod can be switched on again but not off: the 3D is what this app is
+patch src/mods/ManagerState.lua '    rows[#rows + 1] = { label = m.enabled and "DISABLE" or "ENABLE",
+      action = function() self:beginToggle(m) end }' '    if not (m.enabled and m.id == "emerald_3d_voxel_mod") then
+      rows[#rows + 1] = { label = m.enabled and "DISABLE" or "ENABLE", action = function() self:beginToggle(m) end }
+    end'
+patch src/mods/ManagerState.lua '  if not m then return end
+  local want = not m.enabled' '  if not m or m.enabled and m.id == "emerald_3d_voxel_mod" then return end
+  local want = not m.enabled'
+patch src/debug/CrashScreen.lua '"GEN1RECOMP  /  GAME INTERRUPTED"' '"EMERALD 3D  /  GAME INTERRUPTED"'
+patch src/debug/CrashScreen.lua '"Try disabling this mod, then restart the game."' '"Your last save is safe. Start the game again."'
 # START > ONLINE in Ruby, Sapphire, Emerald, FireRed and LeafGreen. "normal" = not in a link room, the Safari Zone or the Battle Pyramid
 patch src/ui/game3/start_menu.lua '  local status = game and game.modStatus' '  if kind == "normal" then table.insert(entries, #entries, { id = "online", label = "ONLINE" }) end
   local status = game and game.modStatus'
@@ -83,6 +95,38 @@ patch src/core/game3/link/union_room.lua '    if not L.online() then
 patch src/core/game3/link/cable_entry.lua '    if not Link.online() then finish(' '    if not Link.online() and Link.connectState() ~= "reconnecting" then finish('
 # Emerald trades with Ruby and Sapphire at once, as with the cable of the real games. The engine only knew the wireless club here
 patch src/core/game3/link/family.lua '  rse = { [Family.VERSION.EMERALD] = true },' '  rse = { [Family.VERSION.EMERALD] = true, [Family.VERSION.RUBY] = true, [Family.VERSION.SAPPHIRE] = true },'
+# friends who play nearby walk in your world (src/link3d/Friends.lua): a clock, rows for the list of what is drawn, their names, what carries them over the water,
+# the A button when the game itself has nothing to do with it, and a short text. The quest log of FireRed goes into the save: it asks for the objects of the game only
+patch src/core/game3/runtime.lua '  lazyReq("src.core.game3.void_fill").tick()' '  lazyReq("src.core.game3.void_fill").tick()
+  require("src.link3d.Friends").tick()'
+patch src/core/game3/objects.lua 'function Objects.forDraw()' 'function Objects.forDraw(gameOnly)'
+patch src/core/game3/objects.lua '  for i = #list, n + 1, -1 do list[i] = nil end
+  return list' '  local friends = not gameOnly and package.loaded["src.link3d.Friends"]
+  if friends then n = friends.rows(list, n) or n end
+  for i = #list, n + 1, -1 do list[i] = nil end
+  return list'
+patch src/core/game3/quest_log_recorder.lua 'in ipairs(O.forDraw()) do' 'in ipairs(O.forDraw(true)) do'
+patch src/core/game3/field_view.lua '      a.frame = eo.customFrame' '      a.frame = eo.customFrame
+      a.running = eo.running'
+patch src/core/game3/field_effects.lua '  -- 2) Tall grass base pad
+  local fx = FieldEffects._fx' '  local friends = package.loaded["src.link3d.Friends"]
+  if friends then friends.under(camX, camY) end
+
+  -- 2) Tall grass base pad
+  local fx = FieldEffects._fx'
+patch src/ui/game3/link_tags.lua '  if not active then return nil end
+  local L = link()' '  if not active then
+    local friends = package.loaded["src.link3d.Friends"]
+    return friends and friends.tags(src) or nil
+  end
+  local L = link()'
+patch src/core/game3/field.lua '    if not Hud.busy() then
+      Field.interact(game)
+    end' '    if not Hud.busy() and not Field.interact(game) then require("src.link3d.Friends").press() end'
+patch src/ui/game3/ui_pass.lua '  local okPic, MonPic = pcall(lazyReq, "src.ui.game3.mon_pic")' '  local friends = package.loaded["src.link3d.Friends"]
+  if friends then tryDraw(friends) end
+
+  local okPic, MonPic = pcall(lazyReq, "src.ui.game3.mon_pic")'
 rsync -a --exclude /tests --exclude /tools --exclude /docs --exclude __pycache__ --exclude .DS_Store --include '*NOTICE*.md' --exclude '*.md' \
   "$E/mod/" "$OUT/mods/emerald_3d_voxel_mod/"
 cp "$E/LICENSE" "$OUT/mods/emerald_3d_voxel_mod/"; cp "$E/app/LICENSE.md" "$OUT/LICENSES-Emerald-3D.md"

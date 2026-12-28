@@ -96,7 +96,7 @@ local function status(s, others, note)
   if s.phase == "looking" then row.hint = "Use the same Wi-Fi or hotspot as your friend."
   elseif s.phase == "connecting" then row.hint = "One moment."
   elseif others == 0 then row.hint = "Let your friend open this page too."
-  else row.hint = "Press Play, then meet in the game." end
+  else row.hint = "Press Play. On the same map you see each other walk." end
   return row
 end
 
@@ -133,7 +133,7 @@ function Pages.online(I)
 
   add({ name = Roms.short(play) .. " trades with", hint = rules(play) })
   add({ id = "mixed", name = "Trading between old and new games", hint = "Both of you need games of both generations in this app.", keys = { { id = "mixed", label = "Games" } } })
-  if on then add({ id = "stop", name = "Stop playing online", hint = "Nobody can see you then.", keys = { { id = "stop", label = "Go offline" } } }) end
+  if on then add({ id = "stop", name = "Stop playing online", hint = "Online stays on, also the next time, until you choose this.", keys = { { id = "stop", label = "Go offline" } } }) end
   local ready = s.phase == "online"
   return gem(I, { rows = rows, foot = { { id = "back", label = "Back" }, { id = "play", label = I.starts and "One moment" or "Play " .. Roms.short(play), strong = ready and others > 0 } } })
 end

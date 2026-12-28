@@ -7,15 +7,11 @@ local M={}
 M.REPAINT_GROUND=8
 M.REPAINT_SHARE=.05
 
-M.MODELS={'frontier_gate','meteorite_machine','magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_computer_e','magma_drill','magma_drill_b','magma_drill_c','magma_robot','magma_robot_b','magma_robot_c','magma_console','meteor_peak','meteor_ridge','regi_mound_sea','regi_mound_sand','regi_mound_grass','ferry_birth_island','ferry_navel_rock','abandoned_ship_wreck','littleroot_house_brendan','littleroot_house_may','birch_lab','devon_corp','lilycove_museum','weather_institute','fortree_treehouse','sootopolis_cone','sootopolis_box','sootopolis_box2','pacifidlog_hut','pokemon_center','poke_mart'}
+M.MODELS=V.data('buildings/index') -- what is asked of a model before it is placed; its quads load only then
 M.FAMILY={pokemon_center=true,poke_mart=true,fortree_treehouse=true,sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true,pacifidlog_hut=true}
 for _,n in ipairs({'magma_crate','magma_crate_b','magma_crate_c','magma_crate_d','magma_computer','magma_computer_b','magma_computer_c','magma_computer_d','magma_computer_e','magma_drill','magma_drill_b','magma_drill_c','magma_robot','magma_robot_b','magma_robot_c'})do M.FAMILY[n]=true end
 -- Door and window variants of a house share its roof row: match that row only, and take the facade art from the map cells.
 M.LOOSE={sootopolis_cone=true,sootopolis_box=true,sootopolis_box2=true}
-do
- local ok,idx=pcall(V.data,'buildings/index')
- if ok and type(idx)=='table' then for _,n in ipairs(idx)do M.MODELS[#M.MODELS+1]=n end end
-end
 -- The export only holds the facade rows; the roof rows above it stay map tiles lying on the ground.
 -- rows = extra tile rows above the model (their art becomes the roof on top of the box, no stretch),
 -- n = copies of the side walls behind the front slice (back wall ends at the top row), top = height of the roof plane;
@@ -522,8 +518,10 @@ function M.prepare(cells,def,claim,regions)
  local boundary=V.require("BoundaryScenery")
  local mapId=def and def.id
  local indoorMap=def and tonumber(def.mapType)==8
- for _,name in ipairs(M.MODELS)do
-  Budget.check();local m=model(name)
+ local byMid={} -- the cells of each tile, so that a model only looks at its own
+ for _,c in pairs(cells)do local t=byMid[c.mid];if not t then t={};byMid[c.mid]=t end;t[#t+1]=c end
+ for _,m in ipairs(M.MODELS)do
+  local name=m[1];Budget.check()
   if indoorMap and not (m and m.indoor and m.map==mapId) then m=nil end
   local anchor=m and m.anchor or {}
   if m and M.FAMILY[name] then
@@ -561,7 +559,8 @@ function M.prepare(cells,def,claim,regions)
    return true
   end
   local function place(dx,dy)
-   local m,name=m,name
+   local m,name=model(name),name
+   if not m then return end
    -- The short facade omits the 344-346 roof. Keep the pitched model across seams.
    if name=='b128_route114_fossilmaniacshouse' then
     local roof=cells[(m.x0+dx)..':'..(m.y0+dy-1)]
@@ -755,7 +754,7 @@ function M.prepare(cells,def,claim,regions)
   local foreign = m and not M.FAMILY[name] and m.map ~= mapId
   if (m and M.FAMILY[name] or foreign) and anchor[1] then
    local first,last=anchor[1],anchor[#anchor]
-   for _,c in pairs(cells)do
+   local function try(c)
     if not c.bldModel and (c.mid==first[3] or c.mid==last[3]) then
      local a=c.mid==first[3] and first or last
      local dx,dy=c.cx-a[1],c.cy-a[2]
@@ -769,6 +768,8 @@ function M.prepare(cells,def,claim,regions)
      elseif (r or a==first) and matches(dx,dy,r) then place(dx,dy) end
     end
    end
+   for _,c in ipairs(byMid[first[3]] or {})do try(c) end
+   if last[3]~=first[3] then for _,c in ipairs(byMid[last[3]] or {})do try(c) end end
   elseif m and m.map==mapId and matches(0,0) then
    place(0,0)
   end

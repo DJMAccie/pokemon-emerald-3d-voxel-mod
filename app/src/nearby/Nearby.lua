@@ -10,7 +10,8 @@ local GameVersion = require("src.core.GameVersion")
 local Net = require("src.link.Net")
 local Relay = require("src.relay.Relay")
 local Version = require("src.core.Version")
-local Nearby = { opts = {} }                                    -- for tests: options of Worker.new
+local Nearby = { opts = {}, on = {} }                           -- opts, for tests: options of Worker.new; on: who hears a message of the relay too, by its type
+local KEEP = "emerald-3d.online"                                -- this file is there while the player wants to be online, also the next time
 local MOD = "mods/emerald_3d_voxel_mod/manifest.json"
 local LIVE = { online = true, connecting = true, reconnecting = true }
 local ALONE, GUEST = { .4, .8, 1.5, 2.5, 3, 3, 3, 3, 3, 3, 10 }, { .8, 2, 4, 8, 15 }   -- seconds between two looks around: often at first, then rarely
@@ -118,7 +119,8 @@ function Line:update()
       end
       if msg.type == "lobby_welcome" then self.welcome, self.moved, self.first = true, nil, {} end
       if msg.type == "room_state" then self.sits = msg.room end
-      self.inbox[#self.inbox + 1] = msg
+      if Nearby.on[msg.type or 0] then Nearby.on[msg.type](msg) end
+      if type(msg.type) ~= "string" or msg.type:sub(1, 4) ~= "e3d_" then self.inbox[#self.inbox + 1] = msg end      -- the engine's client never sees ours
     end
   end
   if not self.welcome and now() > self.over then net.closed, net.error = true, "no answer" end
@@ -144,6 +146,7 @@ local function connect()                                        -- the client as
     local target = N.target
     N = fresh()
     N.target, N.phase = target, "connecting"
+    Nearby.keep(true)
   end
   if not N.worker then
     local ok, made = pcall(spawn)
@@ -344,6 +347,7 @@ function heard.outcome(e) require("src.nearby.Outcome").heard(e) end
 
 function Nearby.update()
   require("src.nearby.Outcome").update()
+  if Nearby.frame then Nearby.frame() end
   if N.phase == "off" or N.phase == "error" then return end
   local t = now()
   if t - (N.last or t) > 5 then N.woke = t; if N.lost then N.lost = nil end end     -- we slept, not the others
@@ -370,6 +374,22 @@ function Nearby.update()
 end
 
 -- ------------------------------------------------------------------ what the pages and the game use
+
+-- For our own messages (src/link3d/Friends.lua). True = it is on its way.
+function Nearby.say(msg)
+  local line = N.line
+  if N.phase ~= "online" or not line or line.closed or not line.welcome then return false end
+  if msg then N.line:send(msg) end
+  return true
+end
+
+-- Online stays on until the player goes offline himself, also the next time that the app starts.
+function Nearby.keep(on)
+  local files = love and love.filesystem
+  if not files or not files.getInfo or on == (files.getInfo(KEEP) ~= nil) then return end
+  if on then files.write(KEEP, "1") else files.remove(KEEP) end
+end
+function Nearby.kept() return love ~= nil and love.filesystem ~= nil and love.filesystem.getInfo(KEEP) ~= nil end
 
 function Nearby.install()
   if installed then return end

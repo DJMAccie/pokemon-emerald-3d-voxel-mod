@@ -693,7 +693,6 @@ function M.draw(game,vw,vh,cam)
  if not begun then M.restore();return false end
  R.battleOcclusion(nil)
  if plate then
-  if plate.image then R.backdrop(plate.image,plate.offset)end
  else
   Options.underlay(indoor,cx,cz,background)
   Interior.draw(room)
@@ -715,7 +714,7 @@ function M.draw(game,vw,vh,cam)
  end
  if cam.battle then
   for _,d in ipairs(water)do R.draw(d[1],d[2])end
-  if cam.sheet then R.backdrop(cam.sheet,0,true) end
+  if cam.sheet then R.backdrop(cam.sheet,0) end
   V.require('Gen3StadiumModels').draw(game,cam,cx,cz,M.groundAt)
  else
   -- The water pass copies this colour and depth. Its sprite callbacks must not draw models again.
@@ -760,6 +759,7 @@ function M.draw(game,vw,vh,cam)
  R.tint={1,1,1}
  love.graphics.pop();love.graphics.setCanvas(savedCanvas);saved=false;savedCanvas=nil
  if not (cam.battle or cam.replay or flying) then
+  if built then V.require('Gen3Friends').names(canvas,vw,vh)end
   M.lastFieldCanvas,M.lastFieldMap=canvas,Map.current
  else M.lastFieldCanvas=nil end
  presentField(canvas,vw,vh)
