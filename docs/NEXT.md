@@ -3,25 +3,7 @@
 Plans of 28 December 2026 that are not built yet. Done from them: the sea of Route 125 (A1) and Mt. Chimney (20,40) (A4), friends in the overworld, the faster first map, four battlers in 3D, tests on every push.
 
 ## Saves
-### 2. Never lose your adventure (to build: new `app/src/launcher/Keep.lua`, about 90 lines, one module for both halves)
-- Player: a. the phone closes the app or you close the window: the launcher offers "Go on where you stopped (14:32)". b. "Go back": the last 5 copies of your save.
-- Evidence, RAN: play to 777777 money, app to the background: 0 disk writes, CONTINUE has 1000. NEW GAME by a sister and two SAVEs: main and .bak are both hers, the old adventure is gone.
-  The sketch (scout/solid/keep.lua) wrote a separate file for all 11 games; the real save stayed equal in 24 of 24 cuts per game.
-- a. `Keep.leave(game)`: runs the game's own save code with the file name redirected to `saves/<game>/left.lua`. Called in main.lua at love.quit (game running), at love.visible(false), and on phones at
-  love.focus(false). At most once per 5 s. It NEVER writes the real save.
-  - Allowed only when `game:quickSaveAllowed()` AND somebody really plays. That second check is needed: in Gen 1 and 2 quickSaveAllowed says yes at the title screen
-    (`Game.lua:1426`, `Game2.lua:1063`) and an empty game would be offered. Also not when a link or a trade is open (`Link.isOpen`, the journal), not for the arena or a cart.
-  - In a battle, a menu or a script nothing is written; an older left.lua stays. Say this in the text of the commit; do not try to save there.
-  - Every real SAVE deletes left.lua (also the save inside a trade), so a traded POKéMON cannot come back that way. left.lua is offered only when it is newer than the save.
-  - "Go on" = copy of the real save into (b), left.lua becomes the save, start the game. Play leaves everything as today and does not delete it; the next SAVE does.
-- b. `Keep.before(name, old, new)`: one line at the three places that make the .bak (`SaveData.save`, `writeSlotIn`, `gen2/Save.save`). Keeps the old file in `saves/<game>/back/` when the last copy is of
-  another day, when the trainer (name + id) is another one, or when `Keep.next()` was called (before a link opens and before WONDER TRADE). At most 5 per slot, but the last copy of another trainer is never the
-  one that is thrown away. A damaged main file must not replace a good .bak.
-- Limits: one save with full boxes is 1 MB and 32-36 ms here (RAN): only when leaving, never during play. Full disk: skip without a message, the real save goes first.
-- Tests: `app/tests/keep_test.lua` with the fake disk of scout/solid (all 11 games; cut at every step; full disk; title screen; link open; SAVE deletes left; sister case; 7 copies -> 5); a row in pages_test.
-- Online files: `app/assemble.sh`, `app/src/import/RomImporter.lua`, `app/src/launcher/Pages.lua`, one line each in `Field3.lua` and `Wonder.lua`. FRIENDS changes the same files now: start when it is merged.
-- Owner: swipe the app away on a real Android phone and iPhone and look if the row is there. Not proven that iOS gives the app that moment.
-
+Built on 28 December (`app/src/launcher/Keep.lua`). To try on real phones: swipe the app away while you walk, start it again and look for *Go on where you stopped*. Not proven that iOS gives the app that moment. There is no copy before every trade: five trades would push out the days, and one key would then copy a traded POKéMON.
 
 ## Second wave: nothing of this table is built (WORLD: see docs/online)
 | Part | What the player gets | Start of the copy |

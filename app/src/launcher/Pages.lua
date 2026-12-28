@@ -1,6 +1,7 @@
 -- Emerald 3D: what is on the pages of the launcher. Each function makes the table that Screen.lua draws, from the state of
 -- the launcher `I` (src/import/RomImporter.lua) and, for the online page, of src/nearby/Nearby.lua. GPL-3.0.
 local GameVersion = require("src.core.GameVersion")
+local Keep = require("src.launcher.Keep")
 local Phone = require("src.launcher.Phone")
 local Roms = require("src.launcher.Roms")
 local Pages = {}
@@ -50,6 +51,10 @@ function Pages.home(I)
       models and { ("%d%%"):format(models * 100), "You can play while this goes on." }, I.hoenn > 0 and "3D models for Hoenn."),
   } }
   if I.ready and I.stadium and (models or I.hoenn > 0) then page.drop = nil end      -- no more ROMs to ask for
+  local left = play and not I.wrong.emerald and not unpacking(I, "emerald") and I:left(play)
+  if left then                                  -- in the place of "Emerald is ready": three rows fit on every screen
+    page.rows[1] = { id = "left", name = "Go on where you stopped", hint = "Not saved: " .. Keep.when(left.at) .. ".", wrong = I.wrong.left, keys = { { id = "left", label = "Go on", strong = true } } }
+  end
   local state = I.nearby.state()
   local people = state.phase == "online" and #(state.players or {}) or 0
   page.foot[1] = { id = "games", label = job and job.version ~= "emerald" and ("Games %d%%"):format(I.progress * 100) or "Games" }
@@ -66,10 +71,23 @@ function Pages.games(I)
     if I.have[version] and not busy and not I.wrong[version] then
       row.hint = I.starts == version and "Starts when the other game is unpacked." or version == "emerald" and "Ready to play in 3D." or "Ready to play."
       row.keys = { { id = version, label = "Play", strong = true } }
+      if I:saved(version) then table.insert(row.keys, 1, { id = "saves:" .. version, label = "Saves" }) end
     else file(I, row, busy) end
     rows[#rows + 1] = row
   end
   return gem(I, { rows = rows, foot = { { id = "back", label = "Back" } }, drop = PICK })
+end
+
+-- The save of one game and the copies of earlier days (src/launcher/Keep.lua).
+function Pages.saves(I)
+  local rows = {}
+  for i, c in ipairs(I.saves.list) do
+    local row = { id = "save:" .. i, name = clean(c.name, 16), hint = "Saved " .. Keep.when(c.at) .. (c.other and ". Another adventure." or ".") }
+    if c.now then row.status, row.good = "Now", true else row.keys = { { id = "save:" .. i, label = "Go back" } } end
+    rows[#rows + 1] = row
+  end
+  table.insert(rows, 1, { id = "about", name = "Saves of " .. Roms.short(I.saves.version), wrong = I.wrong.saves, hint = I.saves.done and "Done. The save you had is in this list too." or "The last save of a day is kept, 5 in all." })
+  return gem(I, { rows = rows, foot = { { id = "back", label = "Back" }, { id = I.saves.version, label = "Play " .. Roms.short(I.saves.version), strong = true } } })
 end
 
 -- Where the online part is in each game.

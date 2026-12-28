@@ -104,6 +104,10 @@ for _, size in ipairs(SIZES) do
   I.wrong = { emerald = "This is not the USA/Europe version.", stadium = "This is not Stadium 2 (USA or Europe).", colosseum = "Copying failed. Is there room for it?" }; try("home", "wrong")
   I.wrong = { rom = "This is another game.", red = "This is not the original USA version.", sapphire = "Unpacking failed. Try again." }; try("games", "wrong")
   I.wrong = {}; have("emerald", "leafgreen"); I.chosen, I.newer, I.stadium, I.hoenn = "leafgreen", "10.10.10", true, 135; try("home", "ready"); try("games", "ready"); I.newer = nil
+  I.lefts.leafgreen, I.olds.leafgreen, I.olds.emerald = { at = 1735380000 }, true, true; try("home", "left"); assert(S.page.rows[1].id == "left"); try("games", "saves")
+  I.wrong = { left = "A trade is still open. Press Play." }; try("home", "left wrong"); I.wrong, I.lefts.leafgreen = {}, nil
+  I.saves = { version = "leafgreen", list = { { at = os.time(), name = "WWWWWWW", now = true } } }; try("saves", "one"); I.saves.done = true
+  for n = 1, 5 do I.saves.list[n + 1] = { at = 1735380000 - n * 86400, name = "TRAINER", other = n == 2 } end; try("saves", "six"); I.wrong.saves = "There is no room on this device."; try("saves", "full"); I.wrong = {}
   I.jobs.game, I.progress, I.queue, I.models, I.stadium = { version = "red" }, 1, { { version = "gold" } }, .5, false
   T.state = { phase = "online", players = players(32), hosts = {} }; try("home", "busy"); try("games", "busy")
   I.starts = "emerald"; try("home", "one moment"); try("games", "one moment"); I.starts, I.jobs, I.queue = nil, {}, {}

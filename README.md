@@ -79,6 +79,9 @@ A friend who is somewhere else can join with a code, when your router lets the a
 **Friends in your world.** Is a friend online and on your map or the one next to it, then you see them walk there, with their name and their Pokémon behind them. Stand next to them and
 press A to trade or battle. Emerald, Ruby and Sapphire see each other, and so do FireRed and LeafGreen. Online stays on until you choose *Go offline* in the launcher.
 
+**Never lose your adventure.** Does your phone close the app, or do you close the window without a SAVE, then the launcher offers *Go on where you stopped*. And *Games > Saves* has the last
+save of each earlier day, 5 in all, also the one of a brother or sister who started a NEW GAME over it.
+
 **Wonder Trade** works alone, without a connection: give a Pokémon away and get a random one of about the same level back. For now the game makes that one itself; it does not
 come from another player. START > ONLINE > WONDER TRADE in Ruby, Sapphire, Emerald, FireRed and LeafGreen, START > WONDER in Red to Crystal. The game is saved at once and there is no way back.
 

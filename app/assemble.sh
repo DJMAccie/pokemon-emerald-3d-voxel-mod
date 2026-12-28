@@ -57,6 +57,21 @@ patch main.lua '  if Studio then return Studio.wheelmoved(x, y) end
   if Importer then return Importer:wheelmoved(x, y) end'
 # this row makes a window of 240x160, and then every picture that the mod made is empty
 patch src/ui/game3/option_rows.lua 'local function add(row) rows[#rows + 1] = row end' 'local function add(row) if row.id ~= "faithfulRes" then rows[#rows + 1] = row end end'
+# never lose your adventure (src/launcher/Keep.lua): a copy before another save takes its place, never a damaged .bak, and where he stopped when the app goes away
+patch src/core/SaveData.lua '    if prev then fs.write(BACKUP_FILENAME, prev) end' '    if prev and require("src.launcher.Keep").before(fs, FILENAME, prev, data) then fs.write(BACKUP_FILENAME, prev) end'
+patch src/core/SaveData.lua '    if prev then fs.write(bak, prev) end' '    if prev and require("src.launcher.Keep").before(fs, main, prev, saveTable) then fs.write(bak, prev) end'
+patch src/core/gen2/Save.lua '    if prev then f.write(backup, prev) end' '    if prev and require("src.launcher.Keep").before(f, main, prev, save) then f.write(backup, prev) end'
+patch main.lua '  Game:focus(f)
+end' '  local os = not f and love.system.getOS()
+  if os == "Android" or os == "iOS" then pcall(require("src.launcher.Keep").leave, Game) end
+  Game:focus(f)
+end'
+patch main.lua '  Game:visible(v)
+end' '  if not v then pcall(require("src.launcher.Keep").leave, Game) end
+  Game:visible(v)
+end'
+patch main.lua 'function love.quit()' 'function love.quit()
+  if Game and not Importer and not editorMode then pcall(require("src.launcher.Keep").leave, Game) end'
 # our own mod can be switched on again but not off: the 3D is what this app is
 patch src/mods/ManagerState.lua '    rows[#rows + 1] = { label = m.enabled and "DISABLE" or "ENABLE",
       action = function() self:beginToggle(m) end }' '    if not (m.enabled and m.id == "emerald_3d_voxel_mod") then

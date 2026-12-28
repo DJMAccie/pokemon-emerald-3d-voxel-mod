@@ -8,6 +8,7 @@ local FilePicker = require("src.core.FilePicker")
 local RequiredImports = require("src.mods.RequiredImports")
 local RomArchive = require("src.import.RomArchive")
 local RomSources = require("src.import.RomSources")
+local Keep = require("src.launcher.Keep")
 local Newer = require("src.launcher.Newer")
 local Pages = require("src.launcher.Pages")
 local Phone = require("src.launcher.Phone")
@@ -30,7 +31,7 @@ function Importer.isReady(version) return CacheContract.isReady(version, CacheFs
 
 -- opts.launcher: a player looks at it. Without it a script waits for onDone as soon as the ROM is unpacked.
 function Importer.new(onDone, opts)
-  local self = setmetatable({ onDone = onDone, opts = opts or {}, page = "home", have = {}, progress = 0, jobs = {}, queue = {}, wrong = {} }, Importer)
+  local self = setmetatable({ onDone = onDone, opts = opts or {}, page = "home", have = {}, lefts = {}, olds = {}, progress = 0, jobs = {}, queue = {}, wrong = {} }, Importer)
   self.manifest = require("src.link.Json").decode(love.filesystem.read(MOD .. "/manifest.json"))
   self.manifest.path = MOD
   love.window.setTitle("Emerald 3D")
@@ -87,6 +88,22 @@ end
 function Importer:playable()
   if self.have[self.chosen or "emerald"] then return self.chosen or "emerald" end
   for _, version in ipairs(Pages.GAMES) do if self.have[version] then return version end end
+end
+
+-- Where he stopped without a save in this game, and does it have a save at all? Looked up once: these are files.
+local function once(list, version, look)
+  if list[version] == nil then
+    local ok, found = pcall(look, version)
+    list[version] = ok and found or false
+  end
+  return list[version]
+end
+function Importer:left(version) return once(self.lefts, version, Keep.left) end
+function Importer:saved(version) return once(self.olds, version, function(v) return Keep.list(v)[1] ~= nil end) end
+
+function Importer:showSaves(version, done)
+  self.saves, self.wrong.saves = { version = version, list = Keep.list(version), done = done }, nil
+  if self.page ~= "saves" then self:go("saves") end
 end
 
 function Importer:waiting(version)
@@ -345,7 +362,18 @@ function Importer:press(id)
     self.note = not ok and tostring(why or "That did not work.") or nil
   elseif id == "games" or id == "online" then self:go(id)
   elseif id == "with" or id == "mixed" then self:go("games")
-  elseif id == "back" then if self.page ~= "home" then self:go("home") end
+  elseif id == "back" then if self.page ~= "home" then self:go(self.page == "saves" and "games" or "home") end
+  elseif id == "left" then
+    local version = self:playable()
+    local ok, why = Keep.goOn(version)
+    self.wrong.left = not ok and why or nil
+    if ok then self.lefts[version] = nil; self:start(version) end
+  elseif id:match("^saves:") then self:showSaves(id:match(":(.*)"))
+  elseif id:match("^save:") then
+    local version = self.saves.version
+    local ok, why = Keep.goBack(version, self.saves.list[tonumber(id:match("%d+"))].file)
+    self.lefts[version] = nil
+    if ok then self:showSaves(version, true) else self.wrong.saves = why end
   elseif id == "up" then self.screen:scroll(self.screen.first - self.screen.last - 1)
   elseif id == "down" then self.screen:scroll(self.screen.last - self.screen.first + 1)
   elseif id == "newer" then love.system.openURL(Newer.PAGE)
@@ -357,7 +385,7 @@ function Importer:press(id)
   elseif id == "copy" then love.system.setClipboardText(Nearby.state().code or ""); self.didCopy = true
   elseif id == "name" then self.field = { kind = "name", text = (Nearby.name() or ""):sub(1, 16) }; self.page = "field"; self.screen:reset()
   elseif id == "code" then self.field = { kind = "code", text = "" }; self.page = "field"; self.screen:reset()
-  elseif self.have[id] and self.page == "games" and not self.wrong[id] then self:start(id)
+  elseif self.have[id] and (self.page == "games" or self.page == "saves") and not self.wrong[id] then self:start(id)
   else self:choose(id) end
 end
 
