@@ -14,7 +14,7 @@ local st={double=true,player=four[0],enemy=four[1],battlers=four}
 package.loaded['src.core.game3.battle']={_st=st,isActive=function()return true end}
 package.loaded['src.core.game3.pokemon']={national=function(s)return s end}
 local pres={};for i=0,3 do pres[i]={visible=true,scale=1}end
-local Anim={present=function(k)return pres[Coords.idOf(k)]end,idOf=Coords.idOf,launchMove=function()end,faintMon=function()end,blinkMon=function()end}
+local Anim={shownBattler=function(_,b)return b end,present=function(k)return pres[Coords.idOf(k)]end,idOf=Coords.idOf,launchMove=function()end,faintMon=function()end,blinkMon=function()end}
 package.loaded['src.core.game3.battle.anim']=Anim
 package.loaded['src.core.game3.battle.moves']={numForName=function()end,get=function()return{category='physical'}end}
 local M=V.require('Gen3StadiumModels');M.install()

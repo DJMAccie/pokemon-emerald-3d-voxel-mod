@@ -218,7 +218,7 @@ local function signals()
    if M.hitSum and sum~=M.hitSum then sig.hit=true end
    M.hitSum=sum
   end
-  sig.faint=((b.player and b.player.fainted) or (b.enemy and b.enemy.fainted)) and true or nil
+  sig.faint=(b:fxFaintActive(b.player)or b:fxFaintActive(b.enemy)or b.player2 and b:fxFaintActive(b.player2)or b.enemy2 and b:fxFaintActive(b.enemy2))and true or nil
  end
  return sig
 end

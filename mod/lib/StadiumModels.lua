@@ -66,6 +66,7 @@ local function releaseActor(actor)
 end
 
 local function failActor(actor)
+  if not actor.instance then return end -- the second pass of the same frame
   local battler, dex, variant = actor.battler, actor.dex, actor.variant
   releaseActor(actor)
   actor.failedBattler, actor.failedDex, actor.failedVariant =
@@ -153,7 +154,8 @@ local function syncSide(battle, side)
   local actor = actors[side]
   local battler = battle and battle[side]
   local dex = dexFor(battle, battler)
-  local variant = BattleSpecies.isShiny(battler) and "shiny" or "normal"
+  battler = battler and (battler._partyMon or battler.mon) -- the Pokemon itself: the engine makes new battlers of one Pokemon
+  local variant = BattleSpecies.isShiny(battle and battle[side]) and "shiny" or "normal"
   if actor.instance and actor.battler == battler and actor.dex == dex
       and actor.variant == variant then return actor end
   if actor.failedBattler == battler and actor.failedDex == dex
@@ -220,7 +222,6 @@ local function updatePresentation(battle, side, actor)
   if grow and not actor.lastGrow then playContext(actor, "entrance", false) end
   actor.lastGrow = grow and true or false
 
-  local fainted = battler and battler.fainted and true or false
   local faintFx = battler and safeCall(battle, "fxFaintActive", battler) or false
 
   local hits = battle and battle.hitSerial and battle.hitSerial[side] or 0
@@ -228,7 +229,7 @@ local function updatePresentation(battle, side, actor)
   if hits ~= actor.lastHits then
     actor.lastHits = hits
     local lethal = battler and battler.mon and (tonumber(battler.mon.hp) or 1) <= 0
-    if fainted or faintFx or lethal then
+    if faintFx or lethal then
       if StadiumModels.log then
         print(("[emerald 3d] hit clip skipped %s (fainting)"):format(side))
       end
@@ -249,13 +250,13 @@ local function updatePresentation(battle, side, actor)
     end
   end
 
-  if (faintFx or fainted) and not actor.lastFainted then
+  if faintFx and not actor.lastFainted then
     playContext(actor, "faint", false)
     if StadiumModels.log then
       print(("[emerald 3d] faint clip %s context=%s"):format(side, tostring(actor.context)))
     end
   end
-  actor.lastFainted = fainted or faintFx or false
+  actor.lastFainted = faintFx or false
 
   local picFx = battler and battle.picFx and battle.picFx[battler] or nil
   local kind = picFx and picFx.kind or nil
@@ -392,7 +393,7 @@ local function modelMatrix(arena, groundY, battle, side, actor, metrics)
                      Mat4.mul(shrink, model))
   end
 
-  local fainting = battler and (battler.fainted or safeCall(battle, "fxFaintActive", battler))
+  local fainting = battler and safeCall(battle, "fxFaintActive", battler)
   local contact
   if not plasma and grow > 0.02 and not fainting then
     local radius = tonumber(metrics.radius) or metrics.height * 0.35

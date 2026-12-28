@@ -6,6 +6,10 @@ local known={}
 -- Battler species as a national-dex name ("TREECKO"), or the raw value when unknown. Asked several times per frame.
 function M.speciesFor(battler)
  local species=battler and battler.mon and battler.mon.species
+ if battler and battler.expTransform and battler.id then -- TRANSFORM: until its picture changes it is still itself
+  local p=require('src.core.game3.battle.anim').present(battler.id)
+  if p and p.pendingTransform then species=battler.species end
+ end
  if known[species or 0] then return known[species] end
  local raw,sure=species,type(species)=='string'
  if type(species)=='number' then

@@ -66,6 +66,7 @@ package.loaded["src.core.game3.battle.moves"] = {
   numForName = function(name) return MOVES[name] end,
 }
 package.loaded["src.core.game3.battle.anim"] = {
+  shownBattler = function(_, b) return b end,
   present = function() return { visible = true, scale = 1 } end,
   launchMove = function() return true end,
   faintMon = function() return true end,

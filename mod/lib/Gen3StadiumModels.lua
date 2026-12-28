@@ -1,6 +1,6 @@
 -- Stadium 2 models inside native Gen 3 battles
 local V=...
-local M={FINE=.2,owned={},drawing=false,active=false}
+local M={FINE=.2,FALL=2.2,owned={},drawing=false,active=false}
 local StadiumModels=V.require('StadiumModels')
 local BattleSpecies=V.require('BattleSpecies')
 local Mat4=V.require('Mat4')
@@ -39,20 +39,24 @@ function M.battle()
   }),pokemon={}},
   picFx={},
   hitSerial={player=0,enemy=0,player2=0,enemy2=0},
+  fell={}, -- who fell down in the picture, and how long ago (s); the engine knows it before the attack is shown
   growInScale=function(self,b)
    local id=0;for side,n in pairs(ID)do if self[side]==b then id=n end end
    local ok,pres=pcall(engine('src.core.game3.battle.anim').present,id)
    if not (ok and type(pres)=='table') then return nil end
+   if pres.substitute then return 0 end -- the doll stands there, as a flat picture
+   local f=self.fell[SIDE[id]]
+   if f and f.who==b and f.time<M.FALL then return nil end -- the clip of its fall
    if pres.visible==false then return 0 end
    local scale=tonumber(pres.scale) or 1
    if scale<.999 then return math.max(0,scale) end
    return nil
   end,
-  fxFaintActive=function(_,b) return b and b.fainted or false end,
+  fxFaintActive=function(self,b)for _,f in pairs(self.fell)do if f.who==b then return true end end return false end,
  }
- local State=engine('src.core.game3.battle.state')
+ local State,Anim=engine('src.core.game3.battle.state'),engine('src.core.game3.battle.anim')
  for side,id in pairs(ID)do
-  local bt=State.battler(st,id);adapter[side]=bt
+  local bt=State.battler(st,id);bt=bt and Anim.shownBattler(id,bt);adapter[side]=bt
   local sp=bt and tonumber(bt.species or (bt.mon and bt.mon.species))
   local key=sp and BattleSpecies.speciesFor(bt)
   if type(key)=='string' and not adapter.data.pokemon[key] then
@@ -122,6 +126,7 @@ function M.update(dt)
   return false
  end
  M.active=true
+ for _,f in pairs(b.fell)do f.time=f.time+(tonumber(dt)or 0)end
  performPendingMove(b)
  local ok,err=pcall(StadiumModels.update,b,dt)
  if not ok then print('[emerald 3d] stadium update: '..tostring(err)) end
@@ -186,6 +191,7 @@ local function solid(placements,context,owned)
 end
 -- The part of the picture (0..1) with the battling bodies, which stays sharp; it glides along when one jumps.
 function M.focusRange()
+ if M.active and not M.battle()then M.reset()end -- the battle is over: nobody asks M.update any more
  local want=M.active and next(M.owned)and sharp
  if not want then eased=nil;return end
  local t=love.timer.getTime()
@@ -237,9 +243,7 @@ function M.install()
   local b=M.active and adapter
   if b then
    local side=SIDE[Anim.idOf(key)]
-   local bt=side and b[side]
-   local st=engine('src.core.game3.battle')._st
-   if bt and not (st and st.link) then bt.fainted=true end -- both games of a link battle must stay the same
+   if side and b[side] then b.fell[side]={who=b[side],time=0}end
   end
   return faint(key,opts)
  end
@@ -265,7 +269,7 @@ function M.hideNative()
  for side,id in pairs(ID)do
   if M.owned[side] then
    local ok,pres=pcall(Anim.present,id)
-   if ok and type(pres)=='table' then
+   if ok and type(pres)=='table' and not pres.substitute then
     restore[#restore+1]={pres,pres.battlerInvisible}
     pres.battlerInvisible=true
    end

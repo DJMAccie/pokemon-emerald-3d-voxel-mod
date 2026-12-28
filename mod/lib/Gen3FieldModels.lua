@@ -386,7 +386,7 @@ function M.add(def,gid,who,x,floor,z,lift,facing,size)
  M.list[#M.list+1]=s
 end
 -- How high above the floor the back of this body is now; nil when it is not a model.
-function M.seat(who)local s=states[who];return s and s.frame==frame and s.back or nil end
+function M.seat(who)local s=states[who];return s and s.frame>=frame-1 and s.back or nil end
 -- The Pokemon that flies with the player on its back (Gen3FlyOver): `wide` = its longest side at most. Answers how far its back
 -- is above y; the seat stays there, the body beats its wings round it. `rate`, `rest`: see wings.
 function M.fly(def,who,x,y,z,turn,pitch,wide,rate,rest)
