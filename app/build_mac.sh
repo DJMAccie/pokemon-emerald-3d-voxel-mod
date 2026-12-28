@@ -33,6 +33,7 @@ P="$APP/Contents/Info.plist"; set_() { plutil -replace "$1" -string "$2" "$P"; }
 set_ CFBundleName "Emerald 3D"; set_ CFBundleDisplayName "Emerald 3D"; set_ CFBundleIdentifier com.petyabouianov.emerald3d
 set_ CFBundleShortVersionString "$VERSION"; set_ CFBundleVersion "$VERSION"; set_ CFBundleIconFile Emerald3D
 set_ NSHumanReadableCopyright "GPL-3.0. Made with LÖVE, © 2006-2024 LÖVE Development Team"
+set_ NSLocalNetworkUsageDescription "To find trainers on your network and to trade and battle with them."   # macOS 15 asks this at the first look around
 for k in CFBundleIconName CFBundleDocumentTypes UTExportedTypeDeclarations; do plutil -remove "$k" "$P" 2>/dev/null || true; done
 
 # from the inside out; LuaJIT needs the entitlements of the engine

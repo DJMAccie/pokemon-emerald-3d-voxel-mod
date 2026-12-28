@@ -2,7 +2,7 @@
 <!-- Emerald 3D: takes the place of app/src/main/AndroidManifest.xml of the engine. Left out: its link scheme, its own updater
      (install packages), step counter, microphone and the permissions for all files: the file picker needs none. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <uses-permission android:name="android.permission.INTERNET" />    <!-- is there a new version? -->
+  <uses-permission android:name="android.permission.INTERNET" />    <!-- is there a new version? And trades and battles with trainers on the same network -->
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.BLUETOOTH" />   <!-- gamepads -->
 

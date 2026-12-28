@@ -19,6 +19,8 @@
 	<!-- SDL has code for a camera and for Bluetooth controllers, so Apple refuses the app without these two texts -->
 	<key>NSCameraUsageDescription</key><string>Emerald 3D does not use the camera.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key><string>To play with a Bluetooth game controller.</string>
+	<!-- iOS asks the player this the first time that the app looks for others on the network -->
+	<key>NSLocalNetworkUsageDescription</key><string>To find trainers on your network and to trade and battle with them.</string>
 	<key>UIFileSharingEnabled</key><true/>
 	<key>UILaunchStoryboardName</key><string>Launch Screen</string>
 	<key>UIStatusBarHidden</key><true/>
