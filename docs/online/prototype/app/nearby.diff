@@ -1,0 +1,237 @@
+--- a/app/src/nearby/Nearby.lua
++++ b/app/src/nearby/Nearby.lua
+@@ -10,6 +10,7 @@
+ local Net = require("src.link.Net")
+ local Relay = require("src.relay.Relay")
+ local Version = require("src.core.Version")
++local World = require("src.world.World")
+ local Nearby = { opts = {} }                                    -- for tests: options of Worker.new
+ local MOD = "mods/emerald_3d_voxel_mod/manifest.json"
+ local LIVE = { online = true, connecting = true, reconnecting = true }
+@@ -75,6 +76,7 @@
+ 
+ -- A connection that never waits; Net does the rest. (Net:connectTCP would wait for a second try.)
+ function Nearby.dial(target)
++  if target.world then return World.dial(target) end
+   local tcp = socket.tcp4()
+   tcp:settimeout(0)
+   local ok, err = tcp:connect(target.ip, target.port)
+@@ -89,7 +91,7 @@
+ function Line:dial(target)
+   if self.net then self.net:close() end
+   self.net = Nearby.dial(target)
+-  self.over = now() + (target.far and 7 or 2.5)
++  self.over = now() + (target.world and 26 or target.far and 7 or 2.5)
+   self.heard = now()
+   for _, msg in ipairs(self.net and self.first or {}) do self.net:send(msg) end
+ end
+@@ -129,7 +131,7 @@
+ -- The connection is gone. The client only hears it when it had a relay; before that we just dial again.
+ function Line:drop(why)
+   local net = self.net
+-  self.net = nil
++  self.net, self.why = nil, why
+   if net and not net.connecting and not self.welcome then self.refused = (self.refused or 0) + 1 end    -- it took the call and hung up
+   if net then net.txBuf = ""; net:close() end
+   if self.welcome then self.closed, self.error = true, why or "The host is gone." end
+@@ -162,7 +164,7 @@
+   N.target, N.lost, N.look, N.asked, N.settle, N.nextSweep, N.nextAsk, N.nextDial, N.step = target, nil, nil, nil, nil, nil, nil, nil, 0
+   if line.closed then return end                                -- the client makes a new line in a moment
+   if line.welcome then line.welcome, line.moved, line.first = nil, true, { N.hello } end
+-  line.refused = 0
++  line.refused, line.why = 0, nil
+   line:dial(target)
+ end
+ local function placeOf(h) return { ip = h.ip, port = h.port, id = h.id, name = h.name } end
+@@ -240,6 +242,10 @@
+ 
+ -- Two hosts must become one: the one that is alone goes to the other, and a guest goes to where most people are.
+ local function merge(t)
++  if N.target.world then                                        -- in the world we still see who is near
++    if t >= (N.nextSweep or 0) then N.nextSweep = t + (N.watched and t - N.watched < 2 and 3 or 15); sweep() end
++    return
++  end
+   local watched = N.watched and t - N.watched < 2               -- somebody looks at the list
+   if N.target.far or N.hosting and N.count > 1 and not watched then return end
+   local pause = N.hosting and ALONE or GUEST
+@@ -272,11 +278,22 @@
+ 
+ local SILENT = "The host does not answer."
+ 
++-- The world does not work (now): say why, and go on near you. Never an error page: near you always works.
++local function home(note)
++  N.note, N.noteAt = note, now()
++  if N.behind then                                              -- our own relay still runs
++    N.behind, N.hosting = nil, true
++    return switch({ ip = "127.0.0.1", port = N.port, id = N.id })
++  end
++  look(.6)
++end
++
+ local function watch(t)
+   local line, target = N.line, N.target
+   local h = N.hosts[target.id]
+   if line.welcome and not line.closed then
+     N.lost, N.phase = nil, "online"
++    N.wasThere = target.world and target.id or nil
+     if line.sits and not Client.room() then                     -- he left while the line was cut, perhaps the relay does not know that yet
+       line:send({ type = "room_leave", room = line.sits })
+       line.sits = nil
+@@ -288,6 +305,13 @@
+     return
+   end
+   N.phase = "connecting"
++  if target.world then
++    N.lost = N.lost or { at = t }
++    if line.closed then return end                              -- the client makes a new line in a moment, with its pauses
++    if line.why and not line.welcome and (t - N.lost.at > (Client.room() and 110 or N.wasThere and 30 or 0) or require("src.world.Link").FINAL[require("src.world.Link").T.why or ""]) then return home(line.why) end
++    if not line.net and t > (N.nextDial or 0) then N.nextDial = t + 1; line:dial(target) end
++    return
++  end
+   if not N.lost then                                            -- a battle waits longer: it cannot go on at another host
+     local wait = target.far and (line.closed and 25 or 12) or Client.room() and 15 or line.error == SILENT and 4 or 1.5
+     N.lost = { at = t, over = t + wait, last = t + math.max(wait, 8) }
+@@ -317,12 +341,20 @@
+ end
+ function heard.gone(e) N.hosts[e.id] = nil end
+ function heard.nets(e) N.nets = e.n end
+-function heard.count(e) N.count = e.n; if e.n <= 1 then N.step, N.nextSweep = 0, nil end end
++function heard.count(e)
++  N.count = e.n
++  if N.behind and e.n == 0 then N.behind = nil; N.worker.tell { cmd = "leave", alone = true } return end      -- the last guest is gone
++  if e.n <= 1 then N.step, N.nextSweep = 0, nil end end
+ function heard.hosting(e)
+   N.asked, N.hosting, N.port, N.id, N.step, N.count, N.since, N.patience = nil, true, e.port, e.id, 0, 0, now(), 8 + chance() * 6
+   switch({ ip = "127.0.0.1", port = e.port, id = e.id })
+ end
+ function heard.failed(e)                                        -- a relay that stops is not the end: the network may still be there
++  if N.target and N.target.world then                           -- the relay behind us is gone; we are somewhere else and stay there
++    N.behind = nil
++    if e.dead then N.worker = spawn(); tellInfo() end
++    return
++  end
+   N.crashes = N.crashes + 1
+   if N.crashes > 2 or not (e.dead or N.hosting) then return Nearby.fail(e.text) end
+   if e.dead then N.worker = spawn(); tellInfo() end
+@@ -334,7 +366,7 @@
+ function heard.left()
+   local h = N.leaving
+   N.hosting, N.leaving, N.door, N.code = nil, nil, "closed", nil
+-  if h then switch(h) end
++  if h then switch(h) end                                       -- without h: we are in the world already
+ end
+ function heard.door(e)
+   N.door, N.doorText = e.state, e.text
+@@ -454,6 +486,28 @@
+   return goElsewhere({ ip = t.ip, port = t.port, key = t.key, far = true, id = "far" })
+ end
+ 
++-- The whole world, or a private place there with a code. A running battle goes first; guests of our own relay stay and play on.
++function Nearby.world(code)
++  if not World.there() then return nil, World.NOT_YET end
++  local target = World.target(code)
++  if N.target and N.target.id == target.id and N.phase ~= "off" then return true end
++  if Client.room() then return nil, "Finish your battle or trade first." end
++  N.note, N.wasThere = nil, nil
++  if LIVE[Client.state()] and N.hosting and N.count > 1 then
++    N.hosting, N.behind = nil, true
++    N.look, N.asked, N.wantDoor = nil, nil, nil
++    switch(target)
++    return true
++  end
++  return goElsewhere(target)
++end
++function Nearby.near()
++  if not (N.target and N.target.world) then return true end
++  if Client.room() then return nil, "Finish your battle or trade first." end
++  home(nil)
++  return true
++end
++
+ function Nearby.openDoor()
+   if N.door == "opening" or N.door == "open" or N.target and N.target.far then return end
+   Nearby.go()
+@@ -484,6 +538,13 @@
+   if phase == "off" then return "You are offline." end
+   if phase == "error" then return N.error end
+   if phase == "looking" then return "Looking for trainers near you..." end
++  if N.target and N.target.world and N.target.code then
++    if phase == "connecting" then return "Opening your place..." end
++    return others > 0 and "Your friend is here. Press Play." or "Give this code to your friend. Then wait here."
++  elseif N.target and N.target.world then
++    if phase == "connecting" then return "Going to the world..." end
++    return others == 0 and "You are in the world. Nobody else is here right now." or ("You are in the world. %d other trainer%s."):format(others, others == 1 and "" or "s")
++  end
+   if phase == "connecting" then return N.target and N.target.name and "Connecting to " .. N.target.name .. "..." or "Connecting..." end
+   if others > 0 then return (others == 1 and "One other trainer is here." or ("%d other trainers are here."):format(others)) .. (N.hosting and not phone() and " Keep this app open: they play through it." or "") end
+   if N.nets == 0 then return "No network. Turn on Wi-Fi, or let one phone make a hotspot." end
+@@ -511,7 +572,7 @@
+     end
+   end
+   table.sort(hosts, function(a, b) return better(a.rank, b.rank) end)
+-  return { phase = phase, hosting = N.hosting == true, hostName = N.target and N.target.name or nil, text = text(phase, others), error = N.error, players = players, hosts = hosts,
++  return { world = N.target and N.target.world and not N.target.code or nil, friend = N.target and N.target.code or nil, note = N.note, phase = phase, hosting = N.hosting == true, hostName = N.target and N.target.name or nil, text = text(phase, others), error = N.error, players = players, hosts = hosts,
+     code = N.code, door = N.door, doorText = N.doorText or N.door == "opening" and "Asking your router..." or nil }
+ end
+ 
+--- a/app/src/nearby/Outcome.lua
++++ b/app/src/nearby/Outcome.lua
+@@ -1,6 +1,6 @@
+--- Emerald 3D: a trade was cut off between "both agree" and "done": did it happen? The engine asks this until it gets an answer (app/assemble.sh
+--- puts it in src/core/game3/link/trade.lua). We ask the relay that we are connected to, our own books, and every device near us. GPL-3.0.
+-local Outcome = { SECONDS = 120 }                               -- how long one question may take: the host is often back after a minute, and the engine waits longer after each answer that failed
++-- Emerald 3D: a trade was cut off between "both agree" and "done": did it happen? The engine asks this until it gets an answer (LT.outcomeClient
++-- of src/core/game3/link/trade.lua). We ask the relay that we are connected to, our own books, and every device near us. GPL-3.0.
++local Outcome = {}
+ local Nearby = require("src.nearby.Nearby")
+ local KNOWN = { commit = true, abort = true, open = true }
+ local jobs = {}
+@@ -9,14 +9,8 @@
+ local now = love and love.timer and love.timer.getTime or require("socket").gettime
+ 
+ local function ask(job)
+-  job.again = now() + 4
+   if not Nearby.worker() and not worker then worker = Nearby.spawn() end
+   (Nearby.worker() or worker).tell({ cmd = "outcome", room = job.room, digest = job.digest })
+-  local target = Nearby.target()
+-  if not target or job.target == target and job.net and not job.net.closed then return end
+-  if job.net then job.net:close() end
+-  job.target, job.net = target, Nearby.dial(target)
+-  if job.net then job.net:send({ type = "e3d_outcome", room = job.room, digest = job.digest }) end
+ end
+ 
+ local function settle(e)
+@@ -28,8 +22,11 @@
+   local p = opts and opts.params or {}
+   local room, digest = tostring(p.room):lower(), tostring(p.digest):lower()
+   if not (room:match("^r%x+$") and #room == 17 and digest:match("^%x+$") and #digest == 16) then return nil, "no trade" end
+-  local job = { room = room, digest = digest, over = now() + Outcome.SECONDS }
++  local job = { room = room, digest = digest, again = now() + 1.5, over = now() + 5 }
+   jobs[job] = true
++  local target = Nearby.target()
++  if target then job.net = Nearby.dial(target) end
++  if job.net then job.net:send({ type = "e3d_outcome", room = room, digest = digest }) end
+   ask(job)
+   return job
+ end
+@@ -42,7 +39,7 @@
+   end
+   if job.outcome then return { status = "ok", code = 200, data = { outcome = job.outcome } } end
+   if now() > job.over then return { status = "error", err = "nobody knows" } end      -- the engine asks again later
+-  if now() > job.again then ask(job) end
++  if now() > job.again then job.again = job.over; ask(job) end
+   return { status = "pending" }
+ end
+ 
+@@ -51,7 +48,10 @@
+   jobs[job] = nil
+ end
+ 
+-function Outcome.update()                                       -- every frame
++-- Every frame. The engine throws its Gen 3 modules away when it goes back to the launcher, so we look if ours is still in place.
++function Outcome.update()
++  local LT = package.loaded["src.core.game3.link.trade"]
++  if type(LT) == "table" and LT.outcomeClient ~= Outcome then LT.outcomeClient = Outcome end
+   if not worker then return end
+   if worker.step then worker.step() end
+   for _ = 1, 100 do

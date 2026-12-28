@@ -1,0 +1,624 @@
+--- a/app/src/relay/Direct.lua
++++ b/app/src/relay/Direct.lua
+@@ -47,7 +47,7 @@
+     if not Protocol2.DIRECT_ACTIVITIES[activity or ""] then return end
+     for _, room in ipairs(hosted(self, activity)) do
+       for _, s in ipairs((not room.pin or room.auto) and waiting(self, activity) or {}) do
+-        if #room.members < room.seats and fits(activity, { profile = room.profile, avatar = room.members[1].avatar }, s.queue) then
++        if #room.members < room.seats and not self:apart(room.members[1].s, s) and fits(activity, { profile = room.profile, avatar = room.members[1].avatar }, s.queue) then
+           self:seat(room, s)
+           self:seated(room)
+         end
+@@ -58,7 +58,7 @@
+       local party = { first }
+       for _, s in ipairs(first.queue and list or {}) do
+         local ok = s.queue and s ~= first and #party < seats
+-        for _, other in ipairs(ok and party or {}) do ok = ok and fits(activity, other.queue, s.queue) end
++        for _, other in ipairs(ok and party or {}) do ok = ok and not self:apart(other, s) and fits(activity, other.queue, s.queue) end
+         if ok then party[#party + 1] = s end
+       end
+       if first.queue and #party == seats then
+@@ -72,7 +72,7 @@
+   -- Two friends who both choose SET PIN with the same number: the second one sits down with the first.
+   local function samePin(self, s, activity, profile, pin)
+     for _, room in ipairs(pin and hosted(self, activity) or {}) do
+-      if room.pin and not self:wrongPin(room, s.conn.ip, pin) and fits(activity, { profile = room.profile, avatar = room.members[1].avatar }, { profile = profile, avatar = s.avatar }) then return room end
++      if room.pin and not (room.members[1] and self:apart(room.members[1].s, s)) and not self:wrongPin(room, s.conn.ip, pin) and fits(activity, { profile = room.profile, avatar = room.members[1].avatar }, { profile = profile, avatar = s.avatar }) then return room end
+     end
+   end
+ 
+--- a/app/src/relay/Limits.lua
++++ b/app/src/relay/Limits.lua
+@@ -16,6 +16,7 @@
+   LEADER = 3,               -- seconds before a minigame gets a new leader
+   INVITE = 20, INVITES = 10,                     -- seconds an invite lives; invites per 10 seconds
+   PIN_TRIES = 5, PIN_LOCK = 600,
++  PINS = 0.2, PINS_BURST = 10,                   -- how often one player may set a PIN that finds the room of a friend
+   COMMITS = 1, COMMITS_BURST = 20,               -- trades per second for the whole relay: each one is written to disk
+   LEDGER_ROWS = 1000, LEDGER_MS = 48 * 3600 * 1000,          -- the games ask up to 24 hours later
+   LOBBY = 0.25, COUNTS = 1, COUNTS_ALWAYS = 10,
+--- a/app/src/relay/Meet.lua
++++ b/app/src/relay/Meet.lua
+@@ -0,0 +1,167 @@
++-- Emerald 3D, meeting place in the cloud: everything between a raw connection and the relays. A line keeps its place for GRACE seconds when its
++-- connection breaks (see src/world/Steady.lua), so the relay and the other players do not notice. One relay for the world, one for each code of
++-- friends, one pool for the random swap. Plain Lua 5.1, no clock, no files: `o` brings them. GPL-3.0.
++local Json = require("src.link.Json")
++local Pool = require("src.relay.Pool")
++local Relay = require("src.relay.Relay")
++local Steady = require("src.world.Steady")
++
++local Meet = {}
++Meet.__index = Meet
++Meet.GRACE = 25                          -- longer than Line.GRACE of the app (20)
++Meet.BUSY, Meet.QUIET = 40, 120          -- seconds without a word: somebody who plays, somebody who stands around. The app speaks every 15 and 50
++Meet.CODES, Meet.TRIES = 50, 20          -- rooms of friends at once; codes that one address may try per hour
++
++-- o: now, wallMs, random(n), send(socket, bytes), drop(socket, why), log, save(name, text), find(name) -> text, list(prefix) -> { [name] = text },
++--    apply(ops) -> true, instance, poolInstance, last (highest number of a swap), players, limits, bad (word check)
++function Meet.new(o)
++  local self = setmetatable({ o = o, lines = {}, of = {}, dirty = {}, relays = {}, tries = {} }, Meet)
++  self.pool = Pool.new({ now = function() return o.wallMs() / 1000 end, random = o.random, instance = o.poolInstance, last = o.last, badWord = o.bad, set = (o.limits or {}).SWAP,
++    send = function(conn, msg) conn.home:say(conn, msg) end,
++    store = { find = function(name) local t = o.find(name) return t and Json.decode(t) end,
++      load = function() local out = {} for name, text in pairs(o.list("m:")) do out[name] = Json.decode(text) end return out end,
++      apply = function(ops)
++        local list = {}
++        for i, op in ipairs(ops) do list[i] = { op[2], op[1] == "put" and Json.encode(op[3]) or nil } end
++        return o.apply(list)
++      end } })
++  return self
++end
++
++function Meet:relay(code)
++  local r = self.relays[code or "world"]
++  if r then return r end
++  local o = self.o
++  local limits = { PING = 1e9, SILENT = 1e9 }                  -- the line looks after that
++  for k, v in pairs(o.limits or {}) do limits[k] = v end
++  local ledger = code and { load = function() end, save = function() return true end }
++    or { load = function() local t = o.find("ledger") return t and Json.decode(t) end, save = function(t) return o.save("ledger", Json.encode(t)) end }
++  r = Relay.new({ now = o.now, wallMs = o.wallMs, random = o.random, log = o.log, limits = limits, maxPlayers = code and 8 or o.players,
++    world = code == nil, tag = function(who) return who end, ledger = ledger,
++    instance = code and ("%08x"):format(o.random(4294967296)) or o.instance,
++    send = function(conn, line)
++      local L = conn.t
++      L.say[#L.say + 1] = line
++      self.dirty[L] = true
++    end,
++    drop = function(conn, why) self:stop(conn.t, why) end })
++  r.pool, r.code = self.pool, code
++  self.relays[code or "world"] = r
++  return r
++end
++
++-- ------- connections. info: ip, code (a room of friends) or nil, who = 8 signs made from the secret number of the app or nil
++
++function Meet:open(socket, info)
++  if info.code and not self.relays[info.code] then             -- nobody waits there: a new room, or somebody who guesses
++    local n = 0
++    for name in pairs(self.relays) do if name ~= "world" then n = n + 1 end end
++    local hour = math.floor(self.o.now() / 3600)
++    if self.hour ~= hour then self.hour, self.tries = hour, {} end
++    self.tries[info.ip] = (self.tries[info.ip] or 0) + 1
++    if n >= Meet.CODES or self.tries[info.ip] > Meet.TRIES then return self.o.drop(socket, "busy") end
++  end
++  self.of[socket] = info
++end
++
++local function hello(self, socket, info, text)
++  local id, got = text:match('"line":"(%x*)"'), tonumber(text:match('"got":(%d+)'))
++  if not id or not got then return self.o.drop(socket, "bad hello") end
++  local L = self.lines[id]
++  if L then                                                    -- back again: the old connection, if any, is dead
++    if L.socket then self.of[L.socket] = nil self.o.drop(L.socket, "came back") end
++  else
++    local new = {}
++    for i = 1, 32 do new[i] = ("%x"):format(self.o.random(16)) end
++    L = { id = table.concat(new), steady = Steady.new(self.o.now), say = {}, busy = 0 }
++    L.steady.id, got = L.id, 0
++    self.lines[L.id] = L
++    local relay = self:relay(info.code)
++    L.conn = relay:open({ ip = info.ip })
++    L.conn.t, L.conn.home, L.conn.id = L, relay, info.who or L.id
++    if info.who then L.conn.me = { who = info.who, blocked = {} } end
++  end
++  L.socket, L.heard, L.lost, self.of[socket] = socket, self.o.now(), nil, L
++  L.steady:drop(got)
++  self.o.send(socket, L.steady:hello())
++  for _, m in ipairs(L.steady.keep) do self.o.send(socket, L.steady:head(m[1]) .. m[2]) end
++end
++
++function Meet:data(socket, bytes)
++  local L = self.of[socket]
++  if not L then return end
++  if not L.id then return hello(self, socket, L, bytes) end
++  L.heard = self.o.now()
++  local text, bad = L.steady:unpack(bytes)
++  if bad then self:closed(socket) return self.o.drop(socket, bad) end
++  if text then
++    L.busy = L.heard
++    for line in text:gmatch("[^\n]+") do if not L.conn.gone then L.conn.home:line(L.conn, line) end end
++  end
++  self:flush()
++end
++
++-- bye = the app closed the line itself, so nobody has to keep his place
++function Meet:closed(socket, bye)
++  local L = self.of[socket]
++  self.of[socket] = nil
++  if not L or not L.id then return end
++  L.socket, L.lost = nil, self.o.now()
++  if bye then self:stop(L, nil, true) end
++  self:flush()
++end
++
++function Meet:stop(L, why, bye)
++  if not self.lines[L.id] then return end
++  self.lines[L.id] = nil
++  local conn, s = L.conn, L.conn.s
++  if not conn.gone then conn.home:closed(conn) end
++  if bye and s and not s.conn then conn.home:forget(s) end
++  if L.socket then
++    self:flush(L)
++    self.of[L.socket] = nil
++    self.o.drop(L.socket, why)
++  end
++end
++
++-- everything that was said to one player during one event goes in one message
++function Meet:flush(one)
++  for L in pairs(one and { [one] = true } or self.dirty) do
++    if #L.say > 0 then
++      local data, fits = L.steady:pack(table.concat(L.say, "\n"))
++      L.say = {}
++      if L.socket then self.o.send(L.socket, data) end
++      if not fits then self:stop(L, "too much") end
++    end
++    self.dirty[L] = nil
++  end
++end
++
++function Meet:tick()
++  local now, late = self.o.now(), {}
++  for _, L in pairs(self.lines) do
++    if L.socket and now - L.heard > (now - L.busy < 60 and Meet.BUSY or Meet.QUIET) then
++      local socket = L.socket
++      self.of[socket], L.socket, L.lost = nil, nil, now
++      self.o.drop(socket, "silent")
++    end
++    if L.lost and now - L.lost > Meet.GRACE then late[#late + 1] = L
++    elseif L.socket and L.steady.owe and now - L.steady.owe > 5 then self.o.send(L.socket, L.steady:head(0)) end
++  end
++  for _, L in ipairs(late) do self:stop(L) end
++  for name, relay in pairs(self.relays) do
++    relay:tick()
++    if relay.code and not next(relay.conns) and #relay.people == 0 then self.relays[name] = nil end
++  end
++  self.pool:tick()
++  self:flush()
++end
++
++-- is there anybody whose place has to be kept? When not, the object may sleep.
++function Meet:empty()
++  if next(self.of) or next(self.lines) then return false end
++  for _, relay in pairs(self.relays) do if #relay.people > 0 then return false end end
++  return true
++end
++
++return Meet
+--- a/app/src/relay/Pool.lua
++++ b/app/src/relay/Pool.lua
+@@ -0,0 +1,246 @@
++-- The random swap: a pool of Pokemon from other players that works like a virtual partner. Give one, get one, also when nobody is online. GPL-3.0
++-- Pure state machine, plain Lua 5.1, no love, no io, no bit, NO GAME DATA: a Pokemon is an opaque record here, only its shape is checked.
++-- Only one step is written to disk: take(). It moves both Pokemon and writes the outcome in ONE store.apply call. Everything before it lives in memory;
++-- when the memory is lost the deal never happened, and because a deal number is never used twice "I do not know this deal" means "it did not happen".
++local Pool = {}
++Pool.__index = Pool
++
++Pool.HOLD = 60               -- seconds a deal stays open
++Pool.FULL = 200               -- below this many Pokemon the house sometimes gives one, so that the pool fills by itself
++Pool.OWN = 3                 -- when more than half of the pool (and at least so many) is his, a player gets one of the house and his new one replaces his oldest
++Pool.TRIES = 4               -- deals per offer: the app says no when its game can't take the Pokemon
++Pool.BAD = 3                 -- so many different players could not read it: throw it away
++Pool.KEEP = 90 * 24 * 3600   -- outcome rows; must be much longer than the journal of the app (30 days)
++Pool.PER_HOUR = 30           -- swaps per player and hour
++Pool.PER_HOUR_IP = 120
++
++local FIELDS = {
++  [1] = { species = "s", level = "n", exp = "n", hp = "n", nickname = "s", ot = "s", otId = "n", catchRate = "n", dvs = "t", statExp = "t", moves = "m" },
++  [2] = { species = "s", level = "n", experience = "n", hp = "n", nickname = "s", ot = "s", otId = "n", item = "s", happiness = "n", pokerus = "n",
++    caughtLevel = "n", caughtTime = "n", caughtLocation = "n", caughtByGender = "n", dvs = "t", statExp = "t", moves = "m" },
++  [3] = { species = "n", level = "n", exp = "n", hp = "n", nickname = "s", otName = "s", otId = "n", otSecretId = "n", otGender = "n", personality = "n",
++    nature = "n", ability = "n", abilityNum = "n", language = "n", gender = "s", item = "n", friendship = "n", pokerus = "n", metLocation = "n",
++    metLevel = "n", metGame = "n", pokeball = "n", ribbons = "n", markings = "n", modernFatefulEncounter = "b", fatefulEncounter = "b",
++    ivs = "t", evs = "t", contest = "t", moves = "m" },
++}
++Pool.FIELDS = FIELDS
++
++local function num(v) return type(v) == "number" and v == v and v >= 0 and v <= 4294967295 and v == math.floor(v) end
++local function str(v) return type(v) == "string" and #v <= 40 and not v:find("%c") end
++
++-- a copy with known fields only; nil when it can't be a Pokemon
++function Pool.clean(gen, rec)
++  local want = FIELDS[gen]
++  if not want or type(rec) ~= "table" or rec.isEgg == true or rec.isBadEgg == true or type(rec.mail) == "table" then return nil end
++  local out = {}
++  for k, kind in pairs(want) do
++    local v = rec[k]
++    if v ~= nil then
++      if kind == "n" then
++        if not num(v) then return nil end
++        out[k] = v
++      elseif kind == "s" then
++        if not str(v) then return nil end
++        out[k] = v
++      elseif kind == "b" then
++        out[k] = v == true
++      elseif kind == "t" then
++        if type(v) ~= "table" then return nil end
++        local t = {}
++        for name, n in pairs(v) do
++          if type(name) ~= "string" or #name > 16 or not num(n) then return nil end
++          t[name] = n
++        end
++        out[k] = t
++      else
++        if type(v) ~= "table" or #v < 1 or #v > 4 then return nil end
++        local list = {}
++        for i = 1, #v do
++          local m = v[i]
++          if type(m) ~= "table" or not (gen == 3 and num(m.id) or gen < 3 and str(m.id)) then return nil end
++          if m.pp ~= nil and not num(m.pp) or m.ppUps ~= nil and not num(m.ppUps) then return nil end
++          list[i] = { id = m.id, pp = m.pp, ppUps = m.ppUps }
++        end
++        out[k] = list
++      end
++    end
++  end
++  if out.species == nil or out.level == nil or out.moves == nil or out.otId == nil then return nil end
++  return out
++end
++
++-- store = { load = function() -> { [key] = row }, apply = function(ops) -> true }; ops = { { "put", key, row } | { "del", key } }, all or nothing
++function Pool.new(o)
++  local self = setmetatable({ now = o.now, random = o.random, instance = o.instance, store = o.store, send = o.send, word = o.badWord, set = setmetatable(o.set or {}, { __index = Pool }),
++    free = {}, last = tonumber((o.last or ""):sub(-8), 16) or 0, deals = {}, held = {}, byWho = {}, used = {} }, Pool)
++  for key, row in pairs(o.store.load() or {}) do self.free[key:sub(3)] = row end
++  return self
++end
++
++function Pool:id()                                        -- tenths of a second since 2026, also after a restart: no number is used twice
++  self.last = math.max(self.last + 1, math.floor((self.now() - 1767225600) * 10))
++  return ("r%s%08x"):format(self.instance, self.last)
++end
++
++function Pool:count(gen)
++  local n = 0
++  for id, e in pairs(self.free) do if e.gen == gen and not self.held[id] then n = n + 1 end end
++  return n
++end
++
++local function sorry(self, who, d, why) self.send(who, { type = "e3d_swap_no", n = d and d.n, deal = d and d.id, why = why }) end
++
++function Pool:drop(d)
++  if d.x then self.held[d.x] = nil end
++  if d.id then self.deals[d.id] = nil end
++  if self.byWho[d.who.id] == d then self.byWho[d.who.id] = nil end
++end
++
++-- limit: which Pokemon the game of this player can take: nil = all, or a name of a list ("kanto", "hoenn"); the giver's app says in fit which lists it is on
++local function fits(e, d)
++  return e.gen == d.gen and e.by ~= d.who.id and not d.no[e.id] and (d.limit == nil or type(e.fit) == "table" and e.fit[d.limit] == true)
++end
++
++function Pool:own(d)                                      -- the oldest one of this player when he has as many as he may have
++  local n, size, old = 0, 0, nil
++  for id, e in pairs(self.free) do
++    if e.gen == d.gen then size = size + 1 end
++    if e.gen == d.gen and e.by == d.who.id then
++      n = n + 1
++      if not self.held[id] and (not old or e.at < self.free[old].at or e.at == self.free[old].at and id < old) then old = id end
++    end
++  end
++  return n >= self.set.OWN and n * 2 > size and old or nil
++end
++
++function Pool:propose(d)
++  if d.tries >= Pool.TRIES then self:drop(d); return sorry(self, d.who, d, "none") end
++  d.tries = d.tries + 1
++  if d.x then self.held[d.x] = nil end
++  if d.id then self.deals[d.id] = nil end
++  d.id, d.x, d.house, d.till = self:id(), nil, nil, self.now() + Pool.HOLD
++  local list, size = {}, 0
++  for id, e in pairs(self.free) do
++    if e.gen == d.gen then size = size + 1 end
++    if not self.held[id] and fits(e, d) then list[#list + 1] = id end
++  end
++  table.sort(list)
++  if self:own(d) then list = {} end
++  self.deals[d.id], self.byWho[d.who.id] = d, d
++  if #list == 0 or size < self.set.FULL and self.random(#list + 1) == 0 then      -- one real one to choose from: half of the time; ten: one in eleven is of the house, so the pool grows
++    d.house = self.random(2147483646) + 1
++    return self.send(d.who, { type = "e3d_swap_deal", n = d.n, deal = d.id, house = d.house })
++  end
++  d.x = list[self.random(#list) + 1]
++  self.held[d.x] = d.id
++  local e = self.free[d.x]
++  self.send(d.who, { type = "e3d_swap_deal", n = d.n, deal = d.id, name = e.name, version = e.version, mon = e.mon })
++end
++
++local function hour(self, key, most)
++  local t, list = self.now(), {}
++  for _, at in ipairs(self.used[key] or {}) do if t - at < 3600 then list[#list + 1] = at end end
++  self.used[key] = list
++  return #list < most
++end
++
++function Pool:offer(who, m)
++  local old = self.byWho[who.id]
++  if old then self:drop(old) end
++  local d = { n = m.n, who = who, gen = m.gen, version = m.version, name = m.name, tries = 0, no = {} }
++  local info = FIELDS[m.gen] and str(m.version) and str(m.name)
++  d.mon = info and Pool.clean(m.gen, m.mon) or nil
++  if not d.mon then return sorry(self, who, d, "bad") end
++  if not hour(self, "p" .. who.id, self.set.PER_HOUR) or who.ip and not hour(self, "i" .. who.ip, self.set.PER_HOUR_IP) then return sorry(self, who, d, "slow") end
++  if m.limit ~= nil then d.limit = str(m.limit) and m.limit or "?" end
++  d.fit = {}
++  for k, v in pairs(type(m.fit) == "table" and m.fit or {}) do if (k == "kanto" or k == "hoenn") and v == true then d.fit[k] = true end end
++  -- names of strangers: the nickname becomes the plain name of the species, a bad trainer name becomes TRAINER
++  if self.word then
++    d.mon.nickname = d.mon.nickname and str(m.plain) and m.plain or nil            -- nobody gets the nickname of a stranger
++    local ot = m.gen == 3 and "otName" or "ot"
++    if d.mon[ot] and self.word(d.mon[ot]) then d.mon[ot] = "TRAINER" end
++    if self.word(d.name) then d.name = "TRAINER" end
++  end
++  self:propose(d)
++end
++
++function Pool:refuse(who, m)
++  local d = self.deals[m.deal]
++  if not d or d.who.id ~= who.id then return end
++  local e = d.x and self.free[d.x]
++  if e then
++    d.no[d.x] = true
++    if m.why == "bad" then
++      e.bad = e.bad or {}
++      local key, n = tostring(who.ip or who.id), 0
++      e.bad[key] = true
++      for _ in pairs(e.bad) do n = n + 1 end
++      if n >= Pool.BAD and self.store.apply({ { "del", "m:" .. d.x } }) then self.free[d.x] = nil end
++    end
++  end
++  self:propose(d)
++end
++
++function Pool:take(who, m)
++  if type(m.deal) ~= "string" or m.deal:sub(1, 9) ~= "r" .. self.instance or #m.deal ~= 17 then return end
++  local row = self.store.find("l:" .. m.deal)
++  if row then                                            -- asked again after a cut line
++    if row.digest == m.digest then self.send(who, { type = "e3d_swap_done", deal = m.deal, digest = m.digest }) end
++    return
++  end
++  local d = self.deals[m.deal]
++  if not d or d.who.id ~= who.id or type(m.digest) ~= "string" or #m.digest > 64 then
++    return self.send(who, { type = "e3d_swap_no", deal = m.deal, why = "gone" })
++  end
++  local id = d.id:sub(2)
++  local entry = { id = id, gen = d.gen, version = d.version, name = d.name, by = who.id, fit = d.fit, mon = d.mon, at = self.now() }
++  local done = { digest = m.digest, at = self.now() }
++  local ops = { { "put", "m:" .. id, entry }, { "put", "l:" .. d.id, done } }
++  local x = d.x or self:own(d)
++  if x then ops[3] = { "del", "m:" .. x } end
++  if self.store.apply(ops) ~= true then                  -- nothing was written
++    self:drop(d)
++    return self.send(who, { type = "e3d_swap_no", deal = m.deal, why = "gone" })
++  end
++  if x then self.free[x] = nil end
++  self.free[id] = entry
++  self:drop(d)
++  for _, key in ipairs({ "p" .. who.id, who.ip and "i" .. who.ip }) do self.used[key] = self.used[key] or {}; table.insert(self.used[key], self.now()) end
++  self.send(who, { type = "e3d_swap_done", deal = d.id, digest = m.digest })
++end
++
++-- the same question as for a live trade (e3d_outcome)
++function Pool:outcome(room, digest)
++  if type(room) ~= "string" or room:sub(2, 9) ~= self.instance then return "unknown" end
++  local row = self.store.find("l:" .. room)
++  if row then return row.digest == digest and "commit" or "abort" end           -- one number, one swap: another digest was written, so his was not
++  return self.deals[room] and "open" or "abort"
++end
++
++function Pool:stop(who) self:closed(who) end
++
++function Pool:asked(who, m)
++  local room, digest = tostring(m.room):lower(), tostring(m.digest):lower()
++  if room:match("^r%x+$") and #room == 17 and #digest <= 64 then self.send(who, { type = "e3d_outcome", room = room, digest = digest, outcome = self:outcome(room, digest) }) end
++end
++
++local KIND = { e3d_swap_stop = Pool.stop, e3d_swap_offer = Pool.offer, e3d_swap_refuse = Pool.refuse, e3d_swap_take = Pool.take }
++function Pool:message(who, m)
++  local fn = KIND[m.type]
++  if m.type == "e3d_outcome" and tostring(m.room):lower():sub(2, 9) == self.instance then fn = Pool.asked end
++  if fn then fn(self, who, m) end
++  return fn ~= nil
++end
++
++function Pool:closed(who)
++  local d = self.byWho[who.id]
++  if d then self:drop(d) end
++end
++
++function Pool:tick()
++  local t = self.now()
++  for _, d in pairs(self.deals) do if t > d.till then self:drop(d); sorry(self, d.who, d, "late"); return end end
++end
++
++return Pool
+--- a/app/src/relay/Relay.lua
++++ b/app/src/relay/Relay.lua
+@@ -11,14 +11,11 @@
+ Relay.RULES = 1                                                -- higher when our own rules change: two apps with another number cannot play together
+ 
+ local on = {}                                                  -- message type -> function(relay, session, message)
+-for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Xgen" }) do
+-  require("src.relay." .. part)(Relay, on)
+-end
+ 
+ function Relay.new(opts)
+   local self = setmetatable({
+     now = opts.now, wallMs = opts.wallMs, random = opts.random, out = opts.send, cut = opts.drop, log = opts.log or function() end,
+-    instance = opts.instance:sub(1, 8):lower(), engineVersion = opts.engineVersion, maxPlayers = opts.maxPlayers or 32,
++    instance = opts.instance:sub(1, 8):lower(), engineVersion = opts.engineVersion, world = opts.world, tag = opts.tag, maxPlayers = opts.maxPlayers or 32,
+     limit = setmetatable(opts.limits or {}, { __index = Limits }),
+     conns = {}, people = {}, byId = {}, rooms = {}, invites = {}, groups = {}, plazas = {}, plazaRev = 0,
+     stale = {}, restale = {}, gone = {}, staleGroups = {}, staleDirect = {}, commits = {}, lobbyAt = 0, countsAt = 0,
+@@ -49,6 +46,7 @@
+   if conn.gone then return end
+   conn.gone = true
+   self.conns[conn] = nil
++  if self.pool then self.pool:closed(conn) end
+   local s = conn.s
+   if s and s.conn == conn then self:away(s) end
+   self:flushPlaza()
+@@ -80,6 +78,7 @@
+   if type(msg) ~= "table" or type(msg.type) ~= "string" or not Limits.finite(msg) then return end
+   local kind, s = msg.type, conn.s
+   if kind == "ping" then return self:say(conn, { type = "pong", t = tonumber(msg.t) }) end
++  if self.pool and self.pool:message(conn, msg) then conn.quiet = true return end
+   if kind == "e3d_outcome" then return self:tellOutcome(conn, msg) end
+   if not s and kind ~= "lobby_hello" and kind ~= "resume" then return end
+   local raw = msg
+@@ -101,6 +100,12 @@
+   self:hangUp(conn, text)
+ end
+ 
++function Relay:newId()
++  local id
++  repeat id = self:hex(8) until not self.byId[id]
++  return id
++end
++
+ function Relay:hello(conn, msg, rules)
+   if (msg.protocol or 0) < Protocol2.PROTOCOL then return self:refuse(conn, "This app is too old. Please update it.") end
+   if rules and rules ~= Relay.RULES then return self:refuse(conn, "Update the app on both devices.") end
+@@ -111,8 +116,7 @@
+     for _, old in ipairs(self.people) do if not old.conn and not old.room then self:forget(old) break end end
+     if #self.people >= self.maxPlayers then return self:refuse(conn, ("This host is full: %d players."):format(self.maxPlayers)) end
+   end
+-  local id
+-  repeat id = self:hex(8) until not self.byId[id]
++  local id = self:newId(conn)
+   local s = { id = id, token = self:hex(32), name = Limits.name(msg.name) or "TRAINER", engineVersion = msg.engineVersion, conn = conn,
+     profiles = msg.profiles, presence = msg.presence or {}, since = self.wallMs(), invites = {}, answers = {} }
+   s.presence.board = nil
+@@ -246,7 +250,7 @@
+ function Relay:tickConns(now)
+   local limit, late = self.limit, {}
+   for conn in pairs(self.conns) do
+-    if now - conn.heard > limit.SILENT or not conn.s and now - conn.at > limit.HELLO then
++    if now - conn.heard > limit.SILENT or not conn.s and not conn.quiet and now - conn.at > limit.HELLO then
+       late[#late + 1] = conn
+     elseif conn.s and now - conn.heard > limit.PING and not conn.asked then
+       conn.asked = true
+@@ -277,4 +281,8 @@
+   for _, conn in ipairs(conns) do self:hangUp(conn, why or "the host stopped") end
+ end
+ 
++for _, part in ipairs({ "Rooms", "Stream", "Results", "Trades", "Plaza", "Invites", "Groups", "Direct", "Xgen", "World" }) do
++  require("src.relay." .. part)(Relay, on)
++end
++
+ return Relay
+--- a/app/src/relay/World.lua
++++ b/app/src/relay/World.lua
+@@ -0,0 +1,88 @@
++-- Emerald 3D, relay: the rules of the world, where strangers meet: no chat, no bad names, no notes, and "never again with this trainer".
++-- Only when the relay was made with world = true; near you and with a friend everything stays as it is. Loaded as the last part. GPL-3.0.
++local Json = require("src.link.Json")
++local Words = setmetatable({}, { __index = function(_, k) return require("src.world.Words")[k] end })     -- only the world needs the list, never the app
++
++local NEVER = { game3_chat_line = true, rse_record_mix = true }                -- free text, and whole pages of texts of a save
++local CLOSED = { chat = true, record_corner = true, mystery_event = true }     -- activities that are nothing but those
++local NAME = "This name is not allowed in the world. Change it on the Online page."
++local TRAINER = "The name of your trainer is not allowed in the world. You can still play near you and with a friend."
++local MON = "A name in your game is not allowed in the world. You can still trade it near you or with a friend."
++local CHAT = "There is no chat in the world. You can trade and battle."
++
++return function(Relay, on)
++  -- the app says it in one line before the hello: who = a secret number of this app (only the relay sees it), block = ids of trainers
++  local handle = Relay.handle
++  function Relay:handle(conn, text)
++    if self.world and text:find('"e3d_', 1, true) then
++      local msg = Json.decode(text)
++      if type(msg) == "table" and msg.type == "e3d_me" and not conn.s then
++        conn.me = { who = conn.me and conn.me.who, blocked = {} }
++        for i, id in ipairs(type(msg.block) == "table" and msg.block or {}) do if type(id) == "string" and #id == 8 and i <= 200 then conn.me.blocked[id] = true end end
++        return
++      elseif type(msg) == "table" and msg.type == "e3d_block" and conn.s and type(msg.id) == "string" and #msg.id == 8 then
++        return self:block(conn.s, msg.id)
++      end
++    end
++    return handle(self, conn, text)
++  end
++
++  -- The same app has the same id every day, so that a block keeps working. tag = function(secret) -> 8 signs; it cannot be turned round.
++  local newId = Relay.newId
++  function Relay:newId(conn)
++    local id = self.world and self.tag and conn.me and conn.me.who and self.tag(conn.me.who)
++    return id and not self.byId[id] and id or newId(self)
++  end
++
++  local hello = Relay.hello
++  function Relay:hello(conn, msg, ...)
++    if self.world and Words.bad(msg.name, true) then return self:refuse(conn, NAME) end
++    hello(self, conn, msg, ...)
++    if conn.s and conn.me then conn.s.blocked = conn.me.blocked end
++  end
++
++  function Relay:apart(a, b) return self.world and ((a.blocked or {})[b.id] or (b.blocked or {})[a.id]) or false end
++
++  function Relay:block(s, id)
++    s.blocked = s.blocked or {}
++    s.blocked[id] = true
++    local other = self.byId[id]
++    if other and s.room and s.room == other.room then self:leave(s) self:tell(s, { type = "room_closed", room = "", reason = "closed" }) end
++  end
++
++  local function note(self, s, text) self:tell(s, { type = "e3d_note", text = text }) end
++
++  for kind, act in pairs(on) do
++    on[kind] = function(self, s, msg, ...)
++      if not self.world then return act(self, s, msg, ...) end
++      if CLOSED[msg.activity or ""] then
++        note(self, s, CHAT)
++        if kind == "invite" then return self:tell(s, { type = "invite_closed", why = "declined", to = msg.to, activity = msg.activity }) end
++        if kind == "group_open" or kind == "group_join" or kind == "direct_queue" then return self:fail(s, "bad_activity") end
++      end
++      if kind == "room_msg" and type(msg.msg) == "table" then
++        if NEVER[msg.msg.type or ""] then msg.msg = { type = "-" }                       -- the number still counts, else it comes again
++        elseif Words.scan(msg.msg, msg.msg.type == "game3_link_card") then
++          note(self, s, MON)
++          msg.msg = { type = "-" }
++          act(self, s, msg, ...)
++          local id = s.room and s.room.id
++          if id then self:leave(s) self:tell(s, { type = "room_closed", room = id, reason = "closed" }) end
++          return
++        end
++      elseif kind ~= "room_msg" then
++        msg.note = nil
++        if type(msg.board) == "table" then msg.board.note = nil end
++        if type(msg.avatar) == "table" and Words.bad(msg.avatar.name, true) then
++          note(self, s, TRAINER)
++          return self:fail(s, "bad_avatar")
++        end
++        if kind == "invite" then
++          local to = self.byId[msg.to or ""]
++          if to and self:apart(s, to) then return self:tell(s, { type = "invite_closed", why = "busy", to = msg.to, activity = msg.activity }) end
++        end
++      end
++      return act(self, s, msg, ...)
++    end
++  end
++end

@@ -1,0 +1,94 @@
+--- a/app/src/link3d/Wonder.lua
++++ b/app/src/link3d/Wonder.lua
+@@ -5,7 +5,10 @@
+ local Txn = require("src.online.union.TradeTxn")
+ local Wonder = {}
+ 
+-local INTRO = "Give a POKéMON and get a random one!\fIt comes from this game, not from another player.\fYour game is saved at once: no way back."
++local INTRO = "Give one of your POKéMON away and get a random one back!\fThe game makes the new POKéMON. It does not come from another player.\fYour game is saved at once: there is no way back."
++local WORLD = "Give one of your POKéMON away and get a random one back!\fWith internet it comes from another player, somewhere in the world. Without internet the game makes one.\fThat player sees your TRAINER name and this POKéMON. Nothing else.\fYour game is saved at once: there is no way back."
++local LOOK = "Looking for a POKéMON of another player..."
++local LATER = "The answer is still on its way.\fYour new POKéMON comes by itself, as soon as there is internet."
+ local WHY = { none = "No POKéMON was found. Nothing was traded.", save = "The game couldn't be saved. Nothing was traded.", busy = "You can't do that now. Nothing was traded." }
+ local TOUR = "\fIf TOUR is on: please switch it off first."
+ local HM = { CUT = true, FLY = true, SURF = true, STRENGTH = true, FLASH = true, WHIRLPOOL = true, WATERFALL = true, ROCKSMASH = true, DIVE = true }
+@@ -121,13 +124,25 @@
+   return nil, "save"
+ end
+ 
++-- The world first: the POKéMON of another player (src/world/Swap.lua). "home" = no internet, or no answer: then this file makes one, as before
++function Wonder.world(ui, adapter, index)
++  local World = require("src.world.World")
++  if not World.there() then return "home" end
++  local side, what, info = require("src.world.Link").side(), nil, nil
++  local job = require("src.world.Swap").once(adapter.game, { version = adapter.version, link = World.link(side), name = World.name(adapter), index = index,
++    adapter = Txn.newAdapter(adapter.game, adapter.version) })
++  ui.wait(Strings(LOOK), function(dt) what, info = job.step(dt); return what ~= nil end)
++  side:close()
++  return what, info
++end
++
+ local told = setmetatable({}, { __mode = "k" })
+ 
+ -- One visit, inside a coroutine. ui is the screen of this generation: say(text, alone) alone = goes on without a button, sure(text) = YES or NO,
+ -- choose() = a number in the party or nil, no() = why not now, play(trade) = the animation
+ function Wonder.talk(ui, adapter)
+   local save = adapter:save()
+-  if not told[save] then ui.say(Strings(INTRO)) end
++  if not told[save] then ui.say(Strings(require("src.world.World").there() and WORLD or INTRO)) end
+   told[save] = true
+   while true do
+     local index = ui.choose()
+@@ -136,9 +151,11 @@
+     if no then
+       ui.say(no)
+     elseif ui.sure((move and Strings("%s knows %s. You may need that move on your way.", name, move) .. "\f" or "") .. Strings("You can't get %s back.\nGive it away?", name)) then
++      local what, trade, why = "home", nil, "busy"
++      if adapter:save() == save and not ui.no() then what, trade = Wonder.world(ui, adapter, index) end
++      if what == "later" then return ui.say(Strings(LATER)) elseif what == "no" then return ui.say(Strings(trade)) end
+       ui.say(Strings("Trading...\nB BUTTON: SKIP"), true)
+-      local trade, why = nil, "busy"
+-      if adapter:save() == save and not ui.no() then trade, why = Wonder.swap(adapter, index) end
++      if what == "home" and adapter:save() == save and not ui.no() then trade, why = Wonder.swap(adapter, index) end
+       if not trade then return ui.say(Strings(WHY[why]) .. (why == "save" and adapter.gen == 3 and Strings(TOUR) or "")) end
+       ui.play(trade)
+       ui.say(Strings("You got %s!", trade.name))
+@@ -180,7 +197,7 @@
+     wait(function()
+       local s = Scene.state()
+       local last = s and #s.phases - 1 -- the last two: fade out, the music of the map comes back
+-      if s and s.phaseIndex > 1 and s.phaseIndex < last and L.inputPressed("b") then s.phaseIndex, s.frames, s.timer = last, 0, 0 end
++      if s and s.cachedMapMusic and s.phaseIndex < last and L.inputPressed("b") then s.phaseIndex, s.frames, s.timer = last, 0, 0 end
+       return done
+     end, 7200)
+     if not done then Scene.cancel() end
+@@ -209,15 +226,12 @@
+ local function lines(text)
+   local pages = {}
+   for page in (text .. "\f"):gmatch("(.-)\f") do
+-    local out = {}
+-    for part in page:gmatch("[^\n]+") do
+-      local line
+-      for word in part:gmatch("%S+") do
+-        local more = line and line .. " " .. word or word
+-        if line and #more:gsub("[\128-\191]", "") > 18 then out[#out + 1], line = line, word else line = more end
+-      end
+-      out[#out + 1] = line
++    local out, line = {}, nil
++    for word in page:gmatch("%S+") do
++      local more = line and line .. " " .. word or word
++      if line and #more:gsub("[\128-\191]", "") > 18 then out[#out + 1], line = line, word else line = more end
+     end
++    out[#out + 1] = line
+     pages[#pages + 1] = table.concat(out, "\v"):gsub("\v", "\n", 1)
+   end
+   return table.concat(pages, "\f")
+@@ -254,7 +268,7 @@
+       if gen == 1 then
+         screen, opts = "TradeAnim", { sent = mine, received = new, enemyName = t.trainer, playerOt = mine.ot, playerOtId = mine.otId, enemyOtId = new.otId, onDone = go }
+       else
+-        if not (game.data.gen2Trade and world.eventTables and world.eventTables.tradeTexts) then return go() end
++        if not (world.eventTables and world.eventTables.tradeTexts) then return go() end
+         screen, opts = "Gen2TradeAnim", { row = { get = new.species, otName = t.trainer, otId = new.otId }, given = mine, received = new, save = game.save,
+           eventTables = world.eventTables, onDone = function() game.stack:pop(); go() end }
+       end
