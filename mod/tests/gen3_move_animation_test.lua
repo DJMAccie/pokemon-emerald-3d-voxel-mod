@@ -180,6 +180,12 @@ ok(Gen3.moveSelector(MOVES.TACKLE) == MOVES.TACKLE,
 local proxied = Gen3.moveSelector(400)
 ok(type(proxied) == "number" and proxied >= 1 and proxied <= 251,
    "a move past #251 proxies into the Stadium range")
+-- the kind of the move chooses the proxy: a blow, a beam or a change
+local kinds = { [337] = "special", [349] = "status", [340] = "physical" }
+package.loaded["src.core.game3.battle.moves"] = { get = function(id) return { category = kinds[id] } end }
+ok(Gen3.moveSelector(337) == 52, "Dragon Claw (special in generation 3) looks like a special move")
+ok(Gen3.moveSelector(349) == 45, "Dragon Dance looks like a status move")
+ok(Gen3.moveSelector(340) == 33, "Bounce stays a blow")
 
 print("PASS gen3 move animation: the engine's launch reaches the model, "
   .. "move numbers resolve, and unknown names stay unknown")

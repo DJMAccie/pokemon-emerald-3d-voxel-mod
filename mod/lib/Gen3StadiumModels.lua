@@ -78,9 +78,8 @@ function M.moveSelector(move)
  move=tonumber(move)
  if not move then return nil end
  if move<=251 then return move end
- local okM,Moves=pcall(require,'src.core.game3.battle.moves')
- local okR,row=okM and pcall(Moves.get,move)
- local cat=okR and type(row)=='table' and row.category or 'physical'
+ local ok,row=pcall(function() return require('src.core.game3.battle.moves').get(move) end)
+ local cat=ok and type(row)=='table' and row.category or 'physical'
  return PROXY[cat] or PROXY.physical
 end
 
