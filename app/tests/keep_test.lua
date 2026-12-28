@@ -63,6 +63,11 @@ do
   -- 1. he never saved: also then he can go on
   money(mia, 5); later(60); assert(Keep.leave(mia), v .. ': the first time'); assert(not own(v) and Keep.left(v).name == 'MIA')
   local first = copyOf(disk); assert(Keep.goOn(v) and own(v) == 5 and not Keep.left(v)); disk = first
+  local function restart() SaveData.resetSlotState(); Version.set('red') end      -- the app starts again and stands in its launcher
+  restart(); assert(Keep.left(v), 'he never saved, and the app was started again'); Version.set(v)
+  -- the first SAVE of a new player goes into another file than all later ones: leaving after it may not hide that file
+  disk = copyOf(); SaveData.resetSlotState(); money(mia, 6); later(60); assert(save(mia)); later(60); money(mia, 7); assert(Keep.leave(mia))
+  restart(); assert(own(v) == 6 and Keep.left(v), 'the first save is gone'); Version.set(v); assert(Keep.goOn(v) and own(v) == 7); disk = copyOf(); SaveData.resetSlotState(); disk = copyOf(first)
   -- 2. saved, played on, gone: the save is untouched and the launcher offers the rest
   money(mia, 1000); later(60); assert(save(mia)); assert(not Keep.left(v), v .. ': a SAVE is newer')
   main = SaveData.saveFilename(v); local saved = disk.files[main]
@@ -80,6 +85,9 @@ do
   local left = 'saves/' .. v .. '/back/slot1-left.lua'; disk.files[left] = disk.files[left]:sub(1, -9); assert(not Keep.left(v), 'a damaged one'); disk = copyOf(full)
   -- 5. go on, and the game reads it
   assert(Keep.goOn(v) and own(v) == 777 and not Keep.left(v) and disk.files[main .. '.bak'] == saved); disk = copyOf(full)
+  -- he pressed Play in place of "Go on": for five minutes the older one stays, and then it is the new one that counts
+  mia.sessionStartedAt = clock; later(60); money(mia, 12); assert(not Keep.leave(mia) and Keep.goOn(v) and own(v) == 777); disk = copyOf(full)
+  later(400); assert(Keep.leave(mia) and Keep.goOn(v) and own(v) == 12); disk = copyOf(full); mia.sessionStartedAt = nil
   -- 6. the power goes off at every step of leaving, of going on and of going back: there always is a whole save, the old one or the new one
   later(60); money(mia, 888)
   for _, how in ipairs {'cut', 'full'} do for _, half in ipairs {0, .5} do for at = 1, 14 do
@@ -102,6 +110,25 @@ do
   for i = 2, 6 do if list[i].name == 'LEA' then others = others + 1 end; days[i] = SaveData.decode(disk.files[list[i].file]) end
   assert(others == 1 or list[6].name == 'MIA' and list[6].other or list[5].other, v .. ': the other adventure')
   local d = days[2]; assert(d.money == 73, v .. ': the last one of yesterday')
+  -- going back: the save of now and the chosen copy change places. Nothing is lost, also when the power goes off or the disk is full at any step
+  local base, was = copyOf(disk), Keep.list(v)
+  local function all() local t = {}; for n, b in pairs(disk.files) do local s = n:find('^saves') and not n:find('%.bak$') and SaveData.decode(b); if s and s.money then t[s.money] = true end end return t end
+  local need = all()
+  for i = 2, #was do
+    local old = SaveData.decode(base.files[was[i].file]).money
+    for _, how in ipairs {'cut', 'full', 'none'} do for _, half in ipairs {0, .5} do for at = 1, how == 'none' and 1 or 16 do
+      disk = copyOf(base); if how ~= 'none' then disk.at, disk.how, disk.half = at, how, half end
+      local ok = Keep.goBack(v, was[i].file); disk = copyOf(disk)
+      local now, have, what = own(v), all(), ('%s at %d, row %d'):format(how, at, i)
+      assert(now == old or now == 83 and not (ok and how ~= 'cut'), what .. ': ' .. tostring(now))
+      for m in pairs(need) do assert(have[m], what .. ' lost ' .. m) end
+      assert(how ~= 'none' or #Keep.list(v) == 6)
+    end end end
+  end
+  -- not while the engine still has to hear how a trade ended; leaving and going on stay
+  disk = copyOf(base); local open = main:gsub('%.lua$', '_trade.lua'); disk.files[open] = 'return {}'
+  local ok, text = Keep.goBack(v, was[2].file); assert(not ok and text:find('trade') and own(v) == 83)
+  later(400); money(mia, 90); assert(Keep.leave(mia) and Keep.goOn(v) and own(v) == 90); disk = copyOf(base)
   -- 9. a damaged save never takes the place of a good .bak; a full disk never stops a SAVE that fits
   local good = disk.files[main]; assert(save(mia)); disk.files[main] = good:sub(1, 100); assert(save(mia)); assert(disk.files[main .. '.bak'] == good or SaveData.decode(disk.files[main .. '.bak']))
 end

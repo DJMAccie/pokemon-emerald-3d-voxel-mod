@@ -34,7 +34,9 @@ T.update(4); assert(#T.jobs == 1 and T.jobs[1].version == "emerald" and T.jobs[1
 T.drop(rom); T.update(4); assert(#T.jobs == 1 and not I.next)                  -- it is busy with that one
 T.channels.e3d_progress:push({ progress = 1, total = 4 }); T.update(); assert(I.progress == .25 and not I.ready)
 T.press("play"); assert(not T.booted)
-T.finish(); assert(I.ready); T.press("play"); assert(T.booted == "emerald" and T.log[#T.log] == "game emerald"); T.booted = nil
+I.taken = nil; T.drop(T.gba("AGBE")); assert(I.wrong.emerald)                    -- a wrong one while it is busy: gone when it is ready
+T.finish(); assert(I.ready and not I.wrong.emerald); T.press("play"); assert(T.booted == "emerald" and T.log[#T.log] == "game emerald"); T.booted = nil
+I.taken = nil; T.drop(T.gba("AGBE")); assert(not I.wrong.emerald and I.wrong.stadium == "This is another game.")      -- Emerald stays ready, and so does "Go on where you stopped"
 -- the next start: ready at once. A new version that has to unpack again does that by itself, from the kept copy
 I = T.start(); T.update(4); assert(I.ready and #T.jobs == 0)
 T.files["emerald/rom-cache.complete"] = nil; I = T.start(); assert(not I.ready and I.next.again); T.update(4); assert(#T.jobs == 1 and T.jobs[1].data == rom); T.finish(); assert(I.ready)

@@ -157,7 +157,7 @@ function Importer:take(name, size, read, want, file)
     data = inside
   end
   local kind = Roms.header(data:sub(1, 512), #data)
-  if kind == "game" then self:addGame(data, want)
+  if kind == "game" then self:addGame(data, row)
   elseif kind == "stadium" then self:startStadium(data)
   else self:refuse(row, "This is a different file.", name) end
 end
@@ -256,7 +256,7 @@ function Importer:updateGame(job)
   if ok then ok, err = withPrefix(job.prefix, function() return CacheContract.publish("emerald", CacheFs, job.sha1) end) end
   if not ok then return self:fail("emerald", "Unpacking failed. Try again.", err) end
   print("[import] emerald is ready")
-  self.ready = true
+  self.ready, self.wrong.emerald = true, nil
   self:look()
   if not self.opts.launcher then return self.onDone("emerald") end
   local launch = self.launch

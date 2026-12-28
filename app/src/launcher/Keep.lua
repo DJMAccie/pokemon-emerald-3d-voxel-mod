@@ -3,7 +3,8 @@
 local GameVersion = require("src.core.GameVersion")
 local SaveData = require("src.core.SaveData")
 local Keep = { MOST = 5 }                       -- so many copies of each slot
-local PAUSE, FRESH = 5, 20                      -- seconds: between two times of leaving; nobody has to go on 20 s after a SAVE
+-- seconds: between two times of leaving; nobody has to go on 20 s after a SAVE; so long after CONTINUE an older "Go on" stays
+local PAUSE, FRESH, BACK = 5, 20, 300
 local wrote                                     -- when we wrote the last time
 
 local function sum(text) return love.data.encode("string", "hex", love.data.hash("sha1", text)) end
@@ -14,8 +15,9 @@ local function savedAt(text) return tonumber(text:match("\n +savedAt = (%d+)")) 
 -- Name and number of the trainer, without reading the whole file: a save is 1 MB.
 local function trainer(text) return text:match('\n  name = "([^"\n]*)"') or "?", text:match("\n  trainerId = (%d+)") end
 
+-- The first save of a new player stands in save_emerald.lua: the engine makes it slot1 at the next start, so its files are those of slot1.
 local function place(main)
-  return "saves/" .. (main:match("^saves/([^/]+)/") or GameVersion.get()) .. "/back", main:match("(slot%d+)%.lua$") or "slot1"
+  return "saves/" .. (main:match("^saves/([^/]+)/") or main:match("^save_(%w+)%.lua$") or GameVersion.get()) .. "/back", main:match("(slot%d+)%.lua$") or "slot1"
 end
 
 -- ------------------------------------------------------------------ copies of earlier saves
@@ -31,7 +33,8 @@ local function copies(fs, main)
   return out
 end
 
-local function copy(fs, main, text, other)
+-- `all`: the list may be one longer for a moment, because the chosen copy goes away after this (Keep.goBack).
+local function copy(fs, main, text, other, all)
   local dir, slot = place(main)
   local at = savedAt(text) or os.time()
   local name = ("%s/%s-%d%s.lua"):format(dir, slot, at, other and "x" or "")
@@ -40,9 +43,9 @@ local function copy(fs, main, text, other)
   if not fs.write(name, text) or read(fs, name) ~= text then fs.remove(name); return false end
   local list, last = copies(fs, main), nil
   for _, c in ipairs(list) do last = last or c.other and c end
-  while #list > Keep.MOST do                    -- the oldest goes, but never the last one of somebody else
+  while not all and #list > Keep.MOST do        -- the oldest goes, but never the last one of somebody else or this one
     local i = #list
-    if list[i] == last then i = i - 1 end
+    while list[i] == last or list[i].file == name do i = i - 1 end
     fs.remove(table.remove(list, i).file)
   end
   return true
@@ -58,7 +61,7 @@ function Keep.before(fs, main, old, new, always)
     local name, number = trainer(old)
     local same = type(id) == "string" and id ~= "" and old:find(id, 1, true) or name == new.name and number == tostring(new.trainerId)
     local at = savedAt(old)
-    if always or not same or at and os.date("%Y%j", at) ~= os.date("%Y%j") then return copy(fs, main, old, not same) end
+    if always or not same or at and os.date("%Y%j", at) ~= os.date("%Y%j") then return copy(fs, main, old, not same, always) end
     return true
   end)
   return true, ok and kept
@@ -85,11 +88,13 @@ end
 function Keep.leave(game)
   local now, version, fs = love.timer.getTime(), GameVersion.get(), SaveData.persistenceFs()
   if wrote and now - wrote < PAUSE or not plays(game, version, fs) then return false end
-  if not SaveData.activeSlot(version) then SaveData.setActiveSlot(version, SaveData.createSlot(version)) end
   local main = SaveData.saveFilename(version)
   local old, dir, slot = read(fs, main), place(main)
   local at = old and savedAt(old)
   if at and math.abs(os.time() - at) < FRESH then return false end
+  local began = game.sessionStartedAt or 0      -- he chose Play instead of "Go on": for five minutes he may still change his mind
+  local was = os.time() - began < BACK and Keep.left(version)
+  if was and was.at <= began then return false end
   wrote = now
   local left = dir .. "/" .. slot .. "-left.lua"
   fs.createDirectory(dir)
@@ -126,7 +131,8 @@ local function put(version, text, always)
   local fs, main = SaveData.persistenceFs(), SaveData.saveFilename(version)
   local new, old = SaveData.decode(text), read(fs, main)
   if not new then return false, "This copy is damaged." end
-  if journal(fs, version) then return false, "A trade is still open. Press Play." end
+  -- the engine's own note of a trade that nobody knows the end of; leaving and going on may go on with it
+  if journal(fs, version) or always and fs.getInfo((main:gsub("%.lua$", "_trade.lua"))) then return false, "A trade is still open. Press Play." end
   if whole(old) then
     local _, kept = Keep.before(fs, main, old, new, always)
     if always and not kept then return false, "There is no room on this device." end
@@ -161,7 +167,10 @@ end
 function Keep.goBack(version, file)
   local text = read(SaveData.persistenceFs(), file)
   if not text then return false, "This is not there any more." end
-  return put(version, text, true)
+  local ok, why = put(version, text, true)
+  local fs = SaveData.persistenceFs()
+  if ok and read(fs, SaveData.saveFilename(version)) == text then fs.remove(file) end      -- they changed places
+  return ok, why
 end
 
 -- "today 14:32"
